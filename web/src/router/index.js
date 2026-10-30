@@ -1,0 +1,145 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import NotFound from '../views/NotFound.vue'
+import { useNavStore } from '../stores/nav.js'
+import { useAuthStore } from '../stores/auth.js'
+import bus from '../utils/bus.js'
+
+/**
+ * 登录守卫白名单：以下路径前缀必须登录（2026-10-29 新增）
+ * 说明：读操作全部放开（游客可浏览），写操作（投稿/发布/组队）才要求登录，
+ *       避免"想看看就被拦登录"的糟糕首感。
+ */
+// 说明：刻意不把 /forum/new、/practices/new 放进守卫——投稿页内联登录面板比"拦到登录页
+//      再跳回来"体验更好，且丢失草稿的风险更低。真正的需求登录时机是「点提交」，
+//      由各页面自行判断（AuthPanel 内联完成）。这里只拦真正的个人中心类路径。
+const AUTH_REQUIRED = ['/profile/my-posts', '/profile/settings', '/teams/mine']
+// 审核台：必须是 profiles.role in (moderator, admin)
+const REVIEWER_REQUIRED = ['/review', '/admin']
+
+/** 路由转场方向：下级页 forward、返回上级 back、平级 Tab fade */
+function calcDirection(from, to) {
+  const a = from?.path || ''
+  const b = to?.path || ''
+  if (!a) return b === '/' ? 'fade' : 'forward'
+  const segA = a.split('/').filter(Boolean).length
+  const segB = b.split('/').filter(Boolean).length
+  if (segB > segA && b.startsWith(a)) return 'forward'
+  if (segB < segA && a.startsWith(b)) return 'back'
+  return 'fade'
+}
+
+/**
+ * 模块自动注册表（懒加载版）：
+ * - 各模块 index.js 的路由组件已改为 () => import('./XxxView.vue')，
+ *   Rollup 会为每个视图生成独立 chunk，路由切换时才按需拉取（真懒加载）。
+ * - 模块 index.js 现在只导出轻量元数据对象（id/navTitle/order + 组件箭头函数），
+ *   glob eager:true 聚合元信息不会把任何 .vue 视图拉进首屏 bundle。
+ *   （说明：原先 eager:true 会全量打包视图，是因为 index.js 里静态 import 了 .vue；
+ *     组件改动态 import 后，注册表保持同步加载即可，无需顶层 await。）
+ * - 新增模块只需新建目录，无需修改本文件。
+ */
+const moduleFiles = import.meta.glob('../modules/*/index.js', { eager: true })
+
+export const modules = Object.values(moduleFiles)
+  .map((m) => m.default)
+  .filter(Boolean)
+  .sort((a, b) => (a.order ?? 99) - (b.order ?? 99))
+
+// 首页默认路由由 home 模块提供；其余模块路由在此聚合
+// 把模块级元信息带进 route.meta，方便导航/标题/权限等读取
+const routes = []
+modules.forEach((mod) => {
+  ;(mod.routes || []).forEach((r) => {
+    routes.push({
+      ...r,
+      meta: {
+        // 先展开模块自带 meta（如 hideFab / requiresAuth），再补公共字段，
+        // 否则每个模块自定义的 meta 都会在这里被吃掉
+        ...r.meta,
+        title: r.meta?.title,
+        module: mod.id,
+        navTitle: mod.navTitle,
+        order: mod.order
+      }
+    })
+  })
+})
+
+// 魔法链接登录回跳页（Supabase OTP redirect 落地）
+routes.push({
+  path: '/auth/callback',
+  name: 'auth-callback',
+  component: () => import('../views/AuthCallback.vue'),
+  meta: { title: '登录中' }
+})
+
+// 独立登录页：所有 "需要登录" 的入口统一回跳到这里，带 redirect 回跳参数
+routes.push({
+  path: '/login',
+  name: 'login',
+  component: () => import('../views/LoginView.vue'),
+  meta: { title: '登录 / 注册' }
+})
+
+// 首次注册资料补全：昵称、学校、身份标签。未完成前不落盤发表权限
+routes.push({
+  path: '/onboarding',
+  name: 'onboarding',
+  component: () => import('../views/OnboardingView.vue'),
+  meta: { title: '完善资料', requiresAuth: true }
+})
+
+// 兜底路由：尚未由各模块注册的路径统一落到「模块建设中」
+routes.push({ path: '/:pathMatch(.*)*', name: 'not-found', component: NotFound, meta: { title: '建设中' } })
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior(_to, _from, savedPosition) {
+    return savedPosition || { top: 0 }
+  }
+})
+
+router.afterEach((to) => {
+  try {
+    useNavStore().done()
+    bus.emit('route:change', { path: to.fullPath, title: to.meta?.title || '' })
+  } catch { /* pinia 未就绪时忽略 */ }
+  document.title = to.meta?.title
+    ? `${to.meta.title} · 萤火·乡土青行`
+    : '萤火·乡土青行——三下乡全国大学生实践交流平台'
+})
+
+/**
+ * 全局前置守卫
+ * 1. 驱动顶部进度条与转场方向（对他人模块零侵入）
+ * 2. 登录守卫：写操作路径未登录 → /login?redirect=xxx，登录后自动回到原页面
+ * 3. 审核权限守卫：非 moderator/admin 直接拦回首页，绝不放过一处"假装自己是管理员"的口子
+ */
+router.beforeEach(async (to, from) => {
+  let nav = null
+  try { nav = useNavStore() } catch { /* 忽略 */ }
+  nav?.start()
+  nav?.setDirection(calcDirection(from, to))
+
+  const needAuth = to.meta?.requiresAuth || AUTH_REQUIRED.some((p) => to.path.startsWith(p))
+  if (!needAuth) return true
+
+  let auth = null
+  try { auth = useAuthStore() } catch { /* 忽略 */ }
+  if (!auth) return true
+  await auth.waitReady()
+  if (!auth.isAuthed) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  if (REVIEWER_REQUIRED.some((p) => to.path.startsWith(p)) && !auth.canReview) {
+    return { path: '/', query: { denied: to.path } }
+  }
+  return true
+})
+
+router.onError(() => {
+  try { useNavStore().done() } catch { /* 忽略 */ }
+})
+
+export default router

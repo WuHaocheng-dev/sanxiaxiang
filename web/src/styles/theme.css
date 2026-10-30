@@ -1,0 +1,227 @@
+/* ============================================================
+   平台主题变量（全项目唯一色板，组件只准引用 CSS 变量）
+   主色中国红 / 山野绿 / 苹果金 / 米白底 / 正文灰
+   ============================================================ */
+:root {
+  --c-red: #C8102E;        /* 中国红：主色，只用于强调与主操作 */
+  --c-red-dark: #A50B24;
+  --c-red-soft: rgba(200, 16, 46, 0.08);
+  --c-green: #2E5A43;      /* 山野绿：辅助色、成功态 */
+  --c-gold: #C8873A;       /* 赭金：点缀（比原来的亮金更沉稳，不刺眼） */
+  --c-bg: #FAF8F4;         /* 米白底 */
+  --c-card: #FFFFFF;
+  --c-text: #1F1D1A;       /* 正文：比原来的 #2B2B2B 更深，小字不发灰 */
+  --c-text-soft: #6B665E;
+  --c-text-mute: #928C82;
+  --c-line: #EAE5DC;
+  --c-line-soft: #F2EDE5;
+  --c-fill: #F5F1EA;       /* 轻填充：标签底、hover 底 */
+
+  /* 中性灰阶：给"层次"用的，不是给"装饰"用的 */
+  --ink-1: #1F1D1A;
+  --ink-2: #45403A;
+  --ink-3: #6B665E;
+  --ink-4: #928C82;
+  --ink-5: #B9B2A6;
+
+  /* 圆角分档：小组件小圆角，大容器大圆角，不再全部 12px */
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --radius: var(--r-md);
+
+  /* 阴影分三档：发丝边框负责"边界"，阴影只负责"浮起" */
+  --shadow-xs: 0 1px 2px rgba(31, 29, 26, 0.04);
+  --shadow-sm: 0 1px 3px rgba(31, 29, 26, 0.05), 0 6px 16px -8px rgba(31, 29, 26, 0.10);
+  --shadow-md: 0 2px 6px rgba(31, 29, 26, 0.06), 0 18px 40px -16px rgba(31, 29, 26, 0.22);
+  --shadow: var(--shadow-sm);
+  --shadow-hover: var(--shadow-md);
+  --card-pad: 20px;
+  --container: 1080px;
+  --touch-target: 44px;     /* 触控最小热区：按钮/导航/列表项一律 ≥44px */
+
+  /* 五级字阶：展示标题 / 页面标题 / 卡片标题 / 正文 / 辅助 */
+  --fs-hero: clamp(30px, 4.2vw, 46px);
+  --fs-display: 26px;
+  --fs-title: 20px;
+  --fs-card: 17px;
+  --fs-body: 15px;
+  --fs-small: 13.5px;
+  --fs-caption: 12.5px;
+
+  /* 8px 栅格间距 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 16px;
+  --sp-4: 24px;
+  --sp-5: 32px;
+  --sp-6: 48px;
+  --sp-7: 72px;
+
+  /* 状态三色：成功（绿）/ 错误（红）/ 待审（金）全站统一 */
+  --c-success: #2E5A43;
+  --bg-success: rgba(46, 90, 67, 0.10);
+  --c-error: #C8102E;
+  --bg-error: rgba(200, 16, 46, 0.08);
+  --c-pending: #8A5F1B;
+  --bg-pending: rgba(200, 135, 58, 0.14);
+
+  /* 响应式断点约定：
+     mobile-first；>=640px 小平板；>=768px 平板；>=1024px 桌面（汉堡菜单展开为横向导航） */
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--c-bg);
+  color: var(--c-text);
+  /* 优先用现代中文黑体（鸿蒙 / 小米 / 思源），没有则回落到系统字体。
+     字体顺序决定了「一眼是不是国产 App」——默认微软雅黑的字面偏胖、字距偏松。 */
+  font-family: "HarmonyOS Sans SC", "MiSans", "Source Han Sans SC", "Noto Sans SC",
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  font-size: var(--fs-body);
+  line-height: 1.68;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-synthesis-weight: none;
+}
+
+/* 标题统一收紧字距：中文大字距一松就散，散就显廉价。
+   注意：这里不设 color —— 标题要跟随所在容器（深色 Hero 里的标题必须是白的）。 */
+h1, h2, h3, h4 {
+  letter-spacing: -0.012em;
+  line-height: 1.28;
+  margin: 0;
+  text-wrap: balance;
+}
+
+::selection { background: rgba(200, 16, 46, 0.16); }
+
+a { color: var(--c-red); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+img { max-width: 100%; }
+
+/* 行内图标：与文字同排时的基线补偿。
+   svg 默认按 baseline 对齐，中文行高下会"浮"在字的中上部，必须手动下压。 */
+.inline-ic {
+  display: inline-block;
+  vertical-align: -2.5px;
+  margin-right: 5px;
+  flex: none;
+}
+
+.container {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--touch-target);
+  padding: 0 20px;
+  /* 药丸按钮满屏都是 = 廉价。10px 圆角是"有设计感但不喧哗"的中间值 */
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  background: var(--c-red);
+  color: #fff;
+  transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+.btn:hover { background: var(--c-red-dark); text-decoration: none; }
+.btn:active { transform: scale(0.985); }
+.btn.btn-ghost {
+  background: transparent;
+  color: var(--c-red);
+  border: 1px solid rgba(200, 16, 46, 0.28);
+}
+.btn.btn-ghost:hover { background: var(--c-red-soft); border-color: var(--c-red); }
+
+/* 次级按钮：白底细边，用于"另一个选项"，不与主操作抢注意力 */
+.btn.btn-quiet {
+  background: #fff;
+  color: var(--ink-2);
+  border: 1px solid var(--c-line);
+  box-shadow: var(--shadow-xs);
+}
+.btn.btn-quiet:hover { background: #fff; border-color: var(--ink-5); color: var(--ink-1); }
+
+.card {
+  background: var(--c-card);
+  border: 1px solid var(--c-line-soft);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-xs);
+  padding: 20px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--c-green);
+  background: rgba(46, 90, 67, 0.07);
+  border-radius: var(--r-xs);
+  padding: 2px 7px;
+  margin-right: 6px;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- 全局表单：focus 红描边、错误提示靠左红字 ---------- */
+input, select, textarea {
+  font-family: inherit;
+  font-size: var(--fs-body);
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none;
+  border-color: var(--c-red);
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.15);
+}
+.field-error {
+  color: var(--c-error);
+  font-size: var(--fs-caption);
+  text-align: left;
+  margin-top: var(--sp-1);
+}
+
+/* ---------- 键盘导航可见性：Tab 到链接/按钮时给清晰焦点环 ----------
+   只在 :focus-visible（键盘触发）时显示，鼠标点击不受影响；
+   这是可访问性底线，也让键盘用户在长页面上不迷路。 */
+a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--c-red);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---------- 空状态：lucide 图标 + 一句引导 ---------- */
+.empty-state {
+  text-align: center;
+  padding: var(--sp-6) var(--sp-3);
+  color: var(--c-text-soft);
+}
+.empty-state .empty-icon {
+  color: var(--c-line);
+  margin-bottom: var(--sp-3);
+}
+.empty-state h2 { font-size: var(--fs-card); color: var(--c-text); margin: 0 0 var(--sp-2); }
+.empty-state p { font-size: var(--fs-body); margin: 0; }
+
+/* 卡片内图片统一比例（防 CLS） */
+.media-card .cover { aspect-ratio: 16 / 10; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

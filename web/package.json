@@ -1,0 +1,34 @@
+{
+  "name": "sanxiaxiang-platform-web",
+  "private": true,
+  "version": "1.2.0",
+  "type": "module",
+  "description": "萤火·乡土青行——三下乡全国大学生实践交流平台 前端",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:images": "node scripts/build-images.mjs",
+    "build:apk": "node scripts/build-apk.cjs",
+    "prebuild": "node scripts/prep-dist.mjs && node scripts/build-images.mjs",
+    "preview": "vite preview",
+    "test": "playwright test",
+    "clean:stale": "node -e \"const fs=require('fs');for(const n of fs.readdirSync('..'))if(n.startsWith('.dist-stale-')){try{fs.rmSync('../'+n,{recursive:true,force:true});console.log('rm',n)}catch(e){console.log('locked',n)}}\""
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.2",
+    "@capacitor/cli": "^6.2.2",
+    "@capacitor/core": "^6.2.2",
+    "@supabase/supabase-js": "^2.45.0",
+    "lucide-vue-next": "^0.577.0",
+    "pinia": "^2.2.0",
+    "vue": "^3.4.0",
+    "vue-router": "^4.4.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0",
+    "@vitejs/plugin-vue": "^5.1.0",
+    "sharp": "^0.35.5",
+    "vite": "^5.4.0",
+    "vite-plugin-pwa": "^0.20.0"
+  }
+}

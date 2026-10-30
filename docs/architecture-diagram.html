@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>三下乡全国大学生实践交流平台 · 架构总览</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --red: #C8102E;
+    --green: #2E5A43;
+    --cream: #FAF7F2;
+    --ink: #222;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px;
+    background: var(--cream); color: var(--ink);
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    line-height: 1.6;
+  }
+  h1 { color: var(--red); border-bottom: 3px solid var(--red); padding-bottom: 8px; }
+  h2 { color: var(--green); margin-top: 36px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0; }
+  .legend span { padding: 4px 12px; border-radius: 4px; color: #fff; font-size: 14px; }
+  .legend .l1 { background: var(--red); }
+  .legend .l2 { background: var(--green); }
+  .legend .l3 { background: #8a6d3b; }
+  .diagram {
+    background: #fff; border: 1px solid #e3dccd; border-radius: 8px;
+    padding: 20px; margin: 16px 0; overflow-x: auto;
+  }
+  .note { font-size: 13px; color: #666; }
+</style>
+</head>
+<body>
+
+<h1>三下乡全国大学生实践交流平台 · 架构总览</h1>
+<p class="note">技术栈：Vue 3 + Vite · Supabase（PostgreSQL / Auth / Storage / RLS）· Cloudflare Pages · 免费 AI API</p>
+
+<div class="legend">
+  <span class="l1">① 数据层</span>
+  <span class="l2">② 服务层</span>
+  <span class="l3">③ 应用层 / ④ 表现层</span>
+</div>
+
+<h2>一、四层金字塔分层架构</h2>
+<div class="diagram">
+<pre class="mermaid">
+flowchart TB
+    subgraph P["④ 表现层 Presentation"]
+      direction LR
+      PWA["PWA Service Worker<br/>离线缓存"] --> RESP["移动优先响应式<br/>骨架屏 / 懒加载"]
+    end
+
+    subgraph A["③ 应用层 Application（Vue 3 SPA）"]
+      direction LR
+      M1[home 首页]
+      M2[articles 实践动态]
+      M3[gallery 成果展厅]
+      M4[forum 交流社区]
+      M5[resources 资料库]
+      M6[dashboard 数据看板]
+      M7[ai 智能助手]
+      PINIA["Pinia 状态"]
+      APIJS["services/api.js<br/>双模式数据层"]
+    end
+
+    subgraph S["② 服务层 Service"]
+      direction LR
+      AUTH["Supabase Auth<br/>JWT"]
+      WORKER["Cloudflare Worker<br/>/api/ai 隐藏 Key + 限流"]
+      AI["免费 AI 厂商<br/>Groq / 百炼 / DeepSeek"]
+      WORKER -.-> AI
+    end
+
+    subgraph D["① 数据层 Data"]
+      direction LR
+      PG[("Supabase PostgreSQL<br/>500MB + RLS")]
+      STOR[("Supabase Storage<br/>1GB")]
+      R2[("Cloudflare R2<br/>10GB 媒体")]
+    end
+
+    PWA --> A
+    M1 & M2 & M3 & M4 & M5 & M6 --> PG
+    M1 & M2 & M3 & M4 & M5 --> STOR
+    M5 --> R2
+    M7 --> WORKER
+    M1 & M2 & M3 & M4 & M5 & M6 & M7 --> AUTH
+
+    style P fill:#FAF7F2,stroke:#C8102E,stroke-width:2px,color:#C8102E
+    style A fill:#ffffff,stroke:#2E5A43,stroke-width:2px,color:#2E5A43
+    style S fill:#f0ebe0,stroke:#8a6d3b,stroke-width:2px,color:#8a6d3b
+    style D fill:#ffffff,stroke:#C8102E,stroke-width:2px,color:#C8102E
+</pre>
+</div>
+
+<h2>二、模块依赖图（前端 7 大业务模块）</h2>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    REG["模块注册表<br/>import.meta.glob<br/>自动注册路由/导航/Store"]
+    REG --> home
+    REG --> articles
+    REG --> gallery
+    REG --> forum
+    REG --> resources
+    REG --> dashboard
+    REG --> ai
+
+    home --> articles
+    home --> gallery
+    articles --> profiles[("profiles")]
+    gallery --> profiles
+    forum --> posts[("posts")]
+    forum --> replies[("post_replies")]
+    forum --> likes[("likes")]
+    forum --> fav[("favorites")]
+    resources --> res[("resources")]
+    dashboard --> posts
+    dashboard --> teams[("teams")]
+    dashboard --> reports[("reports")]
+    ai --> worker[/Worker 代理/]
+
+    auth[useAuthStore] -.-> home & articles & gallery & forum & resources & dashboard & ai
+
+    style REG fill:#2E5A43,color:#ffffff
+    style worker fill:#C8102E,color:#ffffff
+</pre>
+</div>
+
+<h2>三、权限与审核数据流</h2>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    U[登录用户] -->|发帖| Q{敏感词命中?}
+    Q -- block --> REJ[前端拦截<br/>不提交]
+    Q -- warn --> PENDING[status=pending<br/>进审核队列]
+    Q -- 通过 --> OLD{老用户?<br/>reputation>=60}
+    OLD -- 是 --> PUB[status=published<br/>5% 随机抽检]
+    OLD -- 否 --> PENDING
+    PENDING --> M[moderator 复核]
+    M -- 通过 --> PUB
+    M -- 驳回 --> R[通知作者<br/>扣 5 信誉分]
+    U -->|举报| RPT[reports.status=pending]
+    RPT --> M
+    M -->|处理结果| AUDIT[audit_logs 留痕]
+    AUDIT --> NOTIF[站内通知双方]
+
+    style PUB fill:#2E5A43,color:#ffffff
+    style PENDING fill:#f0c040,color:#222
+    style REJ fill:#C8102E,color:#ffffff
+    style R fill:#C8102E,color:#ffffff
+</pre>
+</div>
+
+<p class="note">配色：中国红 #C8102E（数据/警示）· 山野绿 #2E5A43（应用/通过）· 米白 #FAF7F2（背景）。</p>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'base',
+    themeVariables: {
+      primaryColor: '#FAF7F2',
+      primaryBorderColor: '#2E5A43',
+      primaryTextColor: '#222',
+      lineColor: '#8a6d3b',
+      fontFamily: 'Microsoft YaHei, PingFang SC, sans-serif'
+    },
+    flowchart: { curve: 'basis' }
+  });
+</script>
+</body>
+</html>

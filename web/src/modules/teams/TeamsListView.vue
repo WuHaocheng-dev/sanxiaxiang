@@ -1,0 +1,253 @@
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { CalendarDays, Pin, Check } from 'lucide-vue-next'
+import api from '../../services/api.js'
+
+const all = ref([])
+const loading = ref(true)
+const theme = ref('')
+const province = ref('')
+const season = ref('')
+const onlyOpen = ref(false)
+const joinedIds = ref([])
+const joiningId = ref(null)
+const toastMsg = ref('')
+
+const themes = computed(() => [...new Set(all.value.flatMap((t) => t.themes || []))])
+const provinces = computed(() =>
+  [...new Set(all.value.map((t) => t.provinceName || t.province).filter(Boolean))]
+)
+const seasons = computed(() => [...new Set(all.value.map((t) => t.season).filter(Boolean))])
+
+// 状态归一化：真实数据 status='active' 视同招募中；契约种子的四种状态原样展示
+const statusLabel = (t) => (t.status === 'active' ? '招募中' : t.status)
+const displayRegion = (t) => `${t.provinceName || t.province || ''} ${t.cityName || t.city || ''}`.trim()
+
+const list = computed(() => {
+  let rows = all.value.slice()
+  if (theme.value) rows = rows.filter((t) => (t.themes || []).includes(theme.value))
+  if (province.value) rows = rows.filter((t) => (t.provinceName || t.province) === province.value)
+  if (season.value) rows = rows.filter((t) => t.season === season.value)
+  if (onlyOpen.value) rows = rows.filter((t) => t.status === '招募中' || t.status === 'active')
+  // 置顶优先，求助标签次之
+  rows.sort(
+    (a, b) =>
+      (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) ||
+      (a.status === '求助中' ? -1 : 0) - (b.status === '求助中' ? -1 : 0)
+  )
+  return rows
+})
+
+onMounted(async () => {
+  all.value = await api.getTeams()
+  joinedIds.value = api.getJoinedTeamIds()
+  loading.value = false
+})
+
+function resetFilters() {
+  theme.value = ''
+  province.value = ''
+  season.value = ''
+  onlyOpen.value = false
+}
+
+async function join(team) {
+  if (joinedIds.value.includes(String(team.id)) || joiningId.value) return
+  joiningId.value = team.id
+  const res = await api.joinTeam(team.id)
+  joiningId.value = null
+  if (!res?.ok) {
+    toastMsg.value = res?.message || '加入失败，请稍后重试'
+    setTimeout(() => (toastMsg.value = ''), 3200)
+    return
+  }
+  joinedIds.value.push(String(team.id))
+  toastMsg.value = res.message
+  setTimeout(() => (toastMsg.value = ''), 2600)
+}
+
+function isJoined(team) {
+  return joinedIds.value.includes(String(team.id))
+}
+
+const STATUS_STYLE = {
+  招募中: 'st-open',
+  求助中: 'st-help',
+  已满员: 'st-full',
+  已结项: 'st-done'
+}
+</script>
+
+<template>
+  <div class="container page">
+    <div class="page-head">
+      <h1 class="page-title">组队大厅</h1>
+      <router-link to="/teams/calendar" class="cal-link"><CalendarDays :size="14" class="inline-ic" />活动日历</router-link>
+    </div>
+    <p class="page-sub">点对点对接：找队友、找队伍、找过来人。平台不做审批，只做连接。</p>
+
+    <!-- 筛选区（移动原生：大触控 chip / 下拉） -->
+    <div class="card filters">
+      <div class="filter-row">
+        <span class="filter-label">主题</span>
+        <div class="chips">
+          <button class="chip" :class="{ on: theme === '' }" @click="theme = ''">全部</button>
+          <button
+            v-for="t in themes"
+            :key="t"
+            class="chip"
+            :class="{ on: theme === t }"
+            @click="theme = theme === t ? '' : t"
+          >{{ t }}</button>
+        </div>
+      </div>
+      <div class="filter-row two">
+        <label class="field">
+          <span class="filter-label">省份</span>
+          <select v-model="province" class="big-select">
+            <option value="">全部省份</option>
+            <option v-for="p in provinces" :key="p" :value="p">{{ p }}</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="filter-label">季节</span>
+          <select v-model="season" class="big-select">
+            <option value="">全部季节</option>
+            <option v-for="s in seasons" :key="s" :value="s">{{ s }}</option>
+          </select>
+        </label>
+      </div>
+      <div class="filter-row">
+        <button class="toggle" :class="{ on: onlyOpen }" @click="onlyOpen = !onlyOpen">
+          <span class="dot" /> 只看招募中
+        </button>
+        <button class="reset" @click="resetFilters">清空筛选</button>
+      </div>
+    </div>
+
+    <p v-if="loading" class="card state-line">加载中…</p>
+    <p v-else-if="list.length === 0" class="card state-line">暂无符合条件的队伍，换个筛选条件试试。</p>
+
+    <!-- 队伍卡片列表 -->
+    <div v-else class="team-grid">
+      <article v-for="t in list" :key="t.id" class="card team-card">
+        <div class="card-top">
+          <span class="status-tag" :class="STATUS_STYLE[statusLabel(t)] || 'st-open'">{{ statusLabel(t) }}</span>
+          <span v-if="t.pinned" class="pin-tag"><Pin :size="11" />置顶</span>
+        </div>
+        <h2 class="team-name">
+          <router-link :to="`/teams/${t.id}`">{{ t.name }}</router-link>
+        </h2>
+        <p class="team-school">{{ t.school }} · {{ displayRegion(t) }}</p>
+        <div class="themes">
+          <span v-for="th in t.themes" :key="th" class="tag">{{ th }}</span>
+          <span class="tag season-tag">{{ t.season }}</span>
+        </div>
+        <p class="team-intro">{{ t.intro }}</p>
+        <div class="card-foot">
+          <span class="members">{{ t.members.length }} 名成员 · 队长 {{ t.leader }}</span>
+          <button
+            v-if="!isJoined(t)"
+            class="btn join-btn"
+            :disabled="joiningId === t.id || t.status === '已满员' || t.status === '已结项'"
+            @click="join(t)"
+          >{{ joiningId === t.id ? '发送中…' : '申请加入' }}</button>
+          <button v-else class="btn joined-btn" disabled><Check :size="14" />申请已发送</button>
+        </div>
+      </article>
+    </div>
+
+    <transition name="fade">
+      <div v-if="toastMsg" class="toast">{{ toastMsg }}</div>
+    </transition>
+  </div>
+</template>
+
+<style scoped>
+.page { padding-top: 24px; padding-bottom: 32px; }
+.page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.page-title { font-size: 24px; margin: 0; }
+.cal-link {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 13.5px; white-space: nowrap; padding: 8px 14px;
+  border: 1px solid var(--c-line); border-radius: 999px;
+  color: var(--ink-2); background: #fff;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+.cal-link:hover { border-color: var(--ink-5); color: var(--ink-1); text-decoration: none; }
+.cal-link svg { color: var(--ink-4); }
+.page-sub { font-size: 13px; color: var(--c-text-soft); margin: 8px 0 16px; }
+
+.filters { padding: 14px; margin-bottom: 18px; }
+.filter-row { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
+.filter-row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.filter-label { font-size: 12px; color: var(--c-text-soft); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* ≥44px 触控区 */
+.chip {
+  min-height: 40px; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid var(--c-line); background: var(--c-card);
+  color: var(--c-text-soft); font-size: 14px; cursor: pointer;
+}
+.chip.on { background: var(--c-red); border-color: var(--c-red); color: #fff; }
+.big-select {
+  width: 100%; min-height: 44px; padding: 0 10px; font-size: 16px;
+  border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-card);
+}
+.toggle {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+  background: none; border: none; font-size: 15px; color: var(--c-text); cursor: pointer;
+}
+.toggle .dot {
+  width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--c-line);
+  background: var(--c-card); transition: all 0.2s;
+}
+.toggle.on .dot { background: var(--c-red); border-color: var(--c-red); }
+.reset { background: none; border: none; color: var(--c-text-soft); font-size: 13px; cursor: pointer; align-self: flex-start; padding: 10px 0; }
+
+.state-line { text-align: center; color: var(--c-text-soft); }
+
+.team-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.team-card { display: flex; flex-direction: column; }
+.card-top { display: flex; gap: 8px; align-items: center; }
+.status-tag { font-size: 12px; padding: 3px 10px; border-radius: 4px; }
+.st-open { color: #fff; background: var(--c-green); }
+.st-help { color: #fff; background: var(--c-gold); }
+.st-full { color: var(--c-text-soft); background: var(--c-line); }
+.st-done { color: var(--c-green); border: 1px solid var(--c-green); background: transparent; }
+.pin-tag {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 11.5px; font-weight: 500; color: #8A5F1B;
+  background: rgba(200, 135, 58, 0.14);
+  padding: 1px 7px 1px 5px; border-radius: 5px;
+}
+.team-name { font-size: 18px; margin: 10px 0 4px; }
+.team-school { font-size: 13px; color: var(--c-text-soft); margin: 0 0 8px; }
+.themes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.season-tag { color: var(--c-gold); background: rgba(232, 163, 61, 0.12); }
+.team-intro { font-size: 14px; color: var(--c-text-soft); margin: 0 0 12px; flex: 1; }
+.card-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  border-top: 1px solid var(--c-line); padding-top: 12px;
+}
+.members { font-size: 12px; color: var(--c-text-soft); }
+.join-btn, .joined-btn { min-height: 44px; padding: 10px 20px; font-size: 15px; }
+.joined-btn { background: var(--c-green); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%);
+  background: var(--c-text); color: #fff; padding: 10px 18px; border-radius: 999px;
+  font-size: 14px; z-index: 200; max-width: 86vw; text-align: center;
+}
+.fade-enter-active, .fade-leave-active { transition: opacity 0.25s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+@media (min-width: 768px) {
+  .team-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1024px) {
+  .team-grid { grid-template-columns: repeat(3, 1fr); }
+  .filter-row.two { grid-template-columns: 220px 220px; }
+}
+</style>

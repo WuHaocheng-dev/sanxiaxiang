@@ -1,0 +1,96 @@
+{
+  "name": "sanxiaxiang-desktop",
+  "version": "1.2.0",
+  "description": "三下乡交流平台 Windows 桌面版（Electron 封装）",
+  "main": "main.js",
+  "author": "sanxiaxiang",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "sync": "node scripts/sync-web.js",
+    "dist": "node scripts/dist.js",
+    "dist:fast": "node scripts/sync-web.js && electron-builder --dir",
+    "bump": "node scripts/bump.js",
+    "publish:channel": "node scripts/publish.js",
+    "verify:release": "node scripts/verify-release.js",
+    "channel:serve": "node scripts/serve-channel.js",
+    "clean": "node -e \"require('fs').rmSync('dist-win',{recursive:true,force:true})\"",
+    "verify:feed": "node scripts/verify-feed.js",
+    "icons": "node ../web/scripts/make-app-icons.mjs"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.sanxiaxiang.app",
+    "productName": "三下乡交流平台",
+    "copyright": "萤火·乡土青行",
+    "directories": {
+      "output": "dist-win",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "update.config.json",
+      "dist/**/*",
+      "!dist/**/*.map"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "verifyUpdateCodeSignature": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "三下乡交流平台",
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ],
+      "language": "2052",
+      "artifactName": "三下乡交流平台-Setup-${version}.exe",
+      "installerIcon": "build/installerIcon.ico",
+      "uninstallerIcon": "build/uninstallerIcon.ico",
+      "installerHeaderIcon": "build/installerHeaderIcon.ico",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "uninstallDisplayName": "${productName} ${version}",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "三下乡交流平台-便携版-${version}.exe"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://updates.invalid/stable",
+        "channel": "stable"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

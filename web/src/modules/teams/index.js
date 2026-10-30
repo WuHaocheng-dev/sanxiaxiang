@@ -1,0 +1,31 @@
+/**
+ * teams 模块注册表：组队大厅 + 队伍空间 + 活动日历
+ */
+
+export default {
+  id: 'teams',
+  name: '组队大厅',
+  order: 15,
+  navTitle: '组队大厅',
+  routes: [
+    {
+      path: '/teams',
+      name: 'teams',
+      component: () => import('./TeamsListView.vue'),
+      meta: { title: '组队大厅' }
+    },
+    {
+      // 静态路由放在动态路由之前，避免被 /teams/:id 抢先匹配
+      path: '/teams/calendar',
+      name: 'team-calendar',
+      component: () => import('./TeamCalendarView.vue'),
+      meta: { title: '活动日历' }
+    },
+    {
+      path: '/teams/:id',
+      name: 'team-detail',
+      component: () => import('./TeamDetailView.vue'),
+      meta: { title: '队伍空间' }
+    }
+  ]
+}

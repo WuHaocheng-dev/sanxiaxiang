@@ -1,0 +1,193 @@
+/* ============================================================
+   动效与体验基座（motion tokens）
+   - 全站只准引用这里的时长/缓动变量，禁止散落魔法数字
+   - 默认尊重 prefers-reduced-motion：全局降为瞬时反馈，不靠各处手写 @media
+   ============================================================ */
+:root {
+  /* 缓动曲线：standard 用于常规进出；decelerate 用于入场（先快后慢）；accelerate 用于退场 */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /* 时长：120 / 220 / 380 / 620ms 四档 */
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 380ms;
+  --dur-4: 620ms;
+
+  /* 层级：导航 90/100/110 之后统一收口到这里 */
+  --z-nav: 90;
+  --z-topbar: 100;
+  --z-float: 95;
+  --z-toast: 110;
+  --z-progress: 200;
+  --z-modal: 300;
+
+  /* 通用位移量 */
+  --shift-sm: 4px;
+  --shift-md: 12px;
+  --shift-lg: 24px;
+}
+
+/* ---------- 全局 keyframes ---------- */
+@keyframes mx-fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes mx-fade-up {
+  from { opacity: 0; transform: translate3d(0, var(--shift-md), 0) }
+  to { opacity: 1; transform: none }
+}
+@keyframes mx-slide-left-in {
+  from { opacity: 0; transform: translate3d(var(--shift-lg), 0, 0) }
+  to { opacity: 1; transform: none }
+}
+@keyframes mx-slide-right-in {
+  from { opacity: 0; transform: translate3d(calc(-1 * var(--shift-lg)), 0, 0) }
+  to { opacity: 1; transform: none }
+}
+@keyframes mx-pop { 0% { transform: scale(0.92) } 100% { transform: scale(1) } }
+@keyframes mx-spin { to { transform: rotate(360deg) } }
+@keyframes mx-shimmer { 100% { background-position: -200% 0 } }
+@keyframes mx-pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(200, 16, 46, 0.35) }
+  70% { box-shadow: 0 0 0 10px rgba(200, 16, 46, 0) }
+  100% { box-shadow: 0 0 0 0 rgba(200, 16, 46, 0) }
+}
+@keyframes mx-indeterminate {
+  0% { transform: translateX(-100%) scaleX(0.4) }
+  50% { transform: translateX(20%) scaleX(0.7) }
+  100% { transform: translateX(100%) scaleX(0.3) }
+}
+
+/* ---------- 通用过渡工具类 ---------- */
+.u-press { transition: transform var(--dur-1) var(--ease-standard); }
+.u-press:active { transform: scale(0.96); }
+
+/* 按钮禁用态必须"看得见"：仅靠 :disabled 的点击拦截用户会以为坏了 */
+.btn:disabled, .btn[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.u-lift {
+  transition: transform var(--dur-2) var(--ease-standard),
+              box-shadow var(--dur-2) var(--ease-standard);
+}
+.u-lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+
+.u-fade-in { animation: mx-fade-in var(--dur-3) var(--ease-decelerate) both; }
+.u-fade-up { animation: mx-fade-up var(--dur-3) var(--ease-decelerate) both; }
+
+/* 列表项逐个入场：父容器加 .u-stagger，子项自动错峰（最多 12 项） */
+.u-stagger > * { animation: mx-fade-up var(--dur-3) var(--ease-decelerate) both; }
+.u-stagger > *:nth-child(1) { animation-delay: 0ms }
+.u-stagger > *:nth-child(2) { animation-delay: 40ms }
+.u-stagger > *:nth-child(3) { animation-delay: 80ms }
+.u-stagger > *:nth-child(4) { animation-delay: 120ms }
+.u-stagger > *:nth-child(5) { animation-delay: 160ms }
+.u-stagger > *:nth-child(6) { animation-delay: 200ms }
+.u-stagger > *:nth-child(7) { animation-delay: 240ms }
+.u-stagger > *:nth-child(8) { animation-delay: 280ms }
+.u-stagger > *:nth-child(n + 9) { animation-delay: 320ms }
+
+/* ---------- 路由顶部进度条（不确定态） ---------- */
+.route-progress {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  z-index: var(--z-progress);
+  pointer-events: none;
+  background: transparent;
+  overflow: hidden;
+}
+.route-progress__bar {
+  height: 100%;
+  width: 100%;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--c-red), var(--c-gold));
+  animation: mx-indeterminate 900ms var(--ease-standard) infinite;
+}
+
+/* ---------- 页面转场：方向感知 + 轻微纵深 ----------
+   纯平移会让切换显得"平"，像幻灯片。这里叠了 0.6% 的缩放差：
+   新页从略小处推近，旧页略微后撤，形成极小但可感的景深。
+   缩放幅度必须 ≤1%，再大就会像 PPT 特效。 */
+.page-forward-enter-active,
+.page-back-enter-active {
+  transition: opacity var(--dur-2) var(--ease-decelerate),
+              transform var(--dur-3) var(--ease-decelerate);
+}
+.page-forward-leave-active,
+.page-back-leave-active {
+  transition: opacity var(--dur-1) var(--ease-accelerate),
+              transform var(--dur-2) var(--ease-accelerate);
+}
+.page-forward-enter-from { opacity: 0; transform: translate3d(18px, 0, 0) scale(0.994); }
+.page-forward-leave-to { opacity: 0; transform: translate3d(-10px, 0, 0) scale(0.994); }
+.page-back-enter-from { opacity: 0; transform: translate3d(-18px, 0, 0) scale(0.994); }
+.page-back-leave-to { opacity: 0; transform: translate3d(10px, 0, 0) scale(0.994); }
+
+/* fade：Tab 之间平级切换，不做位移避免"整页平移"的廉价感。
+   改为从略大处"落定"，像换频道而不是翻页。 */
+.page-fade-enter-active { transition: opacity var(--dur-2) var(--ease-decelerate), transform var(--dur-3) var(--ease-decelerate); }
+.page-fade-leave-active { transition: opacity 90ms var(--ease-standard); }
+.page-fade-enter-from { opacity: 0; transform: scale(1.006); }
+.page-fade-leave-to { opacity: 0; }
+
+/* ---------- 滚动揭示（配合 directives/reveal.js） ----------
+   v-reveal 只切换 .is-revealed；过渡曲线写在这里，方便全站统一调手感。
+   只动 transform/opacity —— 不动 layout，滚多少张卡片都不掉帧。 */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, var(--reveal-y, 14px), 0);
+  transition: opacity 460ms var(--ease-decelerate),
+              transform 520ms var(--ease-decelerate);
+  will-change: opacity, transform;
+}
+.reveal--instant { transform: none; }
+.reveal.is-revealed {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+/* ---------- 微交互基类 ---------- */
+/* 移动端按压：所有实际可点的卡片/条目统一给一点"陷下去"的量感 */
+.u-tap {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms var(--ease-standard), background-color 140ms var(--ease-standard);
+}
+.u-tap:active { transform: scale(0.985); }
+
+/* Tab 图标激活时轻微上弹（只在切换瞬间播一次，不循环） */
+@keyframes mx-tab-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.16) translateY(-1px); }
+  100% { transform: scale(1); }
+}
+
+/* 长按提示环 / 新内容标记的呼吸点 */
+@keyframes mx-live-dot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(232, 163, 61, 0.5); }
+  70% { box-shadow: 0 0 0 7px rgba(232, 163, 61, 0); }
+}
+
+/* ---------- 骨架微光（比原呼吸更细腻：斜向高光扫过） ---------- */
+.sk-surface {
+  background-color: #EFEBE4;
+  background-image: linear-gradient(100deg, rgba(255,255,255,0) 20%, rgba(255,255,255,0.75) 50%, rgba(255,255,255,0) 80%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: mx-shimmer 1.4s var(--ease-standard) infinite;
+}
+
+/* ---------- 无障碍：减弱动效 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

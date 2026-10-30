@@ -1,0 +1,164 @@
+[
+  {
+    "id": 1,
+    "title": "纪念馆展厅里的研学课",
+    "image": "/content/gallery/g01.jpg",
+    "thumb": "/content/gallery/thumb-g01.jpg",
+    "caption": "队员在界石铺红军长征纪念馆展厅跟随讲解员参观长征主题展陈",
+    "date": "2026-07-21",
+    "category": "界石铺纪念馆"
+  },
+  {
+    "id": 2,
+    "title": "苹果谷的巨型苹果雕塑",
+    "image": "/content/gallery/g02.jpg",
+    "thumb": "/content/gallery/thumb-g02.jpg",
+    "caption": "实践队行进在35°苹果谷景区，身旁是标志性的巨型苹果造型雕塑",
+    "date": "2026-07-24",
+    "category": "苹果基地"
+  },
+  {
+    "id": 3,
+    "title": "队旗在山野间飘扬",
+    "image": "/content/gallery/g03.jpg",
+    "thumb": "/content/gallery/thumb-g03.jpg",
+    "caption": "赴实践点途中，萤火志愿服务队队旗在山野间迎风展开",
+    "date": "2026-07-21",
+    "category": "团队风采"
+  },
+  {
+    "id": 4,
+    "title": "纪念广场列队瞻仰",
+    "image": "/content/gallery/g04.jpg",
+    "thumb": "/content/gallery/thumb-g04.jpg",
+    "caption": "队员们在纪念广场环形纪念碑前列队，瞻仰革命历史",
+    "date": "2026-07-21",
+    "category": "界石铺纪念馆"
+  },
+  {
+    "id": 5,
+    "title": "向基地技术人员取经",
+    "image": "/content/gallery/g05.jpg",
+    "thumb": "/content/gallery/thumb-g05.jpg",
+    "caption": "队员与苹果基地技术人员在户外交流种植与管护要点",
+    "date": "2026-07-24",
+    "category": "苹果基地"
+  },
+  {
+    "id": 6,
+    "title": "展柜中的革命文献",
+    "image": "/content/gallery/g06.jpg",
+    "thumb": "/content/gallery/thumb-g06.jpg",
+    "caption": "纪念馆玻璃展柜中陈列的革命证书与历史文献资料",
+    "date": "2026-07-21",
+    "category": "界石铺纪念馆"
+  },
+  {
+    "id": 7,
+    "title": "纪念碑前的青春合影",
+    "image": "/content/gallery/g07.jpg",
+    "thumb": "/content/gallery/thumb-g07.jpg",
+    "caption": "弧形纪念碑前，队员们面对远山肃立，感悟长征精神",
+    "date": "2026-07-21",
+    "category": "界石铺纪念馆"
+  },
+  {
+    "id": 8,
+    "title": "农户家中的夜话访谈",
+    "image": "/content/gallery/g08.jpg",
+    "thumb": "/content/gallery/thumb-g08.jpg",
+    "caption": "队员围坐在农户家桌前，一边听一边记录当日走访信息",
+    "date": "2026-07-26",
+    "category": "志愿瞬间"
+  },
+  {
+    "id": 9,
+    "title": "走村入户",
+    "image": "/content/gallery/g09.jpg",
+    "thumb": "/content/gallery/thumb-g09.jpg",
+    "caption": "在村民带领下，队员们沿村路走访下一户果农",
+    "date": "2026-07-25",
+    "category": "志愿瞬间"
+  },
+  {
+    "id": 10,
+    "title": "穿过玉米地去果园",
+    "image": "/content/gallery/g10.jpg",
+    "thumb": "/content/gallery/thumb-g10.jpg",
+    "caption": "队员沿田间土路前往山地果园，两侧玉米连片",
+    "date": "2026-07-25",
+    "category": "志愿瞬间"
+  },
+  {
+    "id": 11,
+    "title": "老果农的口述史",
+    "image": "/content/gallery/g11.jpg",
+    "thumb": "/content/gallery/thumb-g11.jpg",
+    "caption": "一位老年果农向队员讲述这些年果园的变化与难处",
+    "date": "2026-07-26",
+    "category": "志愿瞬间"
+  },
+  {
+    "id": 12,
+    "title": "客厅里的全家座谈",
+    "image": "/content/gallery/g12.jpg",
+    "thumb": "/content/gallery/thumb-g12.jpg",
+    "caption": "队员在农户家客厅与一家人座谈，记录苹果销售与收入情况",
+    "date": "2026-07-26",
+    "category": "志愿瞬间"
+  },
+  {
+    "id": 13,
+    "title": "果园树下的比划",
+    "image": "/content/gallery/g13.jpg",
+    "thumb": "/content/gallery/thumb-g13.jpg",
+    "caption": "树下交流时，队员与村民比划着讲解果园管护细节",
+    "date": "2026-07-24",
+    "category": "苹果基地"
+  },
+  {
+    "id": 14,
+    "title": "奶奶激动地说起往事",
+    "image": "/content/gallery/g14.jpg",
+    "thumb": "/content/gallery/thumb-g14.jpg",
+    "caption": "门前，老奶奶抬手向队员讲述这些年村里的变化",
+    "date": "2026-07-26",
+    "category": "志愿瞬间"
+  },
+  {
+    "id": 15,
+    "title": "户外长桌座谈会",
+    "image": "/content/gallery/g15.jpg",
+    "thumb": "/content/gallery/thumb-g15.jpg",
+    "caption": "在树下长桌旁，队员与果农代表座谈并逐一记录诉求",
+    "date": "2026-07-25",
+    "category": "志愿瞬间"
+  },
+  {
+    "id": 16,
+    "title": "村委会里的资料核对",
+    "image": "/content/gallery/g16.jpg",
+    "thumb": "/content/gallery/thumb-g16.jpg",
+    "caption": "村委会内，队员手持调研资料与老年村民核对种植数据",
+    "date": "2026-07-25",
+    "category": "志愿瞬间"
+  },
+  {
+    "id": 17,
+    "title": "村干部带领梳理需求",
+    "image": "/content/gallery/g17.jpg",
+    "thumb": "/content/gallery/thumb-g17.jpg",
+    "caption": "村级座谈会议桌上，村干部与队员一起梳理果农发展诉求",
+    "date": "2026-07-26",
+    "category": "志愿瞬间"
+  },
+  {
+    "id": 18,
+    "title": "“重走长征路·赋能苹果乡”全队合影",
+    "image": "/content/gallery/g18.jpg",
+    "thumb": "/content/gallery/thumb-g18.jpg",
+    "caption": "村委会前，萤火志愿服务队全体队员与当地干部合影",
+    "date": "2026-07-27",
+    "category": "团队风采"
+  }
+]

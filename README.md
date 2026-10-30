@@ -1,0 +1,116 @@
+# 三下乡全国大学生实践交流平台
+
+> 面向全国大学生暑期"三下乡"社会实践团队的公益交流平台。
+> 技术栈：Vue 3 + Vite · Supabase（PostgreSQL / Auth / Storage / RLS）· Cloudflare Pages · 免费 AI API。
+> 全部依赖免费公益额度运行，零现金启动。
+
+---
+
+## 当前状态（v0.4 MVP）
+
+- **10 个业务模块全部实现**：home / articles / gallery / practices / forum / resources / dashboard / teams / profile / ai。
+- **数据库 19 张表**，RLS + CHECK + UNIQUE + 触发器齐备；schema.sql 可一次性粘贴执行。
+- **PWA 离线队列 / 弱网兜底 / 安全头 / 图片压缩** 已落地。
+- **MVP 硬上线死线：2026-11-04**——先交付"列表浏览 + 提交表单 + 后台审核"三页；无账号体系，提交 = 团队名称 + 可选联系方式。
+- **待用户操作入口**：[`docs/SUPABASE_SETUP.md`](./docs/SUPABASE_SETUP.md)（云账号开通）+ [`docs/LAUNCH_CHECKLIST.md`](./docs/LAUNCH_CHECKLIST.md)（一站式打勾清单）。
+
+---
+
+## 目录结构
+
+```
+sanxiaxiang-platform/
+├── docs/                                  # 架构、安全、部署、运营文档
+│   ├── ARCHITECTURE.md                    # 四层金字塔架构 + Mermaid 图
+│   ├── SECURITY.md                        # CSP/RLS/限流/审核流/信誉分/合规
+│   ├── DEPLOY.md                          # Cloudflare Pages/R2/Functions/备份
+│   ├── SUPABASE_SETUP.md                  # 云账号开通 12 步
+│   ├── LAUNCH_CHECKLIST.md                # ⭐ 上线打勾清单（一站式）
+│   ├── FUNCTIONAL_DESIGN.md               # 功能设计对照
+│   ├── OPERATIONS.md                      # 日常运营手册
+│   ├── ai-integration.md                  # AI 代理接入说明
+│   ├── architecture-diagram.html          # 浏览器可直接打开的架构图
+│   └── functional-design.html             # 功能设计可视化
+├── web/                                   # Vue 3 前端工程
+│   └── src/modules/
+│       ├── home/         articles/       gallery/       practices/
+│       ├── forum/       resources/      dashboard/     teams/
+│       ├── profile/    ai/
+├── supabase/
+│   ├── schema.sql                          # 19 张表 + RLS + 触发器
+│   └── backup/pg_dump.sh                   # 本地备份脚本
+├── functions/api/                          # Cloudflare Pages Functions
+│   ├── submit-post.js                      # 发帖提交入口
+│   └── submit-practice.js                  # 实践档案提交入口
+├── ai-proxy/                               # AI 代理（Worker / Vercel 双部署）
+│   ├── worker.js
+│   └── vercel/api/ai.js
+├── .github/workflows/backup.yml           # 每周自动 pg_dump
+└── materials/                             # 实践材料 / 稿件 / 图片（108 文件）
+```
+
+---
+
+## 快速开始
+
+### 1. 首次开通云资源（必须本人操作）
+
+按 [`docs/LAUNCH_CHECKLIST.md`](./docs/LAUNCH_CHECKLIST.md) 走 6 组打勾项，预计 1–1.5 小时。
+
+### 2. 本地开发
+
+```powershell
+cd web
+npm install
+npm run dev          # http://localhost:5173
+```
+
+`.env` 模板见 `web/.env.example`。
+
+### 3. 构建与测试
+
+```powershell
+cd web
+npm run build         # 产物输出 dist/
+npx playwright test   # 全量端到端测试
+```
+
+### 4. 上线
+
+```powershell
+git push origin main
+# Cloudflare Pages 自动构建并发布到 https://<project>.pages.dev
+```
+
+---
+
+## 文档索引
+
+| 文档 | 用途 |
+| --- | --- |
+| [docs/LAUNCH_CHECKLIST.md](./docs/LAUNCH_CHECKLIST.md) | ⭐ 上线打勾清单（一站式） |
+| [docs/SUPABASE_SETUP.md](./docs/SUPABASE_SETUP.md) | Supabase / R2 / Pages 云账号开通 |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 分层架构、模块约定、零成本额度表 |
+| [docs/SECURITY.md](./docs/SECURITY.md) | CSP、RLS、限流、UGC 审核、举报闭环、合规 |
+| [docs/DEPLOY.md](./docs/DEPLOY.md) | 托管对比、R2 扩容、Functions、备份自动化 |
+| [docs/FUNCTIONAL_DESIGN.md](./docs/FUNCTIONAL_DESIGN.md) | 功能清单与优先级 |
+| [docs/OPERATIONS.md](./docs/OPERATIONS.md) | 日常运营、审核值班、内容更新 |
+| [docs/ai-integration.md](./docs/ai-integration.md) | AI 代理接入与多厂商切换 |
+| [docs/architecture-diagram.html](./docs/architecture-diagram.html) | 可视化架构图（双击浏览器打开） |
+
+---
+
+## MVP 产品原则
+
+- **不做管理系统**：官方"创青春"承担报备/审核/立项，本平台只做"经验记录、连接、复用"。
+- **无账号体系（MVP）**：提交表单只要团队名 + 可选联系方式；浏览免登录。
+- **先审后发**：所有提交进 pending 队列，admin 后台一键 approved/rejected。
+- **三页即上线**：列表浏览 + 提交表单 + 后台审核；其余模块（AI、队伍、私信、积分）等第一版有人用过再谈。
+
+---
+
+## 红线
+
+- 不硬编码任何真实密钥；service_role 只放 Cloudflare Pages 加密环境变量。
+- `.env` 不入库；`.env.example` 才入库。
+- 试点期不接付费服务；任何额度触顶先切免费备选厂商。

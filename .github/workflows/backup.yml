@@ -1,0 +1,45 @@
+# .github/workflows/backup.yml
+# 每周日凌晨 3:00 (UTC) 自动 pg_dump Supabase 数据库，打包为 artifact 保留 14 天。
+# 配置步骤：
+#   1. GitHub 仓库 → Settings → Secrets and variables → Actions
+#   2. 添加以下 Secrets：
+#      SUPABASE_DB_URL      形如 postgres://postgres.xxxx:PASSWORD@aws-0-region.pooler.supabase.com:5432/postgres
+#                           （在 Supabase Dashboard → Settings → Database → Connection string 复制）
+#      SUPABASE_SERVICE_KEY （可选，用于同时导出 Storage 元数据）
+#   3. 首次运行：Actions 页 → 选本 workflow → Run workflow。
+
+name: Weekly Supabase Backup
+
+on:
+  schedule:
+    - cron: '0 19 * * 0'   # 每周日 19:00 UTC = 北京时间周一凌晨 3:00
+  workflow_dispatch:        # 允许手动触发
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install pg_dump
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Run pg_dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p backup
+          pg_dump "$SUPABASE_DB_URL" \
+            --schema=public \
+            --no-owner \
+            --no-privileges \
+            -F p \
+            -f "backup/sanxia_$(date +%Y%m%d).sql"
+          ls -lh backup/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: backup/
+          retention-days: 14

@@ -1,0 +1,64 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+web/dist/
+web/android/app/build/
+web/android/build/
+web/android/.gradle/
+
+# 桌面端打包产物（每份 90MB+，一律不入库，发布走 release 附件）
+desktop/release*/
+desktop/out/
+desktop/win-unpacked/
+
+# 三端安装包（体积大，仓库只留校验信息）
+deliverables/*.exe
+deliverables/*.apk
+deliverables/_old/
+deliverables/*.dmg
+deliverables/*.AppImage
+
+# 临时排查脚本与截图（zz- 前缀一律不入库）
+zz-*
+check*.txt
+desktop/asar-list*.txt
+desktop/sizes.txt
+desktop/final-report.txt
+desktop/extracted-index.html
+
+# env / secrets（严禁入库）
+.env
+.env.local
+*.local
+
+# logs
+*.log
+dev-server.log
+
+# playwright 产物（报告可留可弃，测试结果不入库）
+test-results/
+playwright-report/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+desktop/dist-win-*/
+deliverables/*.zip
+desktop/dist-*/
+desktop/out*/
+release-channel/**/*.exe
+release-channel/**/*.apk
+release-channel/**/*.blockmap
+
+# 测试跑出来的整页截图（每次回归都会重写，不入库）
+web/screenshots/
+
+# 构建清理残留与 vite 临时文件
+.dist-stale-*/
+.tmp-*/
+vite.config.js.timestamp-*.mjs

@@ -1,0 +1,256 @@
+<script setup>
+/**
+ * 私信中心
+ * ------------------------------------------------------------------
+ * 双栏（≥900px）：左会话列表、右聊天窗；窄屏：列表 → 进会话推一级。
+ * 与抖音/微信一致的取舍：会话列表只讲「谁、最后一句、几条未读」，
+ * 聊天窗只讲「话」——不塞个人主页卡片，那点信息放到队伍空间去看。
+ *
+ * 演示模式说明会话里明示：消息存本机、对方不会真的收到——
+ * 诚实比假装"已送达"更体面，等远端模式接上就自动消失这行字。
+ */
+import { ref, computed, onMounted, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ChevronLeft, SendHorizontal, MessageCircle, Users as UsersIcon } from 'lucide-vue-next'
+import api from '../../services/api.js'
+import { useAuthStore } from '../../stores/auth.js'
+import bus from '../../utils/bus.js'
+import Skeleton from '../../components/Skeleton.vue'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
+const threads = ref([])
+const activeId = ref('')
+const loading = ref(true)
+const draft = ref('')
+const scroller = ref(null)
+
+const active = computed(() => threads.value.find((t) => t.id === activeId.value) || null)
+const totalUnread = computed(() => threads.value.reduce((s, t) => s + (t.unread || 0), 0))
+
+async function load(keepActive = true) {
+  loading.value = true
+  threads.value = await api.listThreads()
+  // ?team=队伍名：从队伍空间「私信队长」跳进来，直接定位/建会话
+  if (!keepActive && route.query.team) {
+    const th = await api.openThread(String(route.query.team))
+    if (th) {
+      activeId.value = th.id
+      if (!threads.value.some((t) => t.id === th.id)) threads.value.push(th)
+    }
+  }
+  if (!activeId.value && threads.value.length && window.innerWidth >= 900) {
+    activeId.value = threads.value[0].id
+  }
+  loading.value = false
+  if (activeId.value) enter(activeId.value, { silent: true })
+}
+
+async function enter(id, { silent = false } = {}) {
+  activeId.value = id
+  await api.markRead(id)
+  const th = threads.value.find((t) => t.id === id)
+  if (th) th.unread = 0
+  nextTick(() => {
+    if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
+  })
+  if (!silent) publishUnread()
+}
+
+async function publishUnread() {
+  const n = await api.totalUnread()
+  bus.emit('dm:unread', n)
+}
+
+async function send() {
+  const text = draft.value.trim()
+  if (!text || !active.value) return
+  // 发送要求登录：私信是写操作，跟发帖同一道闸
+  if (!auth.isAuthed) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  const th = await api.sendMessage(active.value.id, text)
+  if (th) {
+    Object.assign(active.value, th)
+    draft.value = ''
+    nextTick(() => {
+      if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
+    })
+  }
+}
+
+const timeOf = (iso) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const today = new Date().toDateString()
+  return d.toDateString() === today
+    ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    : `${d.getMonth() + 1}/${d.getDate()}`
+}
+
+onMounted(() => { load(false); publishUnread() })
+</script>
+
+<template>
+  <div class="msg-page">
+    <!-- 左：会话列表 -->
+    <section class="threads" :class="{ 'm-hidden': activeId }">
+      <h1 class="page-title">私信</h1>
+      <p v-if="totalUnread" class="unread-line">{{ totalUnread }} 条未读</p>
+      <Skeleton v-if="loading" :rows="4" />
+      <template v-else-if="threads.length">
+        <button
+          v-for="t in threads"
+          :key="t.id"
+          class="thread"
+          :class="{ on: t.id === activeId }"
+          @click="enter(t.id)"
+        >
+          <span class="avatar" aria-hidden="true"><UsersIcon :size="20" /></span>
+          <span class="thread-main">
+            <span class="thread-top">
+              <b class="thread-name">{{ t.peerName }}</b>
+              <time class="thread-time">{{ timeOf(t.lastAt) }}</time>
+            </span>
+            <span class="thread-preview">{{ t.lastText || '打个招呼吧' }}</span>
+          </span>
+          <span v-if="t.unread" class="thread-dot">{{ t.unread > 9 ? '9+' : t.unread }}</span>
+        </button>
+      </template>
+      <div v-else class="empty">
+        <MessageCircle :size="34" />
+        <p>还没有会话。</p>
+        <p class="empty-sub">去<a :href="'/teams'" @click.prevent="router.push('/teams')">队伍空间</a>点「私信队长」，或者关注一支队伍蹲它的下一份档案。</p>
+      </div>
+    </section>
+
+    <!-- 右：聊天窗 -->
+    <section class="chat" :class="{ 'm-hidden': !activeId }">
+      <template v-if="active">
+        <header class="chat-head">
+          <button class="back" aria-label="返回会话列表" @click="activeId = ''"><ChevronLeft :size="20" /></button>
+          <div>
+            <b>{{ active.peerName }}</b>
+            <small v-if="active.peerSchool">{{ active.peerSchool }}</small>
+          </div>
+        </header>
+
+        <div ref="scroller" class="chat-body">
+          <p v-if="active.demo" class="demo-note">演示环境：消息保存在这台设备上，对方还看不到。正式版上线后这里会实时送达。</p>
+          <p v-if="!active.messages.length" class="empty-msg">还没有消息。问选题、约走访时间、要联系方式都可以。</p>
+          <div
+            v-for="(m, i) in active.messages"
+            :key="i"
+            class="bubble-row"
+            :class="{ mine: m.sender === 'me' }"
+          >
+            <span class="bubble">{{ m.text }}</span>
+            <time class="bubble-time">{{ timeOf(m.at) }}</time>
+          </div>
+        </div>
+
+        <footer class="chat-foot">
+          <input
+            v-model="draft"
+            class="chat-input"
+            placeholder="输入消息…"
+            maxlength="500"
+            @keydown.enter="send"
+          />
+          <button class="send" :disabled="!draft.trim()" aria-label="发送" @click="send">
+            <SendHorizontal :size="17" />
+          </button>
+        </footer>
+      </template>
+      <div v-else class="chat-blank">
+        <MessageCircle :size="40" />
+        <p>选择一个会话，或从队伍空间发起私信</p>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.msg-page { display: grid; grid-template-columns: 1fr; min-height: calc(100vh - 140px); }
+.threads { min-width: 0; }
+.page-title { font-size: 20px; margin: 0 0 4px; }
+.unread-line { margin: 0 0 10px; color: var(--c-red); font-size: 13px; }
+.thread {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 12px; border: 1px solid var(--c-line); border-radius: 12px;
+  background: var(--c-card); margin-bottom: 8px; cursor: pointer; text-align: left;
+}
+.thread.on { border-color: var(--c-green); }
+.avatar {
+  flex: none; width: 42px; height: 42px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--c-green);
+  background: color-mix(in srgb, var(--c-green) 10%, transparent);
+}
+.thread-main { flex: 1; min-width: 0; display: block; }
+.thread-top { display: flex; justify-content: space-between; gap: 8px; }
+.thread-name { font-size: 14px; }
+.thread-time { font-size: 12px; color: var(--c-text-soft); }
+.thread-preview {
+  display: block; margin-top: 3px; font-size: 13px; color: var(--c-text-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.thread-dot {
+  flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--c-red); color: #fff; font-size: 11px;
+  display: grid; place-items: center;
+}
+.empty { text-align: center; color: var(--c-text-soft); padding: 60px 0; }
+.empty p { margin: 8px 0 0; }
+.empty-sub a { color: var(--c-green); }
+
+.chat { display: flex; flex-direction: column; min-height: 0; }
+.chat-head { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+.chat-head b { font-size: 15px; display: block; }
+.chat-head small { color: var(--c-text-soft); }
+.back { border: none; background: none; cursor: pointer; padding: 4px; color: var(--c-text); }
+.chat-body {
+  flex: 1; overflow-y: auto; padding: 8px 2px; min-height: 300px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.demo-note {
+  margin: 0 0 4px; font-size: 12px; color: var(--c-text-soft);
+  background: color-mix(in srgb, var(--c-green) 7%, transparent);
+  border-radius: 8px; padding: 8px 10px;
+}
+.empty-msg { color: var(--c-text-soft); text-align: center; margin: auto 0; font-size: 13px; }
+.bubble-row { display: flex; flex-direction: column; align-items: flex-start; }
+.bubble-row.mine { align-items: flex-end; }
+.bubble {
+  max-width: 78%; padding: 9px 12px; border-radius: 14px; font-size: 14px;
+  background: var(--c-card); border: 1px solid var(--c-line);
+  white-space: pre-wrap; word-break: break-word;
+}
+.mine .bubble { background: var(--c-green); border-color: var(--c-green); color: #fff; border-bottom-right-radius: 4px; }
+.bubble-row:not(.mine) .bubble { border-bottom-left-radius: 4px; }
+.bubble-time { font-size: 11px; color: var(--c-text-soft); margin-top: 2px; }
+.chat-foot { display: flex; gap: 8px; padding: 10px 0 4px; }
+.chat-input {
+  flex: 1; border: 1px solid var(--c-line); border-radius: 10px;
+  padding: 10px 12px; font-size: 14px; background: var(--c-card); color: var(--c-text);
+}
+.send {
+  flex: none; width: 42px; border-radius: 10px; border: none; cursor: pointer;
+  background: var(--c-green); color: #fff; display: grid; place-items: center;
+}
+.send:disabled { opacity: 0.4; cursor: default; }
+.chat-blank {
+  margin: auto; text-align: center; color: var(--c-text-soft); padding: 60px 0;
+}
+.chat-blank p { margin-top: 10px; font-size: 13px; }
+
+@media (min-width: 900px) {
+  .msg-page { grid-template-columns: 320px 1fr; gap: 24px; }
+  .back { display: none; }
+}
+@media (max-width: 899.5px) {
+  .m-hidden { display: none; }
+}
+</style>

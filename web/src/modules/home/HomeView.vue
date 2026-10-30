@@ -1,0 +1,518 @@
+<script setup>
+import { ref, onMounted, onUnmounted } from 'vue'
+import { NotebookText, MapPin, Users, MessagesSquare, X, GraduationCap } from 'lucide-vue-next'
+import api from '../../services/api.js'
+import Skeleton from '../../components/Skeleton.vue'
+import NearbySection from '../../components/ui/NearbySection.vue'
+
+// 内容量叙事（不再暴露冷启动团队数等数字）
+const counts = ref({ articles: 0, gallery: 0, resources: 0 })
+// 屏幕上实际显示的数字：从 0 滚到目标值，而不是"啪"地出现
+const shown = ref({ articles: 0, gallery: 0, resources: 0 })
+const latest = ref([])
+const loading = ref(true)
+
+let rafId = 0
+/** 数字滚动：easeOutCubic，640ms。目标为 0 时直接落位，不做空转动画 */
+function countUp(target) {
+  cancelAnimationFrame(rafId)
+  const from = { ...shown.value }
+  const dur = 640
+  const t0 = performance.now()
+  const ease = (t) => 1 - Math.pow(1 - t, 3)
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / dur)
+    const k = ease(p)
+    shown.value = {
+      articles: Math.round(from.articles + (target.articles - from.articles) * k),
+      gallery: Math.round(from.gallery + (target.gallery - from.gallery) * k),
+      resources: Math.round(from.resources + (target.resources - from.resources) * k)
+    }
+    if (p < 1) rafId = requestAnimationFrame(step)
+  }
+  // 用户偏好减少动效时不要"跳数"，直接给结果
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (reduced) { shown.value = { ...target }; return }
+  rafId = requestAnimationFrame(step)
+}
+onUnmounted(() => cancelAnimationFrame(rafId))
+
+// iOS 添加到主屏幕引导条：只在 iOS Safari、且还没被装成应用时才有意义
+const isIosSafari = (() => {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent
+  const ios = /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && 'ontouchend' in document)
+  const safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|MicroMessenger/.test(ua)
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone
+  return ios && safari && !standalone
+})()
+const iosBanner = ref(isIosSafari && !localStorage.getItem('sx-ios-banner-dismissed'))
+function dismissIos() {
+  iosBanner.value = false
+  localStorage.setItem('sx-ios-banner-dismissed', '1')
+}
+
+onMounted(async () => {
+  const [a, g, r] = await Promise.all([
+    api.getArticles({ page: 1, size: 4 }),
+    api.getGallery().catch(() => []),
+    api.getResources().catch(() => [])
+  ])
+  counts.value = {
+    articles: a.total,
+    gallery: (g || []).length,
+    resources: (r || []).length
+  }
+  latest.value = a.list
+  loading.value = false
+  countUp(counts.value)
+})
+
+// 四个入口对应平台的四条真实动线，顺序就是学生下乡的实际顺序：
+// 先看别人怎么做（档案）→ 找到要去的地方（需求）→ 凑齐人（组队）→ 遇到问题发帖（社区）
+// 原先第一格叫"实践档案"却指向 /articles（实践动态），名字和落点对不上。
+const quickEntries = ref([
+  { title: '实践档案', desc: '别人怎么做成的，可复用', path: '/practices', icon: NotebookText },
+  { title: '乡约计划', desc: '村里约队伍，需求墙上见', path: '/demands', icon: MapPin },
+  { title: '组队大厅', desc: '找队友、找队伍、找过来人', path: '/teams', icon: Users },
+  { title: '交流社区', desc: '组队答疑与经验交流', path: '/forum', icon: MessagesSquare }
+])
+</script>
+
+<template>
+  <div>
+    <!-- iOS 添加到主屏幕引导：只在 iOS Safari 且未安装为应用时出现。
+         原来是无条件显示——Windows 用户看到"iOS 用户"四个字，第一印象直接打折。 -->
+    <div v-if="iosBanner" class="ios-banner">
+      <p>在 Safari 中点「分享 → 添加到主屏幕」，即可全屏使用并支持弱网离线补发。</p>
+      <button class="ios-close" aria-label="关闭提示" @click="dismissIos"><X :size="15" /></button>
+    </div>
+
+    <!-- Hero 区：全国平台定位（不写单一团队/单站文案——种子团队内容只在列表自然出现） -->
+    <section class="hero">
+      <div class="container hero-inner">
+        <p class="hero-eyebrow">全国大学生三下乡实践交流平台</p>
+        <h1 class="hero-title">让每一次实践的经验<br />成为下一次实践的起点</h1>
+        <p class="hero-slogan">实践档案 · 经验广场 · 先审后发</p>
+        <div class="hero-actions">
+          <router-link to="/forum/new" class="hero-cta">我要投稿</router-link>
+          <router-link to="/articles" class="hero-cta-quiet">浏览实践档案</router-link>
+          <router-link to="/forum" class="hero-link">加入交流社区</router-link>
+        </div>
+
+        <!-- 内容量：不做三个白盒子抢戏，收进 Hero 底部一条数据带 -->
+        <dl class="hero-stats" aria-label="平台内容量">
+          <div class="hs">
+            <dt>实践档案</dt>
+            <dd>{{ loading ? '—' : shown.articles }}<i>篇</i></dd>
+          </div>
+          <div class="hs">
+            <dt>展厅照片</dt>
+            <dd>{{ loading ? '—' : shown.gallery }}<i>张</i></dd>
+          </div>
+          <div class="hs">
+            <dt>资料模板</dt>
+            <dd>{{ loading ? '—' : shown.resources }}<i>份</i></dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- 你附近正在发生：地理定位推荐（隐私优先，位置不出设备）；
+         放在统计条之后：stats-bar 有 -32px 负边距贴着 Hero，插在前面会被压住 -->
+    <section class="container section">
+      <NearbySection />
+    </section>
+
+    <!-- 快捷入口：移动端横向滑动卡片流 -->
+    <section class="container section">
+      <h2>快捷入口</h2>
+      <div class="entry-rail">
+        <router-link
+          v-for="(e, i) in quickEntries"
+          :key="e.title"
+          :to="e.path"
+          class="card entry-card u-lift"
+          v-reveal="{ delay: i * 60 }"
+        >
+          <span class="entry-icon"><component :is="e.icon" :size="17" /></span>
+          <div class="entry-title">{{ e.title }}</div>
+          <div class="entry-desc">{{ e.desc }}</div>
+        </router-link>
+      </div>
+    </section>
+
+    <!-- 三方平台的两条机构入口：村委发需求、老师入驻。
+         大学生动线在上面四张卡，这里是另外两端的门——
+         让打开 APP 的人第一屏就知道这不只是个学生论坛。 -->
+    <section class="container section">
+      <div class="org-banner">
+        <router-link to="/demands/new" class="org-item">
+          <span class="org-icon"><MapPin :size="20" /></span>
+          <span class="org-body">
+            <b>村委 / 乡政府 · 乡约计划</b>
+            <span>村里要人干活？发一条需求，全国队伍看得见</span>
+          </span>
+        </router-link>
+        <router-link to="/mentors/apply" class="org-item">
+          <span class="org-icon t"><GraduationCap :size="20" /></span>
+          <span class="org-body">
+            <b>老师 / 团委 · 师者同行</b>
+            <span>入驻后实时掌握学生队伍去向、安全与成果</span>
+          </span>
+        </router-link>
+      </div>
+    </section>
+
+    <!-- 最新实践动态 -->
+    <section class="container section">
+      <div class="section-head">
+        <h2>最新实践档案</h2>
+        <router-link to="/articles">查看全部 →</router-link>
+      </div>
+      <div v-if="loading" class="article-grid" aria-hidden="true">
+        <div v-for="i in 3" :key="i" class="card article-skel">
+          <Skeleton height="12px" width="40%" style="margin-bottom: 10px" />
+          <Skeleton height="20px" style="margin-bottom: 10px" />
+          <Skeleton :rows="2" height="12px" />
+        </div>
+      </div>
+      <div v-else class="article-grid">
+        <router-link
+          v-for="(a, i) in latest"
+          :key="a.id"
+          :to="`/articles/${a.id}`"
+          class="card article-card u-lift"
+          v-reveal="{ delay: i * 70 }"
+        >
+          <div class="article-date">{{ a.date }}</div>
+          <h3 class="article-title">{{ a.title }}</h3>
+          <p class="article-summary">{{ a.summary }}</p>
+          <span class="tag">{{ a.category }}</span>
+        </router-link>
+      </div>
+    </section>
+
+    <!-- 平台定位说明区 -->
+    <section class="container section">
+      <div class="card positioning">
+        <h2>关于本平台</h2>
+        <p>
+          本平台是面向大学生暑期「三下乡」社会实践团队的公益交流阵地，
+          坚持<b>公益定位、零成本试点</b>：不向学生与乡村组织收取任何费用，
+          以轻量化技术方案运行，把资源真正留给田野。
+        </p>
+        <p>
+          所有投稿内容经志愿者初审与事实核对后发布，我们承诺保护采访对象隐私、
+          对未成年人内容做脱敏处理，内容如有差错将及时更正删除。
+        </p>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.ios-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #FBF4E6;
+  border-bottom: 1px solid #EFE2C9;
+  padding: 10px 16px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.ios-banner p { flex: 1; margin: 0; }
+.ios-close {
+  border: none; background: none; cursor: pointer;
+  font-size: 13px; color: var(--ink-4);
+  min-width: 32px; min-height: 32px;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  padding: 76px 0 0;
+  background: #2A1216; /* 图未加载时的兜底色，避免白块 */
+  isolation: isolate;
+}
+/* 背景图单独一层，才能做极缓慢的「呼吸式推近」（Ken Burns）。
+   幅度 6%、周期 26 秒——慢到几乎察觉不到在动，但静止截图与动态观感差别很大。 */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: -3%;
+  z-index: -2;
+  /* 用 build/ 里的分档图而不是原图：手机拿 800w webp（≈105KB），
+     桌面 2x 屏拿 1600w，比直出原图省一半流量，首屏 LCP 也更快。
+     image-set 不认识的环境自然回退到上面那行 jpg。 */
+  background: url('/content/gallery/build/g10-1600w.jpg') center 42%/cover no-repeat;
+  background-image: image-set(
+    url('/content/gallery/build/g10-800w.webp') 1x,
+    url('/content/gallery/build/g10-1600w.webp') 2x
+  );
+  animation: hero-drift 26s ease-in-out infinite alternate;
+  will-change: transform;
+  /* 降饱和：原图红色过艳，压到接近胶片，和"乡土"两个字的调性才配 */
+  filter: saturate(0.78) contrast(1.02) brightness(1.04);
+}
+/* 单向暗角：文字那边更暗、右侧透出画面。比"红绿双色平涂"高级，
+   因为保留照片本身的信息，而不是把它糊成一块红布。 */
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(100deg, rgba(18, 12, 11, 0.86) 0%, rgba(22, 13, 15, 0.68) 48%, rgba(18, 26, 22, 0.34) 100%),
+    linear-gradient(180deg, rgba(18, 12, 11, 0.28) 0%, rgba(18, 12, 11, 0) 34%, rgba(18, 12, 11, 0.38) 100%);
+}
+@keyframes hero-drift {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to { transform: scale(1.06) translate3d(-1.2%, -0.8%, 0); }
+}
+.hero-inner { position: relative; z-index: 2; }
+
+/* 眉标：一个字距拉开的小字 + 细线，替代原来"又黄又粗"的胶囊标语 */
+.hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.66);
+  animation: mx-fade-up 520ms var(--ease-decelerate) both;
+}
+.hero-eyebrow::before {
+  content: '';
+  width: 22px;
+  height: 1px;
+  background: var(--c-gold);
+  flex: none;
+}
+
+.hero-title {
+  max-width: 15em;
+  margin: 0 0 16px;
+  color: #fff;
+  font-size: var(--fs-hero);
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.24;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.34);
+  animation: mx-fade-up 520ms var(--ease-decelerate) 70ms both;
+}
+.hero-slogan {
+  margin: 0 0 30px;
+  font-size: 14.5px;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.68);
+  animation: mx-fade-up 520ms var(--ease-decelerate) 130ms both;
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  animation: mx-fade-up 520ms var(--ease-decelerate) 190ms both;
+}
+
+/* 主按钮用白底深字：在深色照片上对比最强，也避免"红底红字"糊成一片 */
+.hero-cta {
+  display: inline-flex;
+  align-items: center;
+  height: 46px;
+  padding: 0 26px;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink-1);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.7);
+  transition: transform 0.14s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.hero-cta:hover { text-decoration: none; background: #FDFBF7; transform: translateY(-1px); }
+.hero-cta:active { transform: translateY(0) scale(0.99); }
+
+.hero-cta-quiet {
+  display: inline-flex;
+  align-items: center;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(6px);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.hero-cta-quiet:hover {
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* 第三入口降级为文字链：三个同等分量的按钮 = 没有主次 */
+.hero-link {
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.hero-link:hover {
+  text-decoration: none;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+/* 数据带：一条发丝分隔线 + 三组等宽数字，比三个白卡片安静得多 */
+.hero-stats {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  margin: 52px 0 0;
+  padding: 18px 0 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  animation: mx-fade-up 520ms var(--ease-decelerate) 250ms both;
+}
+.hero-stats .hs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1px;
+  padding-right: 16px;
+}
+.hero-stats .hs + .hs { padding-left: 20px; border-left: 1px solid rgba(255, 255, 255, 0.10); }
+.hero-stats dt {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.52);
+  letter-spacing: 0.06em;
+}
+.hero-stats dd {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.hero-stats dd i {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.48);
+  margin-left: 3px;
+}
+
+.section { margin-top: 40px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+.section-head h2, .section h2 { font-size: var(--fs-title); letter-spacing: -0.01em; }
+.section-head a { font-size: 13px; color: var(--ink-3); }
+.section-head a:hover { color: var(--c-red); text-decoration: none; }
+
+/* 横向滑动卡片流（移动原生手感） */
+.entry-rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+.entry-card {
+  flex: 0 0 62%;
+  scroll-snap-align: start;
+  color: var(--c-text);
+  padding: 16px;
+}
+.entry-card:hover { text-decoration: none; border-color: var(--ink-5); box-shadow: var(--shadow-sm); }
+.entry-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-sm);
+  background: var(--c-fill);
+  color: var(--ink-2);
+  margin-bottom: 10px;
+}
+.entry-title { font-size: 15px; font-weight: 600; color: var(--c-text); letter-spacing: -0.01em; }
+.entry-desc { font-size: 12.5px; color: var(--ink-4); margin-top: 3px; line-height: 1.5; }
+
+.article-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.article-card { color: var(--c-text); display: block; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+.article-card:hover {
+  text-decoration: none;
+  border-color: var(--ink-5);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+.article-date { font-size: 11.5px; color: var(--ink-4); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.article-title { font-size: 16.5px; font-weight: 600; margin: 6px 0 8px; line-height: 1.45; letter-spacing: -0.012em; }
+.article-summary {
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink-3);
+  margin: 0 0 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.positioning p { font-size: 13.5px; color: var(--ink-3); line-height: 1.75; }
+
+@media (min-width: 768px) {
+  .hero { padding-top: 92px; }
+  .article-grid { grid-template-columns: repeat(3, 1fr); }
+  .entry-rail { flex-wrap: wrap; overflow: visible; }
+  .entry-card { flex: 1 1 160px; }
+}
+
+@media (max-width: 520px) {
+  .hero { padding-top: 58px; }
+  .hero-title { font-size: 27px; letter-spacing: -0.018em; }
+  .hero-slogan { font-size: 13px; margin-bottom: 24px; }
+  .hero-actions { gap: 8px; }
+  .hero-cta { height: 44px; padding: 0 22px; font-size: 14.5px; }
+  .hero-cta-quiet { height: 44px; padding: 0 16px; font-size: 13.5px; }
+  .hero-link { height: 44px; font-size: 13px; }
+  .hero-stats { margin-top: 36px; padding: 14px 0 16px; }
+  .hero-stats dd { font-size: 21px; }
+  .hero-stats .hs { padding-right: 10px; }
+  .hero-stats .hs + .hs { padding-left: 12px; }
+}
+
+/* 三方机构横幅：两张门牌并排（窄屏纵向），一眼知道平台不只是学生论坛 */
+.org-banner { display: flex; gap: 12px; }
+.org-item {
+  flex: 1; display: flex; gap: 12px; align-items: flex-start;
+  padding: 16px; border-radius: 14px; text-decoration: none;
+  background: var(--c-bg-card); border: 1px solid var(--c-border);
+  transition: border-color 0.16s, transform 0.16s;
+}
+.org-item:hover { border-color: var(--c-primary); transform: translateY(-2px); }
+.org-icon {
+  flex: none; width: 38px; height: 38px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--c-primary) 10%, transparent); color: var(--c-primary);
+}
+.org-icon.t { background: color-mix(in srgb, var(--c-accent, #2f6f4f) 12%, transparent); color: var(--c-accent, #2f6f4f); }
+.org-body { display: flex; flex-direction: column; gap: 3px; }
+.org-body b { font-size: 14.5px; color: var(--c-text); }
+.org-body span { font-size: 12.5px; color: var(--c-text-soft); line-height: 1.5; }
+@media (max-width: 640px) { .org-banner { flex-direction: column; } }
+
+</style>

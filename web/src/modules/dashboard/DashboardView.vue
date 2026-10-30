@@ -1,0 +1,198 @@
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import api from '../../services/api.js'
+import ChinaMap from './components/ChinaMap.vue'
+import SubjectBars from './components/SubjectBars.vue'
+
+const loading = ref(true)
+const mapData = ref({ year: '', totalTeams: 0, totalVolunteers: 0, totalHours: 0, provinces: [] })
+const subjects = ref([])
+
+async function load() {
+  loading.value = true
+  const [m, s] = await Promise.all([api.getMapData(), api.getSubjectDistribution()])
+  mapData.value = {
+    year: m?.year ?? '',
+    totalTeams: m?.totalTeams ?? 0,
+    totalVolunteers: m?.totalVolunteers ?? 0,
+    totalHours: m?.totalHours ?? 0,
+    provinces: Array.isArray(m?.provinces) ? m.provinces : []
+  }
+  subjects.value = Array.isArray(s) ? s : []
+  loading.value = false
+}
+onMounted(load)
+
+// ---------- 当前实践季：3-5 申报季 / 6-8 实践季 / 9-11 成果季 / 12-2 展示季 ----------
+const now = new Date()
+const month = now.getMonth() + 1
+const SEASONS = [
+  { key: '申报季', months: '3–5月', desc: '队伍组建与选题申报' },
+  { key: '实践季', months: '6–8月', desc: '下沉乡村，开展实地实践' },
+  { key: '成果季', months: '9–11月', desc: '成果梳理、投稿与展厅上线' },
+  { key: '展示季', months: '12–2月', desc: '年度总结与全国展示交流' }
+]
+const currentSeason = computed(() => {
+  if (month >= 3 && month <= 5) return 0
+  if (month >= 6 && month <= 8) return 1
+  if (month >= 9 && month <= 11) return 2
+  return 3
+})
+
+// ---------- 下拉刷新（触控阈值 80px） ----------
+const pull = ref(0)
+let startY = 0
+function onTouchStart(e) {
+  if (window.scrollY <= 0) startY = e.touches[0].clientY
+}
+function onTouchMove(e) {
+  const dy = e.touches[0].clientY - startY
+  if (dy > 0 && window.scrollY <= 0) pull.value = Math.min(dy * 0.5, 90)
+}
+async function onTouchEnd() {
+  if (pull.value >= 80) await load()
+  pull.value = 0
+}
+</script>
+
+<template>
+  <div class="dash-page" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
+    <div class="ptr" :style="{ height: pull + 'px' }">
+      <span v-if="pull > 0">{{ pull >= 80 ? '松开刷新…' : '下拉刷新…' }}</span>
+    </div>
+
+    <!-- 头部 -->
+    <header class="hero">
+      <div class="container hero-inner">
+        <p class="hero-kicker">{{ mapData.year }} 实践年度</p>
+        <h1 class="hero-title">全国实践数据大屏</h1>
+        <div class="season-chip">当前实践季：{{ SEASONS[currentSeason].key }}（{{ SEASONS[currentSeason].months }}）</div>
+      </div>
+    </header>
+
+    <div class="container body">
+      <p v-if="loading" class="card state">数据加载中…</p>
+
+      <template v-else>
+        <!-- 大数字 -->
+        <section class="big-nums">
+          <div class="card bn">
+            <div class="bn-num">{{ mapData.totalTeams }}</div>
+            <div class="bn-label">实践团队（支）</div>
+          </div>
+          <div class="card bn">
+            <div class="bn-num">{{ mapData.totalVolunteers }}</div>
+            <div class="bn-label">实践志愿者（人）</div>
+          </div>
+          <div class="card bn">
+            <div class="bn-num">{{ mapData.totalHours }}</div>
+            <div class="bn-label">志愿服务时长（小时）</div>
+          </div>
+        </section>
+
+        <!-- 实践季指示条 -->
+        <section class="card season-bar" aria-label="实践年度季节">
+          <div
+            v-for="(s, i) in SEASONS"
+            :key="s.key"
+            class="season"
+            :class="{ on: i === currentSeason }"
+          >
+            <div class="s-name">{{ s.key }}</div>
+            <div class="s-months">{{ s.months }}</div>
+            <div class="s-desc">{{ s.desc }}</div>
+          </div>
+        </section>
+
+        <!-- 主题分布 -->
+        <section class="card panel">
+          <h2 class="panel-title">实践主题分布</h2>
+          <SubjectBars :subjects="subjects" />
+        </section>
+
+        <!-- 地图热力图 -->
+        <section class="card panel">
+          <h2 class="panel-title">全国实践地图 · 热力分布</h2>
+          <ChinaMap :provinces="mapData.provinces" />
+          <p class="map-note">圆点大小=志愿者规模，颜色深浅=强度；移动端可左右滑动查看。</p>
+        </section>
+
+        <!-- 数据口径说明 -->
+        <p class="disclaimer">
+          * 本页为「示例数据 · 开放共建」：真实数据待全国实践团队入驻后共建更新，非官方统计口径。
+        </p>
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.ptr {
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--c-text-soft);
+}
+.hero {
+  background: linear-gradient(150deg, #101B16 0%, var(--c-green) 55%, var(--c-red-dark) 100%);
+  color: #fff;
+  padding: 48px 0 56px;
+  text-align: center;
+}
+.hero-kicker { font-size: 13px; opacity: 0.8; margin: 0 0 8px; letter-spacing: 2px; }
+.hero-title { font-size: 26px; margin: 0 0 14px; letter-spacing: 2px; }
+.season-chip {
+  display: inline-block;
+  min-height: 44px;
+  line-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: rgba(232, 163, 61, 0.2);
+  border: 1px solid var(--c-gold);
+  color: var(--c-gold);
+  font-size: 14px;
+}
+
+.body { padding-top: 20px; }
+.state { text-align: center; color: var(--c-text-soft); }
+
+.big-nums { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.bn { text-align: center; padding: 18px 12px; }
+.bn-num { font-size: 34px; font-weight: 800; color: var(--c-red); line-height: 1.2; }
+.bn-label { font-size: 13px; color: var(--c-text-soft); }
+
+.season-bar {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+  padding: 16px;
+}
+.season {
+  border: 1px dashed var(--c-line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  color: var(--c-text-soft);
+}
+.season.on {
+  border: 1px solid var(--c-red);
+  background: rgba(200, 16, 46, 0.06);
+  color: var(--c-text);
+}
+.s-name { font-weight: 700; color: var(--c-green); }
+.season.on .s-name { color: var(--c-red); }
+.s-months { font-size: 12px; }
+.s-desc { font-size: 12px; opacity: 0.8; }
+
+.panel { margin-top: 16px; }
+.panel-title { font-size: 17px; margin: 0 0 14px; }
+.map-note { font-size: 12px; color: var(--c-text-soft); margin: 10px 0 0; }
+.disclaimer { font-size: 12px; color: var(--c-text-soft); margin-top: 14px; }
+
+@media (min-width: 640px) {
+  .big-nums { grid-template-columns: repeat(3, 1fr); }
+  .season-bar { grid-template-columns: repeat(4, 1fr); }
+}
+</style>

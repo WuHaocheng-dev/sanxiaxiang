@@ -1,0 +1,593 @@
+<script setup>
+/**
+ * 个人中心（微信/小红书式）：
+ *  - 头部：静宁实拍封面 + 圆形头像压边 + 昵称 + 角色标签 + 团队名
+ *  - 数据栏：真实投稿统计（待审/已发/档案），不造假
+ *  - 我的内容：两个入口卡片 + 内嵌投稿列表（状态筛选 chips）
+ *  - 功能菜单：成熟设置页样式（icon + 标题 + 右箭头）
+ */
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import {
+  User, ChevronRight, Bell, Images, Shield, FileText, ShieldCheck,
+  LogOut, PencilLine, FileBarChart2, Inbox, Check, ClipboardList,
+  MessageCircle, UserPlus, UserCheck
+} from 'lucide-vue-next'
+import api from '../../services/api.js'
+import { APP_VERSION } from '../../services/update.js'
+import { useAuthStore } from '../../stores/auth.js'
+import AuthPanel from '../../components/AuthPanel.vue'
+
+const router = useRouter()
+const auth = useAuthStore()
+
+// 与首页共用同一张分档图，避免个人中心再拉一份原图
+const COVER = '/content/gallery/build/g10-800w.jpg'
+const LS_TEAM = 'teamName'
+const LS_ADMIN_GATE = 'profile:admin-gate'
+
+const items = ref([])
+const loading = ref(false)
+const showAuth = ref(false)
+const showTeamSheet = ref(false)
+const teamInput = ref(localStorage.getItem(LS_TEAM) || '')
+const teamName = ref(localStorage.getItem(LS_TEAM) || '')
+const chip = ref('all')
+
+const chips = [
+  { key: 'all', label: '全部' },
+  { key: 'pending', label: '待审核' },
+  { key: 'published', label: '已发布' },
+  { key: 'rejected', label: '未通过' }
+]
+
+const normStatus = (s) => {
+  if (s === 'published' || s === 'open') return 'published'
+  if (s === 'rejected' || s === 'closed') return 'rejected'
+  return 'pending'
+}
+const statusBadge = (s) => {
+  const n = normStatus(s)
+  if (n === 'published') return { text: '已发布', cls: 'ok' }
+  if (n === 'rejected') return { text: '未通过', cls: 'bad' }
+  return { text: '待审核', cls: 'wait' }
+}
+
+const isAdmin = computed(() => sessionStorage.getItem(LS_ADMIN_GATE) === '1')
+const roleLabel = computed(() => {
+  if (!auth.isAuthed) return '访客'
+  return isAdmin.value ? '版主' : '普通成员'
+})
+const roleCls = computed(() => {
+  if (!auth.isAuthed) return 'role-guest'
+  return isAdmin.value ? 'role-mod' : 'role-normal'
+})
+const nickname = computed(() => (auth.isAuthed ? (auth.user?.email || '萤火队员') : '未登录'))
+const avatarLetter = computed(() => {
+  const e = auth.user?.email || ''
+  return e ? e.trim()[0].toUpperCase() : ''
+})
+
+const postsCount = computed(() => items.value.filter((i) => i.kind === 'post').length)
+const pracCount = computed(() => items.value.filter((i) => i.kind === 'practice').length)
+const pendingCount = computed(() => items.value.filter((i) => normStatus(i.status) === 'pending').length)
+const publishedCount = computed(() => items.value.filter((i) => normStatus(i.status) === 'published').length)
+
+const filtered = computed(() => {
+  if (chip.value === 'all') return items.value
+  return items.value.filter((i) => normStatus(i.status) === chip.value)
+})
+
+async function loadItems() {
+  if (!auth.isAuthed) return
+  loading.value = true
+  try {
+    items.value = await api.getMySubmissions()
+  } catch (e) {
+    items.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+/* 实践里程：立项 → 对接 → 执行 → 归档。
+   访客也展示（本地数据本来就在自己浏览器里），但每个未完成项写的是"下一步做什么"，
+   不写"尚未解锁"——前者是邀请，后者是门禁。 */
+const milestones = ref([])
+const doneCount = computed(() => milestones.value.filter((m) => m.done).length)
+const firstUndone = computed(() => milestones.value.findIndex((m) => !m.done))
+
+/* ---------- 关注与私信 ---------- */
+const follows = ref([])
+const dmUnread = ref(0)
+async function loadSocial() {
+  follows.value = await api.listFollows().catch(() => [])
+  dmUnread.value = await api.totalUnread().catch(() => 0)
+}
+async function unfollow(f) {
+  await api.toggleFollow(f)
+  follows.value = follows.value.filter((x) => x.key !== f.key)
+}
+
+onMounted(async () => {
+  await auth.waitReady()
+  await loadItems()
+  milestones.value = await api.getMilestones().catch(() => [])
+  loadSocial()
+})
+
+function openAuth() {
+  showAuth.value = true
+}
+function onAuthDone() {
+  showAuth.value = false
+  loadItems()
+}
+function saveTeam() {
+  const v = teamInput.value.trim()
+  if (v) localStorage.setItem(LS_TEAM, v)
+  else localStorage.removeItem(LS_TEAM)
+  teamName.value = localStorage.getItem(LS_TEAM) || ''
+  showTeamSheet.value = false
+}
+async function onLogout() {
+  await auth.signOut()
+  items.value = []
+  router.push('/')
+}
+function go(path) {
+  router.push(path)
+}
+</script>
+
+<template>
+  <div class="page">
+    <!-- 头部身份区 -->
+    <div class="hero">
+      <div class="cover" :style="{ backgroundImage: `url(${COVER})` }">
+        <div class="cover-shade"></div>
+      </div>
+      <div class="id-row">
+        <div class="avatar">
+          <span v-if="!auth.isAuthed" class="avatar-icon"><User :size="30" /></span>
+          <span v-else class="avatar-letter">{{ avatarLetter }}</span>
+        </div>
+        <div class="id-main">
+          <div class="name-line">
+            <h1 class="nickname">{{ nickname }}</h1>
+            <span class="role-badge" :class="roleCls">{{ roleLabel }}</span>
+          </div>
+          <p v-if="teamName" class="team-line">{{ teamName }}</p>
+          <p v-else-if="!auth.isAuthed" class="team-line dim">登录后可发帖子、提交实践档案</p>
+        </div>
+        <button v-if="!auth.isAuthed" class="btn login-btn" @click="openAuth">登录 / 注册</button>
+      </div>
+    </div>
+
+    <!-- 数据栏：真实统计 -->
+    <div class="stats">
+      <div class="stat-cell" @click="go('/forum')">
+        <b class="stat-num">{{ postsCount }}</b>
+        <span class="stat-label">我的帖子</span>
+      </div>
+      <div class="stat-cell" @click="go('/profile/my-posts')">
+        <b class="stat-num num-wait">{{ pendingCount }}</b>
+        <span class="stat-label">待审核</span>
+      </div>
+      <div class="stat-cell" @click="go('/profile/my-posts')">
+        <b class="stat-num num-ok">{{ publishedCount }}</b>
+        <span class="stat-label">已发布</span>
+      </div>
+      <div class="stat-cell" @click="go('/profile/my-posts')">
+        <b class="stat-num">{{ pracCount }}</b>
+        <span class="stat-label">实践档案</span>
+      </div>
+    </div>
+
+    <!-- 实践里程：四段真实进度，替代原来那六枚永远锁着的假徽章 -->
+    <div v-if="milestones.length" class="card mile-card">
+      <div class="mile-head">
+        <div>
+          <h2 class="mile-title">实践里程</h2>
+          <p class="mile-sub">立项 → 对接 → 执行 → 归档。每段都由真实记录点亮，不做排名。</p>
+        </div>
+        <span class="mile-count"><b>{{ doneCount }}</b>/{{ milestones.length }}</span>
+      </div>
+      <ol class="mile-track">
+        <li
+          v-for="(m, i) in milestones"
+          :key="m.key"
+          class="mile"
+          :class="{ done: m.done, cur: i === firstUndone }"
+        >
+          <span class="mile-dot">
+            <Check v-if="m.done" :size="12" :stroke-width="2.6" />
+            <i v-else>{{ i + 1 }}</i>
+          </span>
+          <div class="mile-body">
+            <b>{{ m.name }}</b>
+            <span class="mile-desc">{{ m.done ? (m.evidence || m.desc) : m.next }}</span>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <!-- 我的内容 -->
+    <div class="block-title">我的内容</div>
+    <div class="entries">
+      <div class="entry-card" @click="go('/profile/my-posts')">
+        <div class="entry-main">
+          <b>我的帖子</b>
+          <span class="entry-sub">
+            {{ postsCount }} 篇 · {{ pendingCount }} 待审 · {{ publishedCount }} 已发
+          </span>
+        </div>
+        <ChevronRight :size="18" class="entry-arrow" />
+      </div>
+      <div class="entry-card" @click="go('/profile/my-posts')">
+        <div class="entry-main">
+          <b>我的实践档案</b>
+          <span class="entry-sub">{{ pracCount }} 份档案，记录走访与成果</span>
+        </div>
+        <ChevronRight :size="18" class="entry-arrow" />
+      </div>
+    </div>
+
+    <!-- 我的关注：抖音式关注关系的"管理页"。能看、能取关，关注才不是单向丢出去的动作 -->
+    <template v-if="follows.length">
+      <div class="block-title">我的关注</div>
+      <div class="card">
+        <div v-for="f in follows" :key="f.key" class="follow-row">
+          <div class="follow-info">
+            <b>{{ f.name }}</b>
+            <small v-if="f.school">{{ f.school }}</small>
+          </div>
+          <div class="follow-actions">
+            <button class="fbtn" @click="go('/practices')">看档案</button>
+            <button class="fbtn" @click="go({ path: '/messages', query: { team: f.name } })">私信</button>
+            <button class="fbtn ghost" @click="unfollow(f)">取关</button>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- 内嵌投稿列表（登录后） -->
+    <div v-if="auth.isAuthed" class="card list-card">
+      <div class="chips">
+        <button
+          v-for="c in chips"
+          :key="c.key"
+          class="chip"
+          :class="{ on: chip === c.key }"
+          @click="chip = c.key"
+        >{{ c.label }}</button>
+      </div>
+      <p v-if="loading" class="state-line">加载中…</p>
+      <template v-else-if="filtered.length">
+        <div v-for="it in filtered" :key="it.kind + '-' + it.id" class="sub-row">
+          <div class="sub-head">
+            <span class="kind-tag">{{ it.kindLabel }}</span>
+            <span class="badge" :class="statusBadge(it.status).cls">{{ statusBadge(it.status).text }}</span>
+            <span class="sub-date">{{ it.date }}</span>
+          </div>
+          <p class="sub-title">{{ it.title }}</p>
+        </div>
+      </template>
+      <p v-else class="state-line empty">
+        <Inbox :size="26" />
+        这里还空着，去社区发第一条帖子吧。
+      </p>
+    </div>
+    <div v-else class="card login-hint">
+      <p>登录后在这里看到你的投稿进度与审核状态。</p>
+      <button class="btn login-btn" @click="openAuth">登录 / 注册</button>
+    </div>
+
+    <!-- 功能菜单 -->
+    <div class="block-title">设置</div>
+    <div class="card menu">
+      <div v-if="auth.isAuthed" class="menu-row" @click="showTeamSheet = true">
+        <PencilLine :size="19" class="menu-icon" />
+        <span class="menu-text">编辑团队名</span>
+        <span v-if="teamName" class="menu-value">{{ teamName }}</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+      <div class="menu-row" @click="go('/demands/mine')">
+        <ClipboardList :size="19" class="menu-icon" />
+        <span class="menu-text">我发布的需求</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+      <div class="menu-row" @click="go('/messages')">
+        <MessageCircle :size="19" class="menu-icon" />
+        <span class="menu-text">私信</span>
+        <span v-if="dmUnread" class="menu-value" style="color: var(--c-red)">{{ dmUnread }} 条未读</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+      <div class="menu-row" @click="go('/notifications')">
+        <Bell :size="19" class="menu-icon" />
+        <span class="menu-text">消息通知</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+      <div class="menu-row" @click="go('/profile/my-posts')">
+        <Images :size="19" class="menu-icon" />
+        <span class="menu-text">我的图片与附件</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+      <div class="menu-row" @click="go('/profile/report')">
+        <FileBarChart2 :size="19" class="menu-icon" />
+        <span class="menu-text">一键生成实践报告</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+      <div class="menu-row" @click="go('/privacy')">
+        <Shield :size="19" class="menu-icon" />
+        <span class="menu-text">隐私政策</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+      <!-- 版本号常驻可见：用户能自己确认装的是哪一版，比"关于我们"里藏三层强 -->
+      <div class="menu-row version-row">
+        <FileText :size="19" class="menu-icon" />
+        <span class="menu-text">当前版本</span>
+        <span class="menu-value">v{{ APP_VERSION }}</span>
+      </div>
+      <div class="menu-row" @click="go('/agreement')">
+        <FileText :size="19" class="menu-icon" />
+        <span class="menu-text">用户协议</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+      <div v-if="isAdmin" class="menu-row" @click="go('/profile/admin')">
+        <ShieldCheck :size="19" class="menu-icon" />
+        <span class="menu-text">管理后台</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+      <div v-if="auth.isAuthed" class="menu-row logout" @click="onLogout">
+        <LogOut :size="19" class="menu-icon" />
+        <span class="menu-text">退出登录</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+    </div>
+
+    <!-- 登录弹窗（底部 sheet） -->
+    <div v-if="showAuth" class="mask" @click.self="showAuth = false">
+      <div class="sheet">
+        <div class="sheet-grabber"></div>
+        <AuthPanel @done="onAuthDone" />
+      </div>
+    </div>
+
+    <!-- 团队名编辑 sheet -->
+    <div v-if="showTeamSheet" class="mask" @click.self="showTeamSheet = false">
+      <div class="sheet">
+        <div class="sheet-grabber"></div>
+        <h3 class="sheet-title">编辑团队名</h3>
+        <input v-model="teamInput" class="sheet-input" placeholder="如：静宁苹果产业调研团" maxlength="30" />
+        <button class="btn login-btn" @click="saveTeam">保存</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.page {
+  padding: 0 0 40px;
+  display: flex; flex-direction: column; gap: 14px;
+  max-width: 720px; margin: 0 auto;
+}
+
+/* 头部 */
+.hero { background: var(--c-card); border-radius: 16px; overflow: hidden; }
+.cover { position: relative; height: 120px; background-size: cover; background-position: center; }
+.cover-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(158, 11, 35, 0.15) 0%, rgba(158, 11, 35, 0.55) 100%);
+}
+.id-row {
+  display: flex; align-items: flex-end; gap: 14px;
+  padding: 0 18px 16px; margin-top: -34px;
+}
+.id-main { padding-top: 30px; }
+.avatar {
+  width: 72px; height: 72px; border-radius: 50%;
+  background: var(--c-card); border: 3px solid var(--c-card);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--c-text-soft); flex-shrink: 0;
+}
+.avatar-letter {
+  font-size: 28px; font-weight: 700; color: var(--c-red);
+}
+.id-main { flex: 1; padding-bottom: 4px; min-width: 0; }
+.name-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nickname { font-size: 21px; margin: 0; line-height: 1.3; }
+.role-badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; }
+.role-mod { color: #fff; background: var(--c-red); }
+.role-normal { color: var(--c-green); background: rgba(46, 90, 67, 0.1); }
+.role-guest { color: var(--c-text-soft); background: rgba(107, 107, 107, 0.12); }
+.team-line { font-size: 13px; color: var(--c-text-soft); margin: 4px 0 0; }
+.team-line.dim { color: var(--c-text-soft); }
+.login-btn { min-height: 44px; padding: 0 18px; flex-shrink: 0; }
+
+/* 数据栏：四个数字并排时，最怕"四个 0 用大红字喊出来"。
+   这里把容器降为一块连续面板 + 发丝分隔，数字用正文色，只有"待审核"才允许用红色提醒。 */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--c-card);
+  border: 1px solid var(--c-line-soft);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+/* ---- 实践里程 ---- */
+.mile-card { margin-top: var(--sp-3); padding: 16px 16px 6px; }
+.mile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.mile-title { font-size: 15px; margin: 0 0 4px; }
+.mile-sub { font-size: 11.8px; color: var(--c-text-mute); margin: 0; line-height: 1.6; max-width: 32em; }
+.mile-count {
+  flex: none; font-size: 12px; color: var(--c-text-mute);
+  font-variant-numeric: tabular-nums; padding-top: 2px;
+}
+.mile-count b { font-size: 17px; color: var(--c-green); }
+
+/* 四段横排：靠一条 1px 的连接线把"这是一段路"讲清，
+   完成段填绿、当前段描边、未到的段保持灰。 */
+.mile-track {
+  list-style: none; margin: 16px 0 10px; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0; position: relative;
+}
+.mile {
+  position: relative; padding: 0 8px 0 0; min-width: 0;
+}
+.mile::after {
+  content: ''; position: absolute; left: 22px; right: 6px; top: 11px;
+  height: 1px; background: var(--c-line); z-index: 0;
+}
+.mile:last-child::after { display: none; }
+.mile.done::after { background: rgba(46, 90, 67, 0.35); }
+.mile-dot {
+  position: relative; z-index: 1;
+  width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--c-card); border: 1px solid var(--c-line);
+  color: var(--c-text-mute); font-size: 11px; font-style: normal;
+}
+.mile-dot i { font-style: normal; }
+.mile.done .mile-dot {
+  background: var(--c-green); border-color: var(--c-green); color: #fff;
+}
+.mile.cur .mile-dot {
+  border-color: rgba(46, 90, 67, 0.55); color: var(--c-green);
+  box-shadow: 0 0 0 3px rgba(46, 90, 67, 0.08);
+}
+.mile-body { display: block; margin-top: 7px; padding-right: 4px; }
+.mile-body b { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.mile.done .mile-body b { color: var(--c-green); }
+.mile-desc {
+  display: block; font-size: 11.2px; line-height: 1.55; margin-top: 2px;
+  color: var(--c-text-mute);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mile.cur .mile-desc { color: var(--ink-3); }
+.stat-cell {
+  padding: 14px 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+.stat-cell + .stat-cell { border-left: 1px solid var(--c-line-soft); }
+.stat-cell:hover { background: var(--c-fill); }
+.stat-num {
+  font-size: 20px; font-weight: 600; line-height: 1.15;
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums;
+}
+.stat-num.num-wait { color: var(--c-red); }
+.stat-num.num-ok { color: var(--c-green); }
+.stat-label { font-size: 11.5px; color: var(--ink-4); }
+
+/* 区块标题 */
+.block-title { font-size: 15px; font-weight: 600; margin: 6px 4px 0; }
+
+/* 内容入口 */
+.entries { display: flex; flex-direction: column; gap: 10px; }
+.entry-card {
+  background: var(--c-card); border-radius: 12px; padding: 16px;
+  display: flex; align-items: center; cursor: pointer;
+}
+.entry-main { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.entry-sub { font-size: 12px; color: var(--c-text-soft); }
+.entry-arrow { color: var(--c-line); }
+
+/* 内嵌列表 */
+.card { background: var(--c-card); border-radius: 12px; padding: 14px 16px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.chip {
+  min-height: 32px; padding: 4px 14px; border-radius: 999px; font-size: 13px;
+  border: 1px solid var(--c-line); background: none; color: var(--c-text-soft); cursor: pointer;
+}
+.chip.on { background: var(--c-red); border-color: var(--c-red); color: #fff; }
+.sub-row { padding: 12px 0; border-bottom: 1px solid var(--c-line); }
+.sub-row:last-child { border-bottom: none; }
+.sub-head { display: flex; align-items: center; gap: 8px; }
+.kind-tag { font-size: 12px; color: var(--c-green); background: rgba(46, 90, 67, 0.08); padding: 2px 8px; border-radius: 4px; }
+.badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; }
+.badge.wait { color: #8a5a12; background: rgba(232, 163, 61, 0.16); }
+.badge.ok { color: var(--c-green); background: rgba(46, 90, 67, 0.1); }
+.badge.bad { color: var(--c-red); background: rgba(200, 16, 46, 0.08); }
+.sub-date { margin-left: auto; font-size: 12px; color: var(--c-text-soft); }
+.sub-title { font-size: 14px; font-weight: 600; margin: 6px 0 0; }
+.state-line { text-align: center; color: var(--c-text-soft); font-size: 13px; padding: 16px 0; margin: 0; }
+.state-line.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.login-hint { display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; color: var(--c-text-soft); font-size: 14px; }
+.login-hint p { margin: 0; }
+
+/* 菜单 */
+.menu { padding: 4px 16px; }
+.menu-row {
+  display: flex; align-items: center; gap: 12px; min-height: 52px;
+  border-bottom: 1px solid var(--c-line); cursor: pointer; border-radius: 6px;
+}
+.menu-row:last-child { border-bottom: none; }
+.menu-row:not(.disabled):hover { background: rgba(107, 107, 107, 0.06); }
+.menu-icon { color: var(--c-text-soft); flex-shrink: 0; }
+.menu-text { flex: 1; font-size: 15px; }
+.menu-value { font-size: 12px; color: var(--c-text-soft); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-arrow { color: var(--c-line); }
+.menu-row.disabled { cursor: default; opacity: 0.55; }
+.soon { font-size: 12px; color: var(--c-gold); }
+.logout .menu-text { color: var(--c-red); }
+
+/* 弹窗 */
+.mask {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); z-index: 300;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.sheet {
+  background: var(--c-card); width: 100%; max-width: 560px;
+  border-radius: 16px 16px 0 0; padding: 12px 20px calc(20px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 12px;
+}
+.sheet-grabber { width: 40px; height: 4px; border-radius: 2px; background: var(--c-line); margin: 0 auto; }
+.sheet-title { font-size: 16px; margin: 0; }
+.sheet-input {
+  min-height: 46px; padding: 0 12px; font-size: 15px;
+  border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-bg);
+}
+
+@media (min-width: 1024px) {
+  .page { max-width: 720px; }
+  .stats { grid-template-columns: repeat(4, 1fr); }
+  .mask { align-items: center; }
+  .sheet { border-radius: 16px; max-width: 480px; }
+}
+@media (max-width: 640px) {
+  .page { padding: 0 12px 40px; }
+  .stats { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .id-row { flex-wrap: wrap; }
+  .login-btn { width: 100%; }
+
+  /* 四段横排到窄屏只剩 85px 一列，"下一步做什么"会被截成半句，
+     恰恰把这段设计的重点截掉了。改成 2×2，去掉连接线。 */
+  .mile-track { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  .mile::after { display: none; }
+  .mile { padding-right: 10px; }
+  .mile-desc { -webkit-line-clamp: 3; }
+}
+
+/* ---------- 我的关注 ---------- */
+.follow-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 0; border-bottom: 1px solid var(--c-line);
+}
+.follow-row:last-child { border-bottom: none; }
+.follow-info { min-width: 0; }
+.follow-info b { font-size: 14px; display: block; }
+.follow-info small { color: var(--c-text-soft); }
+.follow-actions { display: flex; gap: 6px; flex: none; }
+.fbtn {
+  border: 1px solid var(--c-line); background: var(--c-card); color: var(--c-text);
+  border-radius: 8px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+}
+.fbtn:hover { border-color: var(--c-green); color: var(--c-green); }
+.fbtn.ghost { border-style: dashed; color: var(--c-text-soft); }
+</style>

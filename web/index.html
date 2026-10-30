@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>萤火·乡土青行——三下乡全国大学生实践交流平台</title>
+    <meta name="description" content="萤火·乡土青行：三下乡全国大学生实践交流平台。公益定位、零成本试点，汇聚大学生暑期社会实践的调研纪实、成果展厅、交流社区与资料库。" />
+    <meta name="og:title" property="og:title" content="萤火·乡土青行——三下乡全国大学生实践交流平台" />
+    <meta property="og:description" content="重走长征路·赋能苹果乡。三下乡全国大学生实践交流平台：公益定位，零成本试点。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="萤火·乡土青行" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:image" content="/pwa-512x512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="萤火·乡土青行——三下乡全国大学生实践交流平台" />
+    <meta name="twitter:description" content="重走长征路·赋能苹果乡。三下乡全国大学生实践交流平台。" />
+    <meta name="twitter:image" content="/pwa-512x512.png" />
+    <meta name="theme-color" content="#C8102E" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Hero 背景图优先加载（首屏大图，LCP 资源） -->
+    <link rel="preload" as="image" href="/content/gallery/g10.jpg" />
+    <style>
+      /* ==========================================================================
+         开屏启动动画「点亮乡土」
+         --------------------------------------------------------------------------
+         五段叙事，全程纯 CSS 时序（不依赖 JS，脚本挂了也能完整播完）：
+           ① 0.00s  深红幕布铺开 + 暖光在中央亮起
+           ② 0.12s  远山轮廓自左向右「描」出来（stroke-dashoffset 生长）
+           ③ 0.42s  三级梯田依次落笔 —— 对应实践三阶段：筹备 / 在地 / 复盘
+           ④ 0.78s  幼苗破土 + 六点萤火自下而上飘升、忽明忽暗
+           ⑤ 1.00s  字标逐字升起、光带横扫一遍，副标语最后浮现
+         退场用「幕布上提」而不是淡出：整屏向上推出，同时露出下层内容，
+         用户感知是「揭开」，而不是「消失了」。
+
+         为什么内联：这是首帧内容，不能等 CSS bundle；因此颜色全部写字面值，
+         不引用 theme.css 的变量（那时还没加载）。
+         层级 500，低于一切业务弹层；pointer-events:none —— 绝不阻塞点击。
+         ========================================================================== */
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 500;
+        overflow: hidden;
+        background: radial-gradient(120% 100% at 50% 0%, #D4193A 0%, #C8102E 46%, #8F0A1F 100%);
+        color: #FAF7F2;
+        pointer-events: none;
+        will-change: transform;
+        /* 退场：向上推出 + 轻微放大，ease-in 加速离开 */
+        transition: transform 680ms cubic-bezier(0.62, 0, 0.86, 0.28),
+                    opacity 680ms cubic-bezier(0.62, 0, 0.86, 0.28);
+      }
+      #boot-splash.is-done {
+        transform: translate3d(0, -100%, 0) scale(1.03);
+        opacity: 0.85;
+      }
+
+      /* 缓慢呼吸的暖光斑：让静止的幕布不死板 */
+      #boot-splash::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 34%;
+        width: 150vmax;
+        height: 150vmax;
+        margin: -75vmax 0 0 -75vmax;
+        background: radial-gradient(circle, rgba(232, 163, 61, 0.2) 0%, rgba(232, 163, 61, 0) 58%);
+        animation: sp-aura 6s cubic-bezier(0.2, 0, 0, 1) 200ms both;
+      }
+      /* 四周压暗，把注意力收到中央 */
+      #boot-splash::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(100% 70% at 50% 44%, rgba(0, 0, 0, 0) 40%, rgba(90, 4, 16, 0.42) 100%);
+      }
+
+      .sp-stage {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding-bottom: 4vh;
+      }
+
+      .sp-scene {
+        width: 186px;
+        height: 186px;
+        overflow: visible;
+        filter: drop-shadow(0 10px 24px rgba(120, 4, 20, 0.35));
+      }
+      .sp-halo {
+        transform-origin: 100px 86px;
+        animation: sp-halo-in 900ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+      }
+      /* 山峦：先描线 */
+      .sp-ridge {
+        fill: none;
+        stroke: #FAF7F2;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 180;
+        stroke-dashoffset: 180;
+        animation: sp-draw 900ms cubic-bezier(0.05, 0.7, 0.1, 1) 120ms forwards;
+      }
+      .sp-ridge.sp-r2 {
+        stroke-width: 1.3;
+        stroke-opacity: 0.5;
+        stroke-dasharray: 160;
+        stroke-dashoffset: 160;
+        animation-delay: 220ms;
+        animation-duration: 820ms;
+      }
+      /* 梯田：三条横线依次拉出，宽度递减 */
+      .sp-ter {
+        fill: none;
+        stroke: #FAF7F2;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100;
+        opacity: 0.92;
+        animation: sp-draw 560ms cubic-bezier(0.05, 0.7, 0.1, 1) forwards;
+      }
+      .sp-ter:nth-child(1) { animation-delay: 420ms; }
+      .sp-ter:nth-child(2) { animation-delay: 520ms; opacity: 0.76; }
+      .sp-ter:nth-child(3) { animation-delay: 610ms; opacity: 0.58; }
+
+      .sp-sprout,
+      .sp-leaf {
+        opacity: 0;
+        animation: sp-sprout 520ms cubic-bezier(0.34, 1.4, 0.64, 1) 780ms both;
+      }
+      .sp-sprout {
+        fill: none;
+        stroke: #FAF7F2;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        transform-origin: 100px 122px;
+      }
+      .sp-leaf { fill: #FAF7F2; transform-origin: 100px 118px; }
+      .sp-leaf.sp-l2 { fill-opacity: 0.76; animation-delay: 860ms; }
+
+      /* 萤火：从下往上飘，边走边明灭 */
+      .sp-flies {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 186px;
+        height: 186px;
+        margin: -93px 0 0 -93px;
+        pointer-events: none;
+      }
+      .sp-flies i {
+        position: absolute;
+        left: var(--x, 50%);
+        bottom: 24%;
+        width: var(--r, 4px);
+        height: var(--r, 4px);
+        border-radius: 50%;
+        background: #FFD98A;
+        box-shadow: 0 0 12px 4px rgba(232, 163, 61, 0.6);
+        opacity: 0;
+        animation: sp-fly var(--t, 3.4s) cubic-bezier(0.4, 0, 0.6, 1) var(--d, 0s) infinite;
+      }
+
+      /* 字标：逐字升起 */
+      .sp-wordmark {
+        position: relative;
+        display: flex;
+        align-items: baseline;
+        gap: 1px;
+        margin: 18px 0 0;
+        font-size: clamp(21px, 5.6vw, 26px);
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        overflow: hidden;
+        padding: 0 4px;
+      }
+      .sp-wordmark span {
+        display: inline-block;
+        opacity: 0;
+        transform: translate3d(0, 115%, 0);
+        animation: sp-char 620ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+      }
+      .sp-wordmark .sp-dot {
+        color: #E8A33D;
+        font-weight: 700;
+        margin: 0 1px;
+      }
+      /* 光带横扫：只在字标范围内，避免整屏泛白。
+         宽度与亮度都刻意压得很低 —— 静态帧里它必须"几乎看不见"，只在运动中可感。 */
+      .sp-wordmark::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -50%;
+        width: 32%;
+        height: 100%;
+        background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.4) 50%, rgba(255, 255, 255, 0) 100%);
+        transform: skewX(-18deg);
+        animation: sp-sheen 820ms cubic-bezier(0.4, 0, 0.2, 1) 1480ms both;
+        pointer-events: none;
+      }
+
+      .sp-tagline {
+        margin: 9px 0 0;
+        font-size: 12.5px;
+        letter-spacing: 0.22em;
+        text-indent: 0.22em;
+        color: rgba(250, 247, 242, 0.66);
+        opacity: 0;
+        animation: sp-rise 640ms cubic-bezier(0.05, 0.7, 0.1, 1) 1320ms both;
+      }
+
+      /* 页脚：极细进度 + 一句状态语 */
+      .sp-foot {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: calc(9% + env(safe-area-inset-bottom));
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        opacity: 0;
+        animation: sp-rise 520ms cubic-bezier(0.05, 0.7, 0.1, 1) 1450ms both;
+      }
+      .sp-track {
+        width: 88px;
+        height: 2px;
+        border-radius: 2px;
+        overflow: hidden;
+        background: rgba(250, 247, 242, 0.16);
+      }
+      .sp-track i {
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: 2px;
+        background: linear-gradient(90deg, rgba(232, 163, 61, 0) 0%, #E8A33D 50%, rgba(232, 163, 61, 0) 100%);
+        animation: sp-sweep 1150ms cubic-bezier(0.2, 0, 0, 1) infinite;
+      }
+      .sp-hint {
+        margin: 0;
+        font-size: 10.5px;
+        letter-spacing: 0.2em;
+        text-indent: 0.2em;
+        color: rgba(250, 247, 242, 0.5);
+      }
+
+      /* ---------- keyframes ---------- */
+      @keyframes sp-aura {
+        from { opacity: 0; transform: scale(0.72); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      @keyframes sp-halo-in {
+        from { opacity: 0; transform: scale(0.55); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      @keyframes sp-draw { to { stroke-dashoffset: 0; } }
+      @keyframes sp-sprout {
+        from { opacity: 0; transform: scaleY(0.2); }
+        to { opacity: 1; transform: none; }
+      }
+      @keyframes sp-char {
+        from { opacity: 0; transform: translate3d(0, 115%, 0); }
+        to { opacity: 1; transform: none; }
+      }
+      @keyframes sp-rise {
+        from { opacity: 0; transform: translate3d(0, 8px, 0); }
+        to { opacity: 1; transform: none; }
+      }
+      @keyframes sp-sheen {
+        from { left: -60%; }
+        to { left: 120%; }
+      }
+      @keyframes sp-sweep {
+        0% { transform: translateX(-110%) scaleX(0.5); }
+        50% { transform: translateX(40%) scaleX(0.9); }
+        100% { transform: translateX(260%) scaleX(0.4); }
+      }
+      @keyframes sp-fly {
+        0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); }
+        18% { opacity: 1; }
+        70% { opacity: 0.9; }
+        100% { opacity: 0; transform: translate3d(var(--dx, 6px), -104px, 0) scale(1.05); }
+      }
+
+      /* ---------- 二次进入：本会话内已看过，缩短为快速版 ---------- */
+      .splash-fast #boot-splash {
+        transition-duration: 380ms;
+        background: #C8102E;
+      }
+      .splash-fast #boot-splash::before,
+      .splash-fast #boot-splash::after,
+      .splash-fast .sp-foot,
+      .splash-fast .sp-flies,
+      .splash-fast .sp-scene { display: none; }
+      .splash-fast .sp-wordmark span { animation-duration: 240ms; }
+      .splash-fast .sp-tagline { animation-delay: 120ms; animation-duration: 240ms; }
+
+      /* ---------- 减弱动效：保留品牌但去掉运动 ---------- */
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash::before,
+        #boot-splash .sp-halo,
+        #boot-splash .sp-ridge,
+        #boot-splash .sp-ter,
+        #boot-splash .sp-sprout,
+        #boot-splash .sp-leaf,
+        #boot-splash .sp-flies i,
+        #boot-splash .sp-wordmark span,
+        #boot-splash .sp-wordmark::after,
+        #boot-splash .sp-tagline,
+        #boot-splash .sp-foot {
+          animation: none !important;
+          opacity: 1;
+          transform: none;
+          stroke-dashoffset: 0;
+        }
+        #boot-splash .sp-flies { display: none; }
+        #boot-splash .sp-track i { animation: none; width: 100%; opacity: 0.5; }
+      }
+
+      /* 内容入场：#app 在幕布退场时淡入，绝不出现「白底闪一下」 */
+      #app { opacity: 0; }
+      #app.is-live { animation: app-reveal 560ms cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+      @keyframes app-reveal {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+    </style>
+    <script>
+      /* 会话内二次进入用快速版：避免每次刷新都强迫看完 2 秒动画（这是最招人烦的一类「仪式感」） */
+      try {
+        if (sessionStorage.getItem('sx:splash-seen')) {
+          document.documentElement.className += ' splash-fast'
+        }
+      } catch (e) { /* 隐私模式禁用 storage 时按首次处理 */ }
+    </script>
+  </head>
+  <body>
+    <!-- 开屏：main.js 挂载后触发退场；下方内联脚本兜底，防 JS 崩溃导致永久挡屏 -->
+    <div id="boot-splash" role="status" aria-live="polite" aria-label="萤火·乡土青行正在启动">
+      <div class="sp-stage">
+        <svg class="sp-scene" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <radialGradient id="sp-halo-g" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0" stop-color="#E8A33D" stop-opacity="0.55" />
+              <stop offset="1" stop-color="#E8A33D" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <circle class="sp-halo" cx="100" cy="86" r="72" fill="url(#sp-halo-g)" />
+          <!-- 地平线：极低的一条淡线，把「山—梯田—远处田野」三层收住 -->
+          <path class="sp-ridge sp-r2" d="M42 154 Q100 148 158 154" />
+          <path class="sp-ridge" d="M32 130 L64 98 L86 116 L110 92 L144 130" />
+          <!-- 三级梯田 -->
+          <g>
+            <path class="sp-ter" d="M52 146 H148" />
+            <path class="sp-ter" d="M62 134 H138" />
+            <path class="sp-ter" d="M74 122 H126" />
+          </g>
+          <!-- 田埂幼苗 -->
+          <path class="sp-sprout" d="M100 122 v-10" />
+          <path class="sp-leaf sp-l1" d="M100 113 c-6.4 0 -8.8 -3.8 -8.8 -7.6 6.2 0 8.8 3.4 8.8 7.6z" />
+          <path class="sp-leaf sp-l2" d="M100 116 c6.4 0 9 -4.2 9 -8.4 -6.4 0 -9 3.8 -9 8.4z" />
+        </svg>
+
+        <div class="sp-flies" aria-hidden="true">
+          <i style="--x:20%;--d:0ms;--t:3.6s;--r:5px;--dx:-8px"></i>
+          <i style="--x:36%;--d:520ms;--t:3.1s;--r:4px;--dx:6px"></i>
+          <i style="--x:54%;--d:180ms;--t:3.9s;--r:6px;--dx:-5px"></i>
+          <i style="--x:68%;--d:860ms;--t:3.3s;--r:4px;--dx:9px"></i>
+          <i style="--x:82%;--d:340ms;--t:3.7s;--r:4.5px;--dx:-4px"></i>
+          <i style="--x:46%;--d:1180ms;--t:4.1s;--r:4px;--dx:4px"></i>
+          <i style="--x:28%;--d:1500ms;--t:3.4s;--r:3.5px;--dx:7px"></i>
+          <i style="--x:74%;--d:1900ms;--t:3.8s;--r:3.5px;--dx:-6px"></i>
+        </div>
+
+        <h1 class="sp-wordmark">
+          <span style="animation-delay:1000ms">萤</span><span style="animation-delay:1050ms">火</span><span
+            class="sp-dot" style="animation-delay:1100ms">·</span><span style="animation-delay:1150ms">乡</span><span
+            style="animation-delay:1200ms">土</span><span style="animation-delay:1250ms">青</span><span
+            style="animation-delay:1300ms">行</span>
+        </h1>
+        <p class="sp-tagline">让每一次下乡，都被看见</p>
+      </div>
+
+      <div class="sp-foot" aria-hidden="true">
+        <div class="sp-track"><i></i></div>
+        <p class="sp-hint">正在点亮乡土</p>
+      </div>
+    </div>
+
+    <script>
+      // 兜底：无论 main.js 是否执行成功，2.6s 后必定退场，避免用户被启动屏永久挡住
+      window.setTimeout(function () {
+        var el = document.getElementById('boot-splash')
+        if (el && !el.classList.contains('is-done')) {
+          el.classList.add('is-done')
+          var app = document.getElementById('app')
+          if (app) app.classList.add('is-live')
+        }
+      }, 2600)
+    </script>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
