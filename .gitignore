@@ -58,6 +58,9 @@ release-channel/**/*.blockmap
 # 测试跑出来的整页截图（每次回归都会重写，不入库）
 web/screenshots/
 
+# 发布内容暂存目录（网页 + 安装包下载页，体积 200MB+，不入库）
+site/
+
 # 构建清理残留与 vite 临时文件
 .dist-stale-*/
 .tmp-*/

@@ -1,6 +1,6 @@
 {
   "name": "sanxiaxiang-desktop",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "三下乡交流平台 Windows 桌面版（Electron 封装）",
   "main": "main.js",
   "author": "sanxiaxiang",
