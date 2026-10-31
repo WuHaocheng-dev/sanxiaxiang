@@ -157,9 +157,16 @@ export const useAuthStore = defineStore('auth', {
         localStorage.setItem(LS_MOCK_USER, JSON.stringify(this.user))
         return { demo: true }
       }
+      // 线上站点带分享码门禁：邮件链接落地时浏览器还没有 cookie 会被 403 拦住，
+      // 所以把当前页的 sharecode 一起带进回跳地址，让落地页先种 cookie 再完成登录。
+      let redirect = `${window.location.origin}${redirectPath}`
+      const share = new URLSearchParams(window.location.search).get('sharecode')
+      if (share) {
+        redirect += (redirectPath.includes('?') ? '&' : '?') + 'sharecode=' + encodeURIComponent(share)
+      }
       const { error } = await supabase.auth.signInWithOtp({
         email: trimmed,
-        options: { emailRedirectTo: `${window.location.origin}${redirectPath}` }
+        options: { emailRedirectTo: redirect }
       })
       if (error) throw error
       this.linkSentTo = trimmed

@@ -1,43 +1,29 @@
 {
   "year": 2026,
-  "totalTeams": 18,
-  "totalVolunteers": 216,
-  "totalHours": 1860,
+  "totalTeams": 3,
+  "totalVolunteers": 28,
+  "totalHours": 583,
   "provinces": [
     {
       "name": "甘肃",
       "code": "620000",
-      "teams": 6,
-      "volunteers": 72,
-      "hours": 980
+      "teams": 1,
+      "volunteers": 12,
+      "hours": 293
     },
     {
-      "name": "内蒙古",
-      "code": "150000",
-      "teams": 5,
-      "volunteers": 60,
-      "hours": 480
-    },
-    {
-      "name": "陕西（示例）",
-      "code": "610000",
-      "teams": 3,
-      "volunteers": 36,
+      "name": "贵州",
+      "code": "520000",
+      "teams": 1,
+      "volunteers": 9,
       "hours": 210
     },
     {
-      "name": "宁夏（示例）",
-      "code": "640000",
-      "teams": 2,
-      "volunteers": 24,
-      "hours": 120
-    },
-    {
-      "name": "四川（示例）",
-      "code": "510000",
-      "teams": 2,
-      "volunteers": 24,
-      "hours": 70
+      "name": "江西",
+      "code": "360000",
+      "teams": 1,
+      "volunteers": 7,
+      "hours": 80
     }
   ]
 }

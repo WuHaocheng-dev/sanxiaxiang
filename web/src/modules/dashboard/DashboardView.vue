@@ -113,13 +113,19 @@ async function onTouchEnd() {
         <!-- 地图热力图 -->
         <section class="card panel">
           <h2 class="panel-title">全国实践地图 · 热力分布</h2>
+          <p class="panel-sub">
+            省份点亮 = 平台已收录该省的实践档案。当前共 {{ mapData.provinces.length }} 个省份点亮：
+            {{ mapData.provinces.map(p => p.name).join('、') }}——这些省份有团队发布了实践档案，
+            其余省份是还没人发布，不是数据缺失。<router-link to="/practices/new">发布你的实践档案，点亮你所在的省份 →</router-link>
+          </p>
           <ChinaMap :provinces="mapData.provinces" />
-          <p class="map-note">圆点大小=志愿者规模，颜色深浅=强度；移动端可左右滑动查看。</p>
+          <p class="map-note">圆点大小=志愿者规模；移动端可左右滑动查看。</p>
         </section>
 
         <!-- 数据口径说明 -->
         <p class="disclaimer">
-          * 本页为「示例数据 · 开放共建」：真实数据待全国实践团队入驻后共建更新，非官方统计口径。
+          * 本页数据来自平台已收录的实践档案（{{ mapData.totalTeams }} 支团队 / {{ mapData.totalVolunteers }} 名志愿者 /
+          {{ mapData.totalHours }} 小时），随新档案发布实时累计，非官方统计口径。
         </p>
       </template>
     </div>
@@ -214,6 +220,12 @@ async function onTouchEnd() {
 .panel-title { font-size: 17px; margin: 0 0 14px; }
 .map-note { font-size: 12px; color: var(--c-text-soft); margin: 10px 0 0; }
 .disclaimer { font-size: 12px; color: var(--c-text-soft); margin-top: 14px; }
+.panel-sub {
+  font-size: 13.5px; line-height: 1.75; color: var(--c-text-soft);
+  margin: -6px 0 14px; padding: 10px 14px;
+  background: var(--c-fill); border-radius: var(--r-sm);
+}
+.panel-sub a { color: var(--c-red); font-weight: 500; }
 
 @media (min-width: 640px) {
   .big-nums { grid-template-columns: repeat(3, 1fr); }

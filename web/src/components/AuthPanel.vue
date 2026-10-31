@@ -56,9 +56,9 @@ async function send() {
 
 async function verify() {
   error.value = ''
-  const token = code.value.replace(/\D/g, '')
+  const token = code.value.replace(/\s/g, '')
   if (token.length < 6) {
-    error.value = '请输入邮件里的 6 位验证码'
+    error.value = '请输入邮件里显示的验证码'
     return
   }
   verifying.value = true
@@ -86,7 +86,7 @@ async function resend() {
     <template v-if="!sent">
       <h3 class="auth-title">登录后发布</h3>
       <p class="auth-note">
-        无需注册、无需密码：输入邮箱收到 <b>6 位验证码</b>，填进来即完成登录。仅用于身份标识与投稿管理，不会公开。
+        无需注册、无需密码：输入邮箱收到<b>登录邮件</b>，点邮件里的链接即完成登录。仅用于身份标识与投稿管理，不会公开。
       </p>
       <input
         v-model="email"
@@ -98,30 +98,34 @@ async function resend() {
         @keyup.enter="send"
       />
       <button class="btn auth-btn" :disabled="sending" @click="send">
-        {{ sending ? '发送中…' : (isRemoteMode ? '获取验证码' : '一键进入演示身份') }}
+        {{ sending ? '发送中…' : (isRemoteMode ? '发送登录邮件' : '一键进入演示身份') }}
       </button>
       <p v-if="error" class="auth-err">{{ error }}</p>
     </template>
     <template v-else>
       <h3 class="auth-title"><Mail :size="18" class="ic" />请查收邮箱</h3>
       <p class="auth-note">
-        验证码已发送至 <b>{{ auth.linkSentTo }}</b>，输入邮件中的 6 位数字即可登录。
+        登录邮件已发送至 <b>{{ auth.linkSentTo }}</b
+        >。<b>点击邮件里的链接</b>即可完成登录，完成后自动回到本页。
       </p>
-      <div class="code-row">
-        <input
-          v-model="code"
-          class="auth-input code-input"
-          type="text"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          maxlength="6"
-          placeholder="○○○○○○"
-          @keyup.enter="verify"
-        />
-        <button class="btn auth-btn verify-btn" :disabled="verifying" @click="verify">
-          <ShieldCheck :size="16" class="ic" />{{ verifying ? '验证中…' : '验证并登录' }}
-        </button>
-      </div>
+      <details class="code-fold" :open="false">
+        <summary>邮件里显示的是 6 位验证码？在这里输入</summary>
+        <div class="code-row">
+          <input
+            v-model="code"
+            class="auth-input code-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="8"
+            placeholder="验证码"
+            @keyup.enter="verify"
+          />
+          <button class="btn auth-btn verify-btn" :disabled="verifying" @click="verify">
+            <ShieldCheck :size="16" class="ic" />{{ verifying ? '验证中…' : '登录' }}
+          </button>
+        </div>
+      </details>
       <div class="aux-row">
         <button class="link-btn" :disabled="cooldown > 0 || sending" @click="resend">
           {{ cooldown > 0 ? `${cooldown}s 后可重新发送` : '重新发送' }}
@@ -129,7 +133,7 @@ async function resend() {
         <span class="dot">·</span>
         <button class="link-btn" @click="sent = false">换个邮箱</button>
       </div>
-      <p class="auth-note subtle">也可以直接点邮件里的链接登录（若链接打不开，以验证码为准）。</p>
+      <p class="auth-note subtle">没收到？翻一下垃圾邮件；或稍后点「重新发送」。</p>
       <p v-if="error" class="auth-err">{{ error }}</p>
     </template>
   </div>
@@ -147,6 +151,12 @@ async function resend() {
 }
 .code-input { letter-spacing: 0.35em; text-align: center; font-size: 18px; font-weight: 600; }
 .code-row { display: flex; gap: 8px; }
+.code-fold summary {
+  font-size: 13px; color: var(--c-text-soft); cursor: pointer;
+  padding: 6px 0; user-select: none;
+}
+.code-fold summary:hover { color: var(--c-text); }
+.code-fold[open] summary { margin-bottom: 8px; }
 .verify-btn { flex: none; }
 .auth-btn { width: 100%; min-height: 46px; }
 .code-row .verify-btn { width: auto; padding: 0 16px; }
