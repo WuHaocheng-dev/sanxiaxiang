@@ -45,9 +45,12 @@ sanxiaxiang-platform/
 ├── ai-proxy/                               # AI 代理（Worker / Vercel 双部署）
 │   ├── worker.js
 │   └── vercel/api/ai.js
-├── .github/workflows/backup.yml           # 每周自动 pg_dump
-└── materials/                             # 实践材料 / 稿件 / 图片（108 文件）
+├── docs/backup-workflow.example.yml       # 每周自动 pg_dump 示例（按需在 GitHub 网页新建）
+└── materials/                             # 实践材料 / 稿件（59 文件）
 ```
+
+> **素材说明**：`materials/10-图片素材/`（49 个文件 / 约 536MB 原始图）不入版本库——单张最大 25MB，会拖慢克隆。
+> 原图仅本地保留，用于生成 400/800/1600w webp 分档图；项目外备份在 `../_sanxiaxiang-原图备份/`。
 
 ---
 
