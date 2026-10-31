@@ -3,12 +3,15 @@
  * ------------------------------------------------------------------
  * 「列表给小图、灯箱给大图」是本站图片体系的核心约定：
  *   /content/gallery/g01.jpg
- *     → /content/gallery/build/g01-400w.{webp,jpg}   卡片缩略图
- *     → /content/gallery/build/g01-800w.{webp,jpg}   半屏/详情头图
- *     → /content/gallery/build/g01-1600w.{webp,jpg}  灯箱原图档
+ *     → /content/gallery/g01-400w.{webp,jpg}   卡片缩略图
+ *     → /content/gallery/g01-800w.{webp,jpg}   半屏/详情头图
+ *     → /content/gallery/g01-1600w.{webp,jpg}  灯箱原图档
  *
- * build/ 分档产物缺失时（没跑 make-image-variants、或字段不是 gNN.jpg），
+ * 分档产物缺失时（没跑 build:images、或字段不是 gNN.jpg），
  * 一律回退到调用方给的原图地址——降级是无感的，不会出 404 白块。
+ *
+ * 路径约定（2026-11-01）：分档图与原图同级存放（/content/gallery/g18-800w.webp），
+ * 不再放 build/ 子目录——线上静态托管会漏发三层深目录，二级路径实测可靠。
  */
 
 const VARIANTS_RE = /\/content\/gallery\/(?:thumb-)?([^/]+?)\.(jpg|jpeg|png)$/i
@@ -19,12 +22,14 @@ export function imageVariants(src) {
   const m = src.match(VARIANTS_RE)
   if (!m) return null
   const stem = m[1]
+  // 分档图自身（g18-800w.jpg）不再二次解析，防止拼出 g18-800w-400w 这类坏地址
+  if (/-\d+w$/.test(stem)) return null
   return {
-    small: `/content/gallery/build/${stem}-400w.webp`,
-    smallJpg: `/content/gallery/build/${stem}-400w.jpg`,
-    mid: `/content/gallery/build/${stem}-800w.webp`,
-    large: `/content/gallery/build/${stem}-1600w.webp`,
-    largeJpg: `/content/gallery/build/${stem}-1600w.jpg`
+    small: `/content/gallery/${stem}-400w.webp`,
+    smallJpg: `/content/gallery/${stem}-400w.jpg`,
+    mid: `/content/gallery/${stem}-800w.webp`,
+    large: `/content/gallery/${stem}-1600w.webp`,
+    largeJpg: `/content/gallery/${stem}-1600w.jpg`
   }
 }
 
@@ -51,4 +56,15 @@ export function midSrc(src, fallback) {
 export function fullSrc(src, fallback) {
   const v = imageVariants(src)
   return v ? v.large : fallback || src
+}
+
+/**
+ * 分档图地址 → 原图地址（img 加载失败的全局兜底用）。
+ * /content/gallery/g18-800w.webp → /content/gallery/g18.jpg；非分档图返回 null。
+ */
+export function variantToOriginal(src) {
+  if (!src || typeof src !== 'string') return null
+  const m = src.match(/\/content\/gallery\/([^/]+?)-\d+w\.(?:webp|jpg)(?:\?.*)?$/i)
+  if (!m) return null
+  return `/content/gallery/${m[1]}.jpg`
 }

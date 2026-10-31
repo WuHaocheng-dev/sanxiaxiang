@@ -247,10 +247,10 @@ const quickEntries = ref([
   /* 用 build/ 里的分档图而不是原图：手机拿 800w webp（≈105KB），
      桌面 2x 屏拿 1600w，比直出原图省一半流量，首屏 LCP 也更快。
      image-set 不认识的环境自然回退到上面那行 jpg。 */
-  background: url('/content/gallery/build/g10-1600w.jpg') center 42%/cover no-repeat;
+  background: url('/content/gallery/g10-1600w.jpg') center 42%/cover no-repeat;
   background-image: image-set(
-    url('/content/gallery/build/g10-800w.webp') 1x,
-    url('/content/gallery/build/g10-1600w.webp') 2x
+    url('/content/gallery/g10-800w.webp') 1x,
+    url('/content/gallery/g10-1600w.webp') 2x
   );
   animation: hero-drift 26s ease-in-out infinite alternate;
   will-change: transform;

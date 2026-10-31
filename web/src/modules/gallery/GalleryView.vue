@@ -189,6 +189,8 @@ async function onTouchEnd() {
   color: #fff;
   padding: 52px 0 58px;
   text-align: center;
+  margin: 14px 16px 0;
+  border-radius: var(--r-lg);
   background: radial-gradient(135% 160% at 50% -35%, #8E1226 0%, #6B0C1B 48%, #400811 100%);
 }
 .hero::before {

@@ -1,8 +1,9 @@
 /**
  * 展厅图片构建脚本（npm run build 前自动执行）
  * 输入：public/content/gallery/g*.jpg（原图，保留不动；thumb-* 前缀跳过）
- * 输出：public/content/gallery/build/<stem>-{400w,800w,1600w}.{jpg,webp}
- * 命名规则：g01.jpg → build/g01-400w.jpg / g01-400w.webp / g01-800w.* / g01-1600w.*
+ * 输出：public/content/gallery/<stem>-{400w,800w,1600w}.{jpg,webp}（与原图同级）
+ * 命名规则：g01.jpg → g01-400w.jpg / g01-400w.webp / g01-800w.* / g01-1600w.*
+ * 注意：不放 build/ 子目录——线上托管会漏发三层深路径（2026-11-01 踩坑）
  */
 import sharp from 'sharp'
 import { readdir, mkdir, stat } from 'node:fs/promises'
@@ -11,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const SRC = path.join(root, '..', 'public', 'content', 'gallery')
-const OUT = path.join(SRC, 'build')
+const OUT = SRC
 const WIDTHS = [400, 800, 1600]
 
 await mkdir(OUT, { recursive: true })

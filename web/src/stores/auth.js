@@ -166,6 +166,29 @@ export const useAuthStore = defineStore('auth', {
       return { demo: false }
     },
 
+    /**
+     * 输入邮件中的 6 位验证码完成登录（不依赖点击邮件链接）。
+     * 新用户收到的是「Confirm signup」邮件（type=signup），老用户是「Magic Link」
+     * （type=email）；两侧模板统一带 {{ .Token }}，这里两种类型都试一遍。
+     */
+    async verifyEmailCode(email, token) {
+      if (!isRemoteMode) return { demo: true }
+      const clean = String(token || '').replace(/\D/g, '')
+      if (clean.length < 6) throw new Error('验证码应为 6 位数字')
+      let lastError = null
+      for (const type of ['email', 'signup']) {
+        const { data, error } = await supabase.auth.verifyOtp({ email, token: clean, type })
+        if (!error && data?.session) {
+          this.user = { id: data.session.user.id, email: data.session.user.email }
+          this.linkSentTo = ''
+          await this.fetchProfile()
+          return { ok: true }
+        }
+        if (error) lastError = error
+      }
+      throw lastError || new Error('验证失败，请确认验证码是否正确')
+    },
+
     /** 退出登录 */
     async signOut() {
       if (isRemoteMode) {

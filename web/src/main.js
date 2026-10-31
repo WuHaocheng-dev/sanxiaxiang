@@ -19,6 +19,21 @@ const app = createApp(App).use(pinia).use(router)
 // 全站可用的滚动揭示指令：v-reveal / v-reveal="120"
 app.directive('reveal', vReveal)
 
+/* ---------------- 图片加载失败全局兜底 ----------------
+   分档图（g18-800w.webp 等）404 时自动回落到原图 g18.jpg，每张只回退一次。
+   捕获阶段监听：img 的 error 事件不冒泡，必须用 capture 才接得住。 */
+window.addEventListener('error', (e) => {
+  const el = e.target
+  if (!el || el.tagName !== 'IMG' || el.dataset.fbDone) return
+  import('./utils/image-variants.js').then(({ variantToOriginal }) => {
+    const orig = variantToOriginal(el.currentSrc || el.src || '')
+    if (orig) {
+      el.dataset.fbDone = '1'
+      el.src = orig
+    }
+  }).catch(() => {})
+}, true)
+
 /**
  * 全局浮层：路由进度条 / 实时「有新内容」气泡 / 在线人数徽标。
  * 以独立 app 实例挂载到 body，不侵入 App.vue——并行开发时避免布局层冲突。

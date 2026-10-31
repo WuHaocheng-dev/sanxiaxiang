@@ -135,12 +135,36 @@ async function onTouchEnd() {
   font-size: 13px;
   color: var(--c-text-soft);
 }
+/* 与实践档案/成果展厅同一套「印刷卡纸」材质，但保持数据大屏的山野绿身份：
+   同色相深绿径向渐变 + 45° 细纹 + 底部发丝高光，替代原来红绿对角渐变
+   （红绿在暗部混成脏褐，是上一版最"土"的一处）。内页 hero 统一圆角悬浮。 */
 .hero {
-  background: linear-gradient(150deg, #101B16 0%, var(--c-green) 55%, var(--c-red-dark) 100%);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   color: #fff;
-  padding: 48px 0 56px;
+  padding: 48px 0 52px;
   text-align: center;
+  margin: 14px 16px 0;
+  border-radius: var(--r-lg);
+  background: radial-gradient(135% 160% at 50% -35%, #24493A 0%, #173829 48%, #0C241A 100%);
 }
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 9px);
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+}
+.hero > * { position: relative; z-index: 1; }
 .hero-kicker { font-size: 13px; opacity: 0.8; margin: 0 0 8px; letter-spacing: 2px; }
 .hero-title { font-size: 26px; margin: 0 0 14px; letter-spacing: 2px; }
 .season-chip {
