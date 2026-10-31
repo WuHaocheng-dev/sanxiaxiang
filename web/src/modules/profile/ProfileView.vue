@@ -11,10 +11,11 @@ import { useRouter } from 'vue-router'
 import {
   User, ChevronRight, Bell, Images, Shield, FileText, ShieldCheck,
   LogOut, PencilLine, FileBarChart2, Inbox, Check, ClipboardList,
-  MessageCircle, UserPlus, UserCheck
+  MessageCircle, UserPlus, UserCheck, Lock
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import { APP_VERSION } from '../../services/update.js'
+import { isRemoteMode } from '../../services/internal.js'
 import { useAuthStore } from '../../stores/auth.js'
 import AuthPanel from '../../components/AuthPanel.vue'
 
@@ -32,6 +33,28 @@ const showAuth = ref(false)
 const showTeamSheet = ref(false)
 const teamInput = ref(localStorage.getItem(LS_TEAM) || '')
 const teamName = ref(localStorage.getItem(LS_TEAM) || '')
+
+/* 账号安全：设置/修改登录密码（远端模式且已登录时可用） */
+const showPwSheet = ref(false)
+const pwNew = ref('')
+const pwConfirm = ref('')
+const pwErr = ref('')
+const pwBusy = ref(false)
+async function savePassword() {
+  pwErr.value = ''
+  if (pwNew.value.length < 8) { pwErr.value = '密码至少 8 位'; return }
+  if (pwNew.value !== pwConfirm.value) { pwErr.value = '两次输入的密码不一致'; return }
+  pwBusy.value = true
+  try {
+    await auth.updatePassword(pwNew.value)
+    showPwSheet.value = false
+    pwNew.value = ''; pwConfirm.value = ''
+  } catch (e) {
+    pwErr.value = e?.message || '保存失败，请重试'
+  } finally {
+    pwBusy.value = false
+  }
+}
 const chip = ref('all')
 
 const chips = [
@@ -318,6 +341,12 @@ function go(path) {
         <span class="menu-text">一键生成实践报告</span>
         <ChevronRight :size="18" class="menu-arrow" />
       </div>
+      <div v-if="auth.isAuthed && isRemoteMode" class="menu-row" @click="showPwSheet = true">
+        <Lock :size="19" class="menu-icon" />
+        <span class="menu-text">设置登录密码</span>
+        <span class="menu-value">邮箱 + 密码登录，不用收邮件</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
       <div class="menu-row" @click="go('/privacy')">
         <Shield :size="19" class="menu-icon" />
         <span class="menu-text">隐私政策</span>
@@ -361,6 +390,19 @@ function go(path) {
         <h3 class="sheet-title">编辑团队名</h3>
         <input v-model="teamInput" class="sheet-input" placeholder="如：静宁苹果产业调研团" maxlength="30" />
         <button class="btn login-btn" @click="saveTeam">保存</button>
+      </div>
+    </div>
+
+    <!-- 设置登录密码 sheet -->
+    <div v-if="showPwSheet" class="mask" @click.self="showPwSheet = false">
+      <div class="sheet">
+        <div class="sheet-grabber"></div>
+        <h3 class="sheet-title">设置登录密码</h3>
+        <p class="pw-note">设好密码后，登录直接输邮箱+密码，不再需要收验证码邮件。</p>
+        <input v-model="pwNew" class="sheet-input" type="password" autocomplete="new-password" placeholder="新密码（至少 8 位）" />
+        <input v-model="pwConfirm" class="sheet-input" type="password" autocomplete="new-password" placeholder="再输一遍新密码" @keyup.enter="savePassword" />
+        <p v-if="pwErr" class="pw-err">{{ pwErr }}</p>
+        <button class="btn login-btn" :disabled="pwBusy" @click="savePassword">{{ pwBusy ? '保存中…' : '保存密码' }}</button>
       </div>
     </div>
   </div>
@@ -549,6 +591,8 @@ function go(path) {
 }
 .sheet-grabber { width: 40px; height: 4px; border-radius: 2px; background: var(--c-line); margin: 0 auto; }
 .sheet-title { font-size: 16px; margin: 0; }
+.pw-note { font-size: 13px; color: var(--c-text-soft); line-height: 1.6; margin: -4px 0 0; }
+.pw-err { color: var(--c-red); font-size: 13px; margin: 0; }
 .sheet-input {
   min-height: 46px; padding: 0 12px; font-size: 15px;
   border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-bg);

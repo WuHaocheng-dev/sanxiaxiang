@@ -14,6 +14,7 @@ export const useAuthStore = defineStore('auth', {
     user: null,            // { id, email } | null
     ready: false,          // 首次会话探测是否完成
     linkSentTo: '',        // 魔法链接已发送到的邮箱（UI 提示用）
+    recoveryMode: false,   // 重置密码邮件落地时置位（AuthCallback 据此展示设新密码表单）
     // profiles 表镜像：{ nickname, school, grade, identity, tags, role, avatar_url }
     // 远端模式读 public.profiles；演示模式落 localStorage
     profile: null,
@@ -58,10 +59,12 @@ export const useAuthStore = defineStore('auth', {
         this.user = data?.session?.user
           ? { id: data.session.user.id, email: data.session.user.email }
           : null
-        supabase.auth.onAuthStateChange((_e, session) => {
+        supabase.auth.onAuthStateChange((event, session) => {
           this.user = session?.user
             ? { id: session.user.id, email: session.user.email }
             : null
+          // 重置密码邮件落地会以 PASSWORD_RECOVERY 事件进来，标记给回调页
+          if (event === 'PASSWORD_RECOVERY') this.recoveryMode = true
           if (this.user) this.fetchProfile()
           else { this.profile = null; this.profileReady = false }
         })
@@ -142,7 +145,100 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /**
-     * 发送魔法链接登录邮件
+     * 邮箱+密码注册（Supabase 已开 mailer_autoconfirm：注册不发确认邮件，立即可登录）。
+     * @returns {{demo?:boolean, ok?:boolean}}
+     */
+    async signUpWithEmail(email, password) {
+      const trimmed = String(email || '').trim()
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+        throw new Error('邮箱格式不正确')
+      }
+      if (String(password || '').length < 8) {
+        throw new Error('密码至少 8 位')
+      }
+      if (!isRemoteMode) {
+        this.user = { id: 'mock-user-001', email: trimmed }
+        localStorage.setItem(LS_MOCK_USER, JSON.stringify(this.user))
+        return { demo: true }
+      }
+      const { data, error } = await supabase.auth.signUp({ email: trimmed, password })
+      if (error) {
+        if (/already registered|User already/i.test(error.message || '')) {
+          throw new Error('该邮箱已注册，请直接登录或用「忘记密码」')
+        }
+        throw error
+      }
+      // autoconfirm 开启时 signUp 直接返回 session
+      if (data?.session?.user) {
+        this.user = { id: data.session.user.id, email: data.session.user.email }
+        await this.fetchProfile()
+        return { ok: true }
+      }
+      // 理论上走不到（autoconfirm 关闭确认邮件），兜底提示
+      throw new Error('注册成功，请直接登录')
+    },
+
+    /** 邮箱+密码登录（不发送任何邮件，无限流） */
+    async signInWithPassword(email, password) {
+      const trimmed = String(email || '').trim()
+      if (!trimmed || !password) throw new Error('请输入邮箱和密码')
+      if (!isRemoteMode) {
+        this.user = { id: 'mock-user-001', email: trimmed }
+        localStorage.setItem(LS_MOCK_USER, JSON.stringify(this.user))
+        return { demo: true }
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({ email: trimmed, password })
+      if (error) {
+        const msg = error.message || ''
+        if (/Invalid login/i.test(msg)) throw new Error('邮箱或密码不正确')
+        if (/not confirmed/i.test(msg)) throw new Error('该账号未确认，请用「忘记密码」重置后登录')
+        throw error
+      }
+      if (data?.session?.user) {
+        this.user = { id: data.session.user.id, email: data.session.user.email }
+        await this.fetchProfile()
+        return { ok: true }
+      }
+      throw new Error('登录失败，请稍后重试')
+    },
+
+    /**
+     * 发送重置密码邮件（低频操作，内置邮件 2 封/小时的限速足够用）。
+     * 回跳落地 /auth/callback?next=/profile/security 由回调页引导设置新密码。
+     */
+    async sendPasswordReset(email) {
+      const trimmed = String(email || '').trim()
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+        throw new Error('邮箱格式不正确')
+      }
+      if (!isRemoteMode) return { demo: true }
+      let redirect = `${window.location.origin}/auth/callback`
+      const share = new URLSearchParams(window.location.search).get('sharecode')
+      if (share) redirect += '?sharecode=' + encodeURIComponent(share)
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
+        redirectTo: redirect
+      })
+      if (error) {
+        if (/rate/i.test(error.message || '')) {
+          throw new Error('邮件发送已达上限（每小时 2 封），请 1 小时后再试')
+        }
+        throw error
+      }
+      this.linkSentTo = trimmed
+      return { demo: false }
+    },
+
+    /** 邮箱+密码登录后重置新密码（从重置链接进入时） */
+    async updatePassword(newPassword) {
+      if (String(newPassword || '').length < 8) throw new Error('密码至少 8 位')
+      if (!isRemoteMode) return { demo: true }
+      const { error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) throw error
+      return { ok: true }
+    },
+
+    /**
+     * 发送魔法链接登录邮件（备用通道；主通道为邮箱+密码）
      * @param {string} email 用户邮箱
      * @param {string} redirectPath 登录成功后的落地路径，默认 /auth/callback
      */
@@ -203,6 +299,7 @@ export const useAuthStore = defineStore('auth', {
       }
       this.user = null
       this.linkSentTo = ''
+      this.recoveryMode = false
       this.profile = null
       this.profileReady = false
       localStorage.removeItem(LS_MOCK_USER)
