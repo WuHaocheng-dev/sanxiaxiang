@@ -1,8 +1,8 @@
-version: 1.2.1
+version: 1.2.2
 files:
-  - url: Sanxiaxiang-Setup-1.2.1.exe
-    sha512: u2N0VZyiFp1EmsA2s+XfKbnlnzmtKMkUDFSfFtQ5RmNLchK5op+AtIK+OzUEHmCdfhimX5ynyCVqVs/5MiWURg==
-    size: 94207898
-path: Sanxiaxiang-Setup-1.2.1.exe
-sha512: u2N0VZyiFp1EmsA2s+XfKbnlnzmtKMkUDFSfFtQ5RmNLchK5op+AtIK+OzUEHmCdfhimX5ynyCVqVs/5MiWURg==
-releaseDate: '2026-10-31T15:20:49.696Z'
+  - url: Sanxiaxiang-Setup-1.2.2.exe
+    sha512: NhMNp4GjcfoCRwi4BumKhreMOhz9h8a7/Hf/tzhcvPwflqGWTqqtKv0UJZ4H5Vnktkesv0HvIuB/PU1N/lA3Kw==
+    size: 94165470
+path: Sanxiaxiang-Setup-1.2.2.exe
+sha512: NhMNp4GjcfoCRwi4BumKhreMOhz9h8a7/Hf/tzhcvPwflqGWTqqtKv0UJZ4H5Vnktkesv0HvIuB/PU1N/lA3Kw==
+releaseDate: '2026-10-31T16:24:44.827Z'

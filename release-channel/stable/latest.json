@@ -1,19 +1,19 @@
 {
-  "version": "1.2.1",
-  "versionCode": 6,
+  "version": "1.2.2",
+  "versionCode": 7,
   "channel": "stable",
-  "releasedAt": "2026-10-31T15:20:50.522Z",
+  "releasedAt": "2026-10-31T16:24:45.559Z",
   "notes": [
-    "首个公开测试版：10 个业务模块全部可用（首页/文章/图库/实践/论坛/资源/工作台/团队/个人/AI）",
-    "桌面端支持启动自动检查更新，可在设置中手动检查",
-    "修复弱网下表单提交丢失的问题，提交结果会本地暂存重试",
-    "优化图片加载与压缩，移动端流量下降约 40%"
+    "修复线上图片无法显示的问题：实践档案、成果展厅等页面的封面与配图全部恢复正常",
+    "登录邮件全面换新：中文界面、一键链接登录，链接不会再打不开",
+    "数据大屏的全国地图更易懂：明确标出哪些省份已点亮、为什么，发布档案即可点亮你的省份",
+    "实践档案 / 成果展厅 / 数据大屏顶部横幅全新视觉，整体更统一耐看"
   ],
   "platforms": {
     "windows": {
-      "file": "Sanxiaxiang-Setup-1.2.1.exe",
-      "size": 94207898,
-      "sha256": "x8kDG33brh2RIUyM6voOhTbZBidIiTlmO2hOqA/28q0="
+      "file": "Sanxiaxiang-Setup-1.2.2.exe",
+      "size": 94165470,
+      "sha256": "9hWR6AItbRPbRBHDGofGyKLekhggpqWnSKohqCtmQnI="
     }
   }
 }
