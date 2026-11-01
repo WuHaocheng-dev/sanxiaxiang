@@ -3,7 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   FileQuestion, Route, Paperclip, TriangleAlert, Download, Link2, Share2, MessageSquare,
-  UserPlus, UserCheck, MessageCircle
+  UserPlus, UserCheck, MessageCircle, Camera
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import DomainIcon from '../../components/icons/DomainIcon.vue'
@@ -35,9 +35,11 @@ const period = computed(() => {
   return `${p.value.startDate || '?'} 至 ${p.value.endDate || '?'}`
 })
 
+/** 现场照片：小队录入时上传的实拍图，也是「这份档案不是编的」最直接的证据 */
+const photos = computed(() => (Array.isArray(p.value?.photos) ? p.value.photos.filter(Boolean) : []))
+
 /** 踩坑记录按类型分栏 */
-const pitfallGroups = computed(() => {
-  const pitfalls = Array.isArray(p.value?.pitfalls) ? p.value.pitfalls : []
+const pitfallGroups = computed(() => {  const pitfalls = Array.isArray(p.value?.pitfalls) ? p.value.pitfalls : []
   const groups = {}
   PITFALL_TYPES.forEach((t) => { groups[t] = [] })
   pitfalls.forEach((item) => {
@@ -289,6 +291,7 @@ watch(() => route.params.id, (id) => load(id))
       <!-- 目录：档案动辄两三屏，没有目录只能一路滚 -->
       <nav class="sec-nav" aria-label="档案章节">
         <button v-if="timeline.length" @click="jumpTo('sec-process')">实践过程<span>{{ timeline.length }}</span></button>
+        <button v-if="photos.length" @click="jumpTo('sec-photos')">现场照片<span>{{ photos.length }}</span></button>
         <button @click="jumpTo('sec-outputs')">可复用产出<span>{{ (p.outputs || []).length }}</span></button>
         <button @click="jumpTo('sec-pitfalls')">踩坑记录<span>{{ Object.values(pitfallGroups).flat().length }}</span></button>
       </nav>
@@ -323,9 +326,25 @@ watch(() => route.params.id, (id) => load(id))
         </button>
       </section>
 
-      <!-- ② 可复用产出 -->
-      <section id="sec-outputs" class="block">
-        <h2 class="block-title"><Paperclip :size="17" class="bt-ic" />可复用产出<small v-if="Array.isArray(p.outputs)">{{ p.outputs.length }} 份</small></h2>
+      <!-- ② 现场照片：小队自己传的实拍，比任何文字都更能证明「真的去过」 -->
+      <section v-if="photos.length" id="sec-photos" class="block">
+        <h2 class="block-title"><Camera :size="17" class="bt-ic" />现场照片<small>{{ photos.length }} 张</small></h2>
+        <div class="photos">
+          <a
+            v-for="(src, i) in photos"
+            :key="i"
+            :href="src"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="photo"
+          >
+            <img :src="src" :alt="`${p.title} 现场照片 ${i + 1}`" loading="lazy" decoding="async" />
+          </a>
+        </div>
+      </section>
+
+      <!-- ③ 可复用产出 -->
+      <section id="sec-outputs" class="block">        <h2 class="block-title"><Paperclip :size="17" class="bt-ic" />可复用产出<small v-if="Array.isArray(p.outputs)">{{ p.outputs.length }} 份</small></h2>
         <div v-if="!Array.isArray(p.outputs) || p.outputs.length === 0" class="card state-sm">该团队暂未上传产出条目。</div>
         <div v-else class="outputs">
           <div v-for="o in p.outputs" :key="o.id" class="card output">
@@ -620,7 +639,27 @@ section.block { content-visibility: auto; contain-intrinsic-size: auto 560px; }
 }
 
 /* 顶部有吸顶栏，跳转后标题不能被盖住 */
-#sec-process, #sec-outputs, #sec-pitfalls { scroll-margin-top: 84px; }
+#sec-process, #sec-outputs, #sec-pitfalls, #sec-photos { scroll-margin-top: 84px; }
+
+/* 现场照片：三列方格，移动端两列；点开原图新标签看细节 */
+.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 620px) { .photos { grid-template-columns: repeat(2, 1fr); } }
+.photo {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  background: var(--c-fill);
+}
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .3s ease;
+}
+.photo:hover img { transform: scale(1.04); }
 
 @media (max-width: 520px) {
   .tl-fold { padding-left: 34px; }

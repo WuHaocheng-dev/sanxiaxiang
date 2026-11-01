@@ -311,6 +311,11 @@ export default {
         status: r.status,
         images: Array.isArray(r.images) ? r.images : [],
         contact: r.contact || '',
+        // source=intake：小队用录入链接自己交的，审核台要能一眼区分「站内投稿」和「外部收集」
+        source: r.source || 'self',
+        teamName: r.team || r.author || '',
+        // 小队自填的档案要能看图再决定通不通过，没图的旧数据保持空数组
+        photos: Array.isArray(r.images) ? r.images : [],
         region: [r.province, r.city].filter(Boolean).join(' ')
       }))
     }
@@ -356,6 +361,49 @@ export default {
         contact: p.contact
       }))
     return [...forumRows, ...practiceRows]
+  },
+
+  /**
+   * 小队录入链接清单（仅 moderator/admin）。
+   * 令牌存在 team_intake_tokens（无 RLS 策略），anon 读不到，只能经这个后端接口取。
+   */
+  async adminIntakeList() {
+    if (!supabase) return { ok: false, message: '本地演示模式不支持' }
+    const { data } = await supabase.auth.getSession()
+    const token = data?.session?.access_token
+    if (!token) return { ok: false, message: '请先登录管理员账号' }
+    try {
+      const res = await fetch('/api/moderation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'intake_list' })
+      })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok || !j.ok) return { ok: false, message: j.error || '读取失败' }
+      return { ok: true, items: j.items || [] }
+    } catch {
+      return { ok: false, message: '网络不可用' }
+    }
+  },
+
+  /** 重置某队的录入链接（旧链接立即失效） */
+  async adminRotateIntake(teamId) {
+    if (!supabase) return { ok: false, message: '本地演示模式不支持' }
+    const { data } = await supabase.auth.getSession()
+    const token = data?.session?.access_token
+    if (!token) return { ok: false, message: '请先登录管理员账号' }
+    try {
+      const res = await fetch('/api/moderation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'intake_rotate', teamId })
+      })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok || !j.ok) return { ok: false, message: j.error || '重置失败' }
+      return { ok: true, token: j.token }
+    } catch {
+      return { ok: false, message: '网络不可用' }
+    }
   },
 
   /**

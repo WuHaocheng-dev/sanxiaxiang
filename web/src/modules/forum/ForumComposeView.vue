@@ -62,6 +62,52 @@ function pick() {
   fileInput.value?.click()
 }
 
+/* ---------------- 写作模板 + 粘贴发图 ---------------- */
+// 三下乡的人多半只想「把事说清楚」，不想学怎么起标题写正文。
+// 给三个骨架，点一下就有结构，比空白框友好；已有内容时不覆盖，只追加。
+const TEMPLATES = [
+  {
+    k: '提问',
+    body: '背景：\n\n我卡在哪：\n\n已经试过什么：\n\n希望得到什么样的答案：'
+  },
+  {
+    k: '经验',
+    body: '背景（哪支队、在哪、什么时候）：\n\n我们怎么做的：\n\n结果（有数字最好）：\n\n踩过的坑：'
+  },
+  {
+    k: '招募',
+    body: '我们是谁：\n\n想找什么伙伴 / 资源：\n\n时间与地点：\n\n怎么联系我：'
+  }
+]
+
+function applyTemplate(t) {
+  if (content.value.trim()) {
+    if (!confirm('正文已经有内容了，模板会追加在末尾，继续？')) return
+    content.value = `${content.value.trimEnd()}\n\n${t.body}`
+  } else {
+    content.value = t.body
+  }
+}
+
+/** 粘贴截图直接进九宫格：手机和桌面都常这么干，比「点 + 再翻相册」快得多 */
+function onPaste(e) {
+  const items = e.clipboardData?.items || []
+  const files = []
+  for (const it of items) {
+    if (it.kind === 'file' && String(it.type).startsWith('image/')) {
+      const f = it.getAsFile()
+      if (f) files.push(f)
+    }
+  }
+  if (!files.length) return
+  e.preventDefault()
+  if (offline.value) {
+    error.value = '离线状态暂不支持添加图片，联网后再试'
+    return
+  }
+  onFiles({ target: { files, value: '' } })
+}
+
 /** 并发池：最多 limit 个任务同时跑。9 张图串行压缩是 3~5 秒的纯等待，用户只会以为"卡住了" */
 async function runPool(items, limit, worker) {
   let cursor = 0
@@ -472,7 +518,24 @@ onUnmounted(() => {
 
         <label class="field">
           <span class="label">正文 <i class="req">*</i></span>
-          <textarea v-model="content" class="input-content" rows="7" placeholder="补充细节：背景、做了什么、遇到的问题、想分享的经验…"></textarea>
+          <div class="tpl-row">
+            <span class="tpl-label">套个模板：</span>
+            <button
+              v-for="t in TEMPLATES"
+              :key="t.k"
+              class="tpl-chip"
+              type="button"
+              @click="applyTemplate(t)"
+            >{{ t.k }}</button>
+            <span class="tpl-tip">支持直接粘贴截图</span>
+          </div>
+          <textarea
+            v-model="content"
+            class="input-content"
+            rows="7"
+            placeholder="补充细节：背景、做了什么、遇到的问题、想分享的经验…"
+            @paste="onPaste"
+          ></textarea>
         </label>
 
         <p v-if="error" class="error">{{ error }}</p>
@@ -515,6 +578,25 @@ onUnmounted(() => {
   .grow { flex: 1; }
 }
 .field { display: flex; flex-direction: column; gap: 6px; }
+.tpl-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.tpl-label { font-size: 12px; color: var(--c-text-mute); }
+.tpl-chip {
+  font-size: 12px;
+  padding: 3px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  background: var(--c-card);
+  color: var(--c-text-soft);
+  cursor: pointer;
+}
+.tpl-chip:hover { border-color: var(--c-green); color: var(--c-green); }
+.tpl-tip { font-size: 12px; color: var(--c-text-mute); margin-left: auto; }
 .label { font-size: 13px; color: var(--c-text-soft); }
 .req { color: var(--c-red); font-style: normal; }
 .field input, .field textarea {

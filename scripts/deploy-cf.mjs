@@ -134,10 +134,20 @@ async function walk(dir, base = dir, out = []) {
 
 function runWrangler(wrArgs, { capture = false } = {}) {
   const cmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+  // 两个本机坑，都会表现成毫无信息量的 "fetch failed"：
+  //  1) 环境里残留 HTTPS_PROXY=http://127.0.0.1:58041（WorkBuddy 内置代理，随时可能下线），
+  //     undici 会照它连代理，代理一死就全挂 → 这里直接把代理变量摘掉。
+  //  2) IPv6 有地址但出不去，Node 默认先试 IPv6 → 连接超时 → 强制 IPv4 优先。
+  const env = { ...process.env }
+  for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) delete env[k]
+  env.NO_PROXY = '*'
+  env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--dns-result-order=ipv4first'].filter(Boolean).join(' ')
+  env.CLOUDFLARE_API_TOKEN = process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || ''
+
   const res = spawnSync(cmd, ['--yes', 'wrangler@4', ...wrArgs], {
     cwd: ROOT,
     stdio: capture ? 'pipe' : 'inherit',
-    env: { ...process.env, CLOUDFLARE_API_TOKEN: process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || '' },
+    env,
     encoding: 'utf8',
     shell: process.platform === 'win32'
   })

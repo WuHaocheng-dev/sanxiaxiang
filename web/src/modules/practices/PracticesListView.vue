@@ -59,6 +59,18 @@ const listAll = ref([])
 /** 是否有生效中的筛选：决定空态是「还没人上传」还是「这个条件没结果」 */
 const hasFilter = computed(() => Boolean(theme.value || province.value || keyword.value))
 
+/**
+ * 收录口径（写死在页面上的“全国”是空话，页脚必须如实说清现在有什么）：
+ * 数量、省份数、示例条数全部由已发布数据实时算出来，队伍变多时自动跟着变，不会过期。
+ */
+const coverage = computed(() => {
+  const all = listAll.value
+  const provs = new Set(all.map((p) => p.province).filter(Boolean))
+  const samples = all.filter((p) => p.sample).length
+  const teams = new Set(all.map((p) => p.teamName).filter(Boolean))
+  return { total: all.length, provinces: provs.size, samples, teams: teams.size }
+})
+
 function clearFilters() {
   theme.value = ''
   province.value = ''
@@ -135,6 +147,11 @@ onMounted(() => {
       <div class="container hero-inner">
         <h1 class="hero-title">实践档案</h1>
         <p class="hero-sub">让每一次实践的经验，成为下一次实践的起点</p>
+        <!-- 如实标注收录范围：现在只有一支队的一线材料，就不要让它看起来像全国汇总 -->
+        <p v-if="coverage.total" class="hero-note">
+          已收录 {{ coverage.total }} 份档案 · {{ coverage.teams }} 支队伍 · {{ coverage.provinces }} 个省级地区
+          <template v-if="coverage.samples">，其中 {{ coverage.samples }} 份标「示例」的是结构样本，不是真实队伍</template>
+        </p>
         <div class="hero-actions">
           <router-link to="/practices/new" class="btn hero-btn">＋ 新建档案</router-link>
           <router-link to="/practices/map" class="btn hero-btn-ghost">经验图谱</router-link>
@@ -238,6 +255,12 @@ onMounted(() => {
 .hero > * { position: relative; z-index: 1; }
 .hero-title { font-size: 26px; margin: 0 0 8px; letter-spacing: 1px; }
 .hero-sub { font-size: 15px; opacity: 0.94; margin: 0 0 20px; }
+.hero-note {
+  font-size: 12.5px;
+  line-height: 1.7;
+  opacity: 0.78;
+  margin: -10px 0 18px;
+}
 .hero-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .hero-btn { background: #fff; color: var(--c-red); min-height: 44px; }
 .hero-btn:hover { background: #f3e9e9; }

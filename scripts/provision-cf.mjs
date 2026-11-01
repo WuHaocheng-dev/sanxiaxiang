@@ -125,7 +125,11 @@ async function supabaseTarget() {
   if (p.status && p.status !== 'ACTIVE_HEALTHY') warn(`Supabase 项目状态 ${p.status}`)
   // 新版 secret key（sb_secret_）优先；缺失时回落到 legacy service_role JWT
   const keys = await sbApi(`/projects/${p.ref}/api-keys?reveal=true`)
+  // 优先 legacy 的 service_role JWT（eyJ…）：
+  //   新版 sb_secret_ 密钥 PostgREST 认，但 Storage 会回 "Invalid Compact JWS"，
+  //   照片上传直接 502。legacy JWT 两边都通，所以默认取它。
   const secret =
+    keys.find((k) => k.name === 'service_role' && /^eyJ/.test(k.api_key || '')) ||
     keys.find((k) => k.type === 'secret' && /^sb_secret_/.test(k.api_key || '')) ||
     keys.find((k) => k.name === 'service_role' && k.api_key)
   if (!secret?.api_key) die('读不到 service_role / secret key，请确认令牌权限')

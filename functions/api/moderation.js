@@ -89,6 +89,8 @@ export async function onRequest(context) {
       case 'approve':
       case 'reject':   return json(await decide(env, body, action, operator))
       case 'screen':   return json(await screen(env, body, operator, isCron))
+      case 'intake_list':   return json(await intakeList(env, operator))
+      case 'intake_rotate': return json(await intakeRotate(env, body, operator))
       default:         return json({ error: 'unknown action' }, 400)
     }
   } catch (e) {
@@ -269,6 +271,105 @@ async function loadBlockWords(env) {
   } catch {
     return DEFAULT_BLOCK
   }
+}
+
+/* ------------------------------ 小队录入链接 ------------------------------ */
+/**
+ * 审核员/管理员才能拿到的「录入链接清单」。
+ * 令牌表 team_intake_tokens 没有 RLS 策略，anon 读不到；这里用 service_role 取，
+ * 并且先校验调用者 role，避免任何登录用户都能把别人队伍的链接抄走。
+ */
+async function intakeList(env, operator) {
+  const role = await operatorRole(env, operator)
+  if (!['moderator', 'admin'].includes(role)) return { error: '需要审核员权限', status: 403 }
+
+  const teamsRes = await rest(env, 'teams?select=id,name,school,province,city,is_demo&order=id.asc&limit=200')
+  const teams = await teamsRes.json().catch(() => [])
+  const tokRes = await rest(env, 'team_intake_tokens?select=team_id,token,created_at&limit=200')
+  const toks = await tokRes.json().catch(() => [])
+  const prRes = await rest(env, 'practices?select=team_id,status&limit=2000')
+  const prs = await prRes.json().catch(() => [])
+
+  const tokMap = new Map((Array.isArray(toks) ? toks : []).map((t) => [t.team_id, t]))
+  const stat = new Map()
+  for (const p of Array.isArray(prs) ? prs : []) {
+    if (!p.team_id) continue
+    const s = stat.get(p.team_id) || { total: 0, pending: 0 }
+    s.total++
+    if (p.status === 'pending') s.pending++
+    stat.set(p.team_id, s)
+  }
+
+  return {
+    ok: true,
+    items: (Array.isArray(teams) ? teams : []).map((t) => ({
+      teamId: t.id,
+      name: t.name,
+      school: t.school,
+      region: [t.province, t.city].filter(Boolean).join(' '),
+      isDemo: Boolean(t.is_demo),
+      token: tokMap.get(t.id)?.token || null,
+      total: stat.get(t.id)?.total || 0,
+      pending: stat.get(t.id)?.pending || 0
+    }))
+  }
+}
+
+/** 重置某队令牌（旧链接立刻失效） */
+async function intakeRotate(env, body, operator) {
+  const role = await operatorRole(env, operator)
+  if (!['moderator', 'admin'].includes(role)) return { error: '需要审核员权限', status: 403 }
+  const teamId = Number(body?.teamId)
+  if (!Number.isInteger(teamId) || teamId <= 0) return { error: 'teamId 非法', status: 400 }
+
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/team_intake_tokens?team_id=eq.${teamId}`, {
+    method: 'PATCH',
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation'
+    },
+    body: JSON.stringify({ token, rotated_at: new Date().toISOString() })
+  })
+  if (!res.ok) return { error: '重置失败，请重试', status: 500 }
+  const rows = await res.json().catch(() => [])
+  if (!Array.isArray(rows) || !rows.length) {
+    // 该队还没有令牌行，补一条
+    const ins = await fetch(`${env.SUPABASE_URL}/rest/v1/team_intake_tokens`, {
+      method: 'POST',
+      headers: {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation'
+      },
+      body: JSON.stringify({ team_id: teamId, token })
+    })
+    if (!ins.ok) return { error: '重置失败，请重试', status: 500 }
+  }
+  return { ok: true, teamId, token }
+}
+
+/** 读调用者的 profiles.role（用他自己的 JWT，避免越权） */
+async function operatorRole(env, operator) {
+  if (!operator || operator.kind !== 'user') return null
+  const res = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/profiles?id=eq.${operator.id}&select=role`,
+    {
+      headers: {
+        apikey: env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${operator.token}`
+      }
+    }
+  )
+  if (!res.ok) return null
+  const rows = await res.json().catch(() => [])
+  return Array.isArray(rows) && rows.length ? rows[0].role : null
 }
 
 /* ------------------------------ 基础设施 ------------------------------ */

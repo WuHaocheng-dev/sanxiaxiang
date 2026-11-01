@@ -40,6 +40,51 @@ const lightboxSrc = ref('')
 
 const auditLogs = ref([])
 
+/* ---- 小队录入链接（发到微信群让别的小队自己交材料）---- */
+const showIntake = ref(false)
+const intakeRows = ref([])
+const intakeLoading = ref(false)
+const intakeBusy = ref(0)
+const intakeError = ref('')
+
+const intakeLink = (row) => `${location.origin}/intake/${row.token}`
+
+async function toggleIntake() {
+  showIntake.value = !showIntake.value
+  if (showIntake.value && !intakeRows.value.length) await loadIntake()
+}
+
+async function loadIntake() {
+  intakeLoading.value = true
+  intakeError.value = ''
+  const res = await api.adminIntakeList()
+  intakeLoading.value = false
+  if (!res.ok) { intakeError.value = res.message || '读取失败'; return }
+  intakeRows.value = res.items
+}
+
+async function copyIntake(row) {
+  if (!row.token) { intakeError.value = '该队还没有录入链接，点「重置」生成一条'; return }
+  const link = intakeLink(row)
+  try {
+    await navigator.clipboard.writeText(link)
+    bus.emit('notify', `已复制：${row.name} 的录入链接`)
+  } catch {
+    window.prompt('复制这个链接发到群里：', link)
+  }
+}
+
+async function rotateIntake(row) {
+  if (!confirm(`重置「${row.name}」的录入链接？旧链接会立刻失效，已经发出去的群消息需要重发。`)) return
+  intakeBusy.value = row.teamId
+  const res = await api.adminRotateIntake(row.teamId)
+  intakeBusy.value = 0
+  if (!res.ok) { bus.emit('notify', res.message || '重置失败'); return }
+  row.token = res.token
+  bus.emit('notify', '已重置，记得把新链接发到群里')
+}
+
+
 // 演示级敏感词命中（客户端启发式，正式版以服务端词库为准）
 const SENSITIVE = ['微信', 'QQ', '加我', '手机', '兼职', '刷单', '红包', '代购', '二维码']
 function hits(item) {
@@ -254,6 +299,36 @@ async function batchApprove() {
       </div>
       <p class="queue-note">先审后发：帖子 / 实践档案通过后方可公开展示。正式报备、审核、立项仍以官方「创青春」流程为准。</p>
 
+      <!-- 小队录入链接：把「收材料」这件事变成一条可转发的链接 -->
+      <section class="intake-box">
+        <button class="intake-toggle" @click="toggleIntake">
+          <span class="intake-title">小队资料录入链接</span>
+          <span class="intake-sub">发到微信群，小队自己填；免注册、进审核队列</span>
+          <span class="intake-chev" :class="{ on: showIntake }">›</span>
+        </button>
+
+        <div v-if="showIntake" class="intake-body">
+          <p v-if="intakeLoading" class="intake-state">读取中…</p>
+          <p v-else-if="intakeError" class="intake-state err">{{ intakeError }}</p>
+          <div v-for="row in intakeRows" :key="row.teamId" class="intake-row">
+            <div class="ir-main">
+              <b>{{ row.name }}<span v-if="row.isDemo" class="demo-tag">示例</span></b>
+              <small>{{ row.school || '学校待补' }}<template v-if="row.region"> · {{ row.region }}</template></small>
+            </div>
+            <span class="ir-stat">收录 {{ row.total }} · 待审 {{ row.pending }}</span>
+            <div class="ir-acts">
+              <button class="btn btn-ghost sm" @click="copyIntake(row)">复制链接</button>
+              <button class="btn btn-ghost sm" :disabled="intakeBusy === row.teamId" @click="rotateIntake(row)">
+                {{ intakeBusy === row.teamId ? '重置中…' : '重置' }}
+              </button>
+            </div>
+          </div>
+          <p v-if="!intakeLoading && !intakeError && !intakeRows.length" class="intake-state">
+            还没有队伍，先去「组队大厅」建一支，或让队伍负责人登记。
+          </p>
+        </div>
+      </section>
+
       <!-- 顶栏：搜索 + 状态筛选 + 类型筛选 + 批量 -->
       <div class="toolbar">
         <input v-model="keyword" class="search-input" type="search" placeholder="搜索标题 / 正文…" />
@@ -298,6 +373,7 @@ async function batchApprove() {
                 <span v-for="h in hits(item)" :key="h" class="hit-tag">敏感词 · {{ h }}</span>
               </div>
               <span class="row-meta">{{ item.author }} · {{ item.date }}</span>
+              <span v-if="item.source === 'intake'" class="src-tag">小队自填</span>
             </div>
             <div class="row-actions">
               <template v-if="!doneMap[rowKey(item)]">
@@ -448,6 +524,67 @@ async function batchApprove() {
   color: var(--c-red); background: rgba(200, 16, 46, 0.1); font-weight: 600;
 }
 .row-meta { font-size: 12px; color: var(--c-text-soft); }
+.src-tag {
+  font-size: 11px;
+  padding: 1px 6px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: rgba(46, 90, 67, .1);
+  color: var(--c-green);
+  vertical-align: middle;
+}
+
+/* 小队录入链接面板 */
+.intake-box {
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  background: var(--c-card);
+  margin: 0 0 14px;
+  overflow: hidden;
+}
+.intake-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+.intake-title { font-size: 14px; font-weight: 600; color: var(--c-text); }
+.intake-sub { font-size: 12px; color: var(--c-text-mute); flex: 1; }
+.intake-chev { color: var(--c-text-mute); transition: transform .18s; }
+.intake-chev.on { transform: rotate(90deg); }
+.intake-body { border-top: 1px solid var(--c-line-soft); padding: 8px 14px 12px; }
+.intake-state { font-size: 13px; color: var(--c-text-mute); margin: 8px 0; }
+.intake-state.err { color: var(--c-red-dark); }
+.intake-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--c-line-soft);
+  flex-wrap: wrap;
+}
+.intake-row:last-child { border-bottom: none; }
+.ir-main { flex: 1; min-width: 160px; display: flex; flex-direction: column; }
+.ir-main b { font-size: 13px; color: var(--c-text); font-weight: 600; }
+.ir-main small { font-size: 12px; color: var(--c-text-mute); }
+.ir-stat { font-size: 12px; color: var(--c-text-soft); }
+.ir-acts { display: flex; gap: 6px; }
+.demo-tag {
+  font-size: 11px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--c-fill);
+  color: var(--c-text-soft);
+  font-weight: 400;
+}
+.btn.sm { padding: 4px 10px; font-size: 12px; min-height: 30px; }
 .row-actions { display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
 .approve-btn, .reject-btn { min-height: 44px; padding: 8px 18px; }
 .approve-btn:disabled, .reject-btn:disabled { opacity: 0.5; cursor: not-allowed; }

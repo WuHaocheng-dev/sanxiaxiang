@@ -28,7 +28,7 @@ const LS_PENDING_KEY = 'practices:pending-submissions'
 const PRACTICE_COLUMNS =
   'id,title,school,team_name,theme,province_code,city_code,county_code,province,city,location,' +
   'service_target,start_date,end_date,duration_hours,member_count,status,cover,summary,outputs,pitfalls,' +
-  'timeline,demand_id,created_at,updated_at'
+  'timeline,demand_id,source,team_id,photos,created_at,updated_at'
 
 /** timeline 是后加的列（migrate_20261029_practice_timeline.sql）。库还没跑迁移时整条 select 会 42703 报错，
  *  这里退一步用旧列清单，把「过程」区块降级为「未记录」，而不是让整个详情页白屏。 */
@@ -147,6 +147,13 @@ function fromRow(row) {
     contact: row.contact ?? '',
     cover: row.cover ?? '',
     status: row.status ?? 'pending',
+    // 来源标注：self=本队自填；intake=通过小队录入链接提交；demo=演示数据（不能当成真实案例）
+    source: row.source ?? 'self',
+    // 小队经录入链接上传的现场照片（jsonb 数组），公开档案里作为可信度依据展示
+    photos: Array.isArray(row.photos) ? row.photos : [],
+    // 演示数据前台必须看得见「示例」角标——把一支队的经验当全国样本展示，是准确性问题
+    sample: row.source === 'demo' || row.sample === true,
+    teamId: row.team_id ?? null,
     author: row.created_by ?? row.author ?? ''
   }
 }

@@ -16,12 +16,12 @@ import http from 'node:http'
 
 const PORT = Number(process.argv[2] || 8899)
 
-/** 已知真实 IP（DoH 失败时兜底） */
+/** 已知真实 IP（DoH 失败时兜底；同时也是优先尝试顺序 —— 20.205.x 常被 RST） */
 const FALLBACK = {
-  'github.com': ['20.205.243.166', '140.82.113.4'],
+  'github.com': ['20.27.177.113', '140.82.112.4', '20.205.243.166'],
   'api.github.com': ['20.205.243.168', '140.82.113.6'],
   'uploads.github.com': ['20.205.243.161', '140.82.113.7'],
-  'codeload.github.com': ['20.205.243.165'],
+  'codeload.github.com': ['20.205.243.165', '20.27.177.113'],
   'objects.githubusercontent.com': ['185.199.108.133'],
   'raw.githubusercontent.com': ['185.199.108.133'],
   'release-assets.githubusercontent.com': ['185.199.108.133'],
@@ -47,8 +47,10 @@ async function doh(name) {
 
 async function resolveHost(host) {
   if (cache.has(host)) return cache.get(host)
-  let ips = await doh(host)
-  if (!ips.length) ips = FALLBACK[host] || []
+  // 顺序很重要：已知能连的 IP 排前面（DoH 返回的 20.205.x 常被 RST，放后面当备胎）
+  const known = FALLBACK[host] || []
+  const dohIps = await doh(host)
+  const ips = [...new Set([...known, ...dohIps])]
   if (ips.length) cache.set(host, ips)
   return ips
 }
@@ -60,7 +62,7 @@ function connectAny(ips, port) {
       if (i >= ips.length) return reject(new Error('all ips failed'))
       const ip = ips[i++]
       const sock = net.connect({ host: ip, port }, () => resolve(sock))
-      sock.setTimeout(8000, () => sock.destroy(new Error('connect timeout')))
+      sock.setTimeout(5000, () => sock.destroy(new Error('connect timeout')))
       sock.once('error', () => { sock.destroy(); tryNext() })
     }
     tryNext()
