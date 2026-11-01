@@ -1,19 +1,25 @@
 {
-  "version": "1.2.2",
-  "versionCode": 7,
+  "version": "1.2.3",
+  "versionCode": 8,
   "channel": "stable",
-  "releasedAt": "2026-10-31T16:24:45.559Z",
+  "releasedAt": "2026-11-01T05:09:51.820Z",
   "notes": [
-    "修复线上图片无法显示的问题：实践档案、成果展厅等页面的封面与配图全部恢复正常",
-    "登录邮件全面换新：中文界面、一键链接登录，链接不会再打不开",
-    "数据大屏的全国地图更易懂：明确标出哪些省份已点亮、为什么，发布档案即可点亮你的省份",
-    "实践档案 / 成果展厅 / 数据大屏顶部横幅全新视觉，整体更统一耐看"
+    "登录更快更稳：网页端登录、投稿、图片全部改走本站加速通道，国内网络下不再转圈失败",
+    "注册/登录统一为「邮箱 + 密码」，不再依赖邮件链接，填一次就能进",
+    "全新社交分享封面：微信、微博、推特转发时显示正式的品牌大图",
+    "桌面端与手机 App 同步修复了同样的联网问题，老版本客户端建议更新"
   ],
   "platforms": {
     "windows": {
-      "file": "Sanxiaxiang-Setup-1.2.2.exe",
-      "size": 94165470,
-      "sha256": "9hWR6AItbRPbRBHDGofGyKLekhggpqWnSKohqCtmQnI="
+      "file": "Sanxiaxiang-Setup-1.2.3.exe",
+      "size": 94168653,
+      "sha256": "EjfRbdYQxOLsuP8/KuF62FliiYO+//9O4Fk/yp4kKrc="
+    },
+    "android": {
+      "file": "Sanxiaxiang-1.2.3.apk",
+      "size": 19134932,
+      "sha256": "RrFN5F15Vc8XgIUgW0LcJv5+YbtOYhy3wJ6WMZUuPcg=",
+      "versionCode": 8
     }
   }
 }

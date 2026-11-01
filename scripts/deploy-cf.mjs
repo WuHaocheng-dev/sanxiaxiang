@@ -1,25 +1,29 @@
 #!/usr/bin/env node
 /**
- * Cloudflare 一键发布：Pages（网页）+ R2（安装包 & 自动更新源）
+ * Cloudflare 一键发布：Pages（网页 + 更新清单） / GitHub Releases（安装包） / Functions（同源代理）
  *
  * 用法：
  *   node scripts/deploy-cf.mjs --dry-run      只做本地装配与自检，不联网（推荐先跑）
- *   node scripts/deploy-cf.mjs                真发布：上传 R2 + 部署 Pages
+ *   node scripts/deploy-cf.mjs                真发布：装配静态站 → 部署 Pages → 校验下载链路
  *   node scripts/deploy-cf.mjs --skip-build   跳过 vite build（复用已有 web/dist）
+ *   node scripts/deploy-cf.mjs --pages-only   只发网页（不校验/不提示安装包上传）
  *
  * 凭据（放仓库根 .env.cf，已被 .gitignore 忽略；也可用环境变量）：
- *   CF_API_TOKEN        必填。权限：Cloudflare Pages:Edit、Workers R2 Storage:Edit、Account Settings:Read
+ *   CF_API_TOKEN        必填。权限：Cloudflare Pages:Edit、Account Settings:Read
  *   CF_ACCOUNT_ID       可留空 —— 脚本会用令牌自动读取第一个账号
- *   R2_PUBLIC_BASE      可留空 —— 脚本会自动开通 r2.dev 公开访问并回填
  *   CF_PROJECT          可留空 —— 默认 sanxiaxiang-team（sanxiaxiang 已被他人占用）
  *   SITE_URL            可留空 —— 默认 https://<CF_PROJECT>.pages.dev
- *   SUPABASE_ACCESS_TOKEN（可选）自动把新域名加进 Supabase 跳转白名单
+ *   GH_REPO             可留空 —— 默认 WuHaocheng-dev/sanxiaxiang（GitHub Releases 所在仓库）
+ *   GH_TAG              可留空 —— 默认 v<清单版本>，即 release-channel/stable/latest.json 的 version
  *
- * 也就是说：一个令牌就能从零开通（建桶 → 开公开访问 → 建 Pages 项目 → 上传 → 部署）。
- * 若暂时不想开 R2（R2 首次开通可能需要绑卡），用 --pages-only 只发网页，安装包走网盘。
- *
- * 为什么安装包不放 Pages：Pages 单文件上限 25 MiB，Setup 有 90 MB；
- * R2 免费 10 GB、出网免费，正好同时充当下载源与 electron-updater 更新源。
+ * 分发架构（2026-11-01 定稿，不再依赖 R2）：
+ *   - 安装包（90 MB Setup / 90 MB 便携版 / 19 MB APK）放 GitHub Releases —— 免费、不占额度、可长期留存；
+ *   - 用户点下载走本站 /dl/<文件名>（functions/dl/[[path]].js，CF 边缘去 GitHub 取流并缓存），
+ *     国内直连 github.com 常年几百 KB/s，走本站域名才拉得动；
+ *   - 自动更新清单（latest.yml / latest.json）是小文件，随 Pages 一起发到 /update/stable/，
+ *     yml 里的 url 改写成绝对地址 <SITE_URL>/dl/<文件名>，electron-updater 直接就能用；
+ *   - Supabase Storage 只留给用户上传的图片/视频（media 桶，单文件 ≤ 50 MB），
+ *     别拿它放安装包 —— 免费版 Storage 单文件上限就是 50 MB，Setup 塞不进去。
  */
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -40,10 +44,41 @@ const args = process.argv.slice(2)
 const DRY = args.includes('--dry-run')
 const SKIP_BUILD = args.includes('--skip-build')
 const PAGES_ONLY = args.includes('--pages-only')
+
+/**
+ * 读 .env.cf（KEY=VALUE，忽略注释），不覆盖已有环境变量。
+ * 必须在 GH_REPO / GH_TAG 等常量之前执行 —— 否则 .env.cf 里的 GH_REPO 读不到，
+ * 下载代理会退回写死的旧仓库，线上 /dl 全 404（2026-11-01 踩过）。
+ */
+function loadEnvFile() {
+  const f = path.join(ROOT, '.env.cf')
+  if (!fss.existsSync(f)) return
+  const txt = fss.readFileSync(f, 'utf8')
+  for (const line of txt.split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)\s*$/)
+    if (!m) continue
+    const [, k, v0] = m
+    const v = v0.replace(/^["']|["']$/g, '')
+    if (!process.env[k]) process.env[k] = v
+  }
+}
+loadEnvFile()
+
 const PROJECT = process.env.CF_PROJECT || 'sanxiaxiang-team'
-const BUCKET = process.env.R2_BUCKET || 'sanxiaxiang'
+const GH_REPO = (process.env.GH_REPO || 'WuHaocheng-dev/sanxiaxiang').replace(/^\/+|\/+$/g, '')
 const CHANNEL = 'stable'
 const MAX_PAGES_FILE = 25 * 1024 * 1024
+
+/** 当前版本号：以 release-channel/stable/latest.json 为准，缺失再退回 desktop/package.json */
+const VERSION = (() => {
+  try {
+    return JSON.parse(fss.readFileSync(path.join(FEED, 'latest.json'), 'utf8')).version || '1.0.0'
+  } catch {
+    try { return JSON.parse(fss.readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8')).version || '1.0.0' }
+    catch { return '1.0.0' }
+  }
+})()
+const GH_TAG = process.env.GH_TAG || `v${VERSION}`
 
 /* ---------- 小工具 ---------- */
 const log = (...a) => console.log(...a)
@@ -54,20 +89,6 @@ function die(msg) {
 }
 function ok(msg) { log(`  \x1b[32m✓\x1b[0m ${msg}`) }
 function warn(msg) { log(`  \x1b[33m!\x1b[0m ${msg}`) }
-
-/** 读 .env.cf（KEY=VALUE，忽略注释），不覆盖已有环境变量 */
-async function loadEnvFile() {
-  const f = path.join(ROOT, '.env.cf')
-  if (!fss.existsSync(f)) return
-  const txt = await fs.readFile(f, 'utf8')
-  for (const line of txt.split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/)
-    if (!m) continue
-    const [, k, v0] = m
-    const v = v0.replace(/^["']|["']$/g, '')
-    if (!process.env[k]) process.env[k] = v
-  }
-}
 
 /** 递归复制目录，可按谓词跳过文件 */
 async function copyDir(src, dst, skip = () => false, keep = null, base = src) {
@@ -162,41 +183,6 @@ async function ensureAccountId() {
   return first.id
 }
 
-/** R2 桶：不存在就建 */
-async function ensureBucket(acc) {
-  const get = await cfApi(`/accounts/${acc}/r2/buckets/${BUCKET}`)
-  if (get.status === 200 && get.json?.result) return ok(`R2 桶已存在：${BUCKET}`), true
-  const create = await cfApi(`/accounts/${acc}/r2/buckets`, { method: 'POST', body: { name: BUCKET } })
-  if (!create.ok) {
-    const msg = JSON.stringify(create.json?.errors || create.json).slice(0, 200)
-    warn(`R2 桶创建失败（HTTP ${create.status}）：${msg}`)
-    warn('若提示未开通 R2，请到 dashboard → R2 点一次 Enable（免费额度 10GB，可能需绑卡）；或先只发网页：--pages-only')
-    return false
-  }
-  ok(`R2 桶已创建：${BUCKET}`)
-  return true
-}
-
-/** 打开 r2.dev 公开访问，返回公网基址 */
-async function ensureR2Public(acc) {
-  if (process.env.R2_PUBLIC_BASE) return process.env.R2_PUBLIC_BASE.replace(/\/+$/, '')
-  const pathname = `/accounts/${acc}/r2/buckets/${BUCKET}/domains/managed`
-  const get = await cfApi(pathname)
-  let d = get.json?.result
-  if (!(d?.enabled && d?.domain)) {
-    const set = await cfApi(pathname, { method: 'PATCH', body: { enabled: true } })
-    if (set.ok) d = set.json?.result || d
-  }
-  if (d?.enabled && d?.domain) {
-    const base = `https://${d.domain}`
-    process.env.R2_PUBLIC_BASE = base
-    ok(`R2 公开访问已开启：${base}`)
-    return base
-  }
-  warn('未能开启 r2.dev 公开访问，安装包无法公网下载（dashboard → R2 → 桶 → Settings → Public access 手动开）')
-  return ''
-}
-
 /** Pages 项目：不存在就建 */
 async function ensurePagesProject(acc) {
   const get = await cfApi(`/accounts/${acc}/pages/projects/${PROJECT}`)
@@ -211,44 +197,6 @@ async function ensurePagesProject(acc) {
   }
   ok(`Pages 项目已创建：${PROJECT} → https://${PROJECT}.pages.dev`)
   return true
-}
-
-/** 直接走 API 上传到 R2（比 wrangler 逐个大文件快，也不需要 npx 拉包） */
-async function r2Put(acc, key, file, type) {
-  const buf = await fs.readFile(file)
-  const encoded = key.split('/').map(encodeURIComponent).join('/')
-  const url = `${CF_API}/accounts/${acc}/r2/buckets/${BUCKET}/objects/${encoded}`
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    let res
-    try {
-      res = await fetch(url, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${token()}`, 'Content-Type': type || 'application/octet-stream' },
-        body: buf
-      })
-    } catch (e) {
-      if (attempt === 3) die(`上传 ${key} 失败（网络）：${e?.message || e}`)
-      warn(`上传 ${key} 第 ${attempt} 次失败，重试…`)
-      continue
-    }
-    if (res.ok) return true
-    const txt = (await res.text()).slice(0, 200)
-    if (attempt === 3) die(`上传 ${key} 失败（HTTP ${res.status}）：${txt}`)
-    warn(`上传 ${key} HTTP ${res.status}，重试…`)
-  }
-  return false
-}
-
-/** R2 没开通时，把下载按钮降级成「暂未开放」，避免点开是死链 */
-function degradeDownloads(html) {
-  let out = html.replace(
-    /<a class="btn([^"]*)" href="(?:\.\/)?download\/[^"]+" download>下载<\/a>/g,
-    '<span class="btn$1" style="opacity:.45;pointer-events:none;cursor:not-allowed">暂未开放</span>'
-  )
-  const notice = `<div style="background:#fff8e6;border:1px solid #f0e0b8;color:#7a5b13;border-radius:12px;padding:14px 18px;margin:0 0 22px;font-size:14px;line-height:1.7">
-    安装包分发通道正在配置中（Cloudflare R2 未开通），<b>网页版可正常使用</b>。需要安装包请先向管理员索取。
-  </div>`
-  return out.replace(/(<p class="sub">)/, `${notice}$1`)
 }
 
 /**
@@ -267,29 +215,22 @@ function asciiInstallerName(name, version) {
 
 /* ---------- 主流程 ---------- */
 async function main() {
-  await loadEnvFile()
+  loadEnvFile()
   const SITE_URL = (process.env.SITE_URL || `https://${PROJECT}.pages.dev`).replace(/\/+$/, '')
-  let R2_BASE = (process.env.R2_PUBLIC_BASE || '').replace(/\/+$/, '')
+  /** 安装包在 GitHub Releases 的地址；Functions 里的 DL_BASES 用的就是它 */
+  const GH_DL_BASE = `https://github.com/${GH_REPO}/releases/download/${GH_TAG}`
+  /** 面向用户的下载入口：本站同源代理，国内才拉得动 */
+  const DL_PATH = '/dl'
 
-  log(`\n部署目标：${PROJECT}（网页）  +  R2 桶 ${BUCKET}（安装包/更新源）`)
-  log(`模式：${DRY ? 'DRY-RUN（不联网）' : PAGES_ONLY ? '正式发布（仅网页，跳过安装包）' : '正式发布'}`)
+  log(`\n部署目标：${PROJECT}（网页 + 更新清单）`)
+  log(`安装包：GitHub Releases ${GH_REPO} @ ${GH_TAG} → 经 ${SITE_URL}${DL_PATH}/ 同源下载`)
+  log(`模式：${DRY ? 'DRY-RUN（不联网）' : PAGES_ONLY ? '正式发布（仅网页，跳过安装包校验）' : '正式发布'}`)
 
   /* 0. 自动开通（有令牌才做；dry-run 不联网） */
   let ACC = process.env.CF_ACCOUNT_ID || ''
-  let r2Ready = false
   if (!DRY) {
     step(0, 'Cloudflare 资源自检 / 自动开通')
     ACC = await ensureAccountId()
-    if (PAGES_ONLY) {
-      warn('--pages-only：跳过 R2，安装包需自行分发（下载页会指向 R2 地址，暂不可用）')
-    } else {
-      r2Ready = await ensureBucket(ACC)
-      if (r2Ready) {
-        const base = await ensureR2Public(ACC)
-        if (base) R2_BASE = base
-        else r2Ready = false
-      }
-    }
     await ensurePagesProject(ACC)
   } else if (!ACC) {
     warn('dry-run 模式不校验令牌；Account ID 将在正式发布时自动识别')
@@ -325,25 +266,19 @@ async function main() {
     try { await fs.unlink(path.join(STAGE, rel)) } catch { /* 已删除或权限问题，忽略 */ }
   }
   await pruneEmptyDirs(STAGE)
-  if (skipped) ok(`剔除 ${skipped} 个安装包（改由 R2 分发，Pages 单文件上限 25 MiB）`)
+  if (skipped) ok(`剔除 ${skipped} 个安装包（走 GitHub Releases + /dl 代理，Pages 单文件上限 25 MiB）`)
 
   const dlSrc = path.join(ROOT, 'site', 'download.html')
-  const VERSION = (() => {
-    try {
-      return JSON.parse(fss.readFileSync(path.join(FEED, 'latest.json'), 'utf8')).version || '1.0.0'
-    } catch { return '1.0.0' }
-  })()
   if (fss.existsSync(dlSrc)) {
     let html = await fs.readFile(dlSrc, 'utf8')
+    // 下载按钮统一指向同源 /dl/<ASCII 名>；Functions 负责去 GitHub 取流并缓存。
     html = html.replace(/href="(?:\.\/)?download\/([^"]+)"/g, (_, raw) => {
       const file = decodeURIComponent(raw)
       const ascii = asciiInstallerName(file, VERSION)
-      return `href="${R2_BASE ? `${R2_BASE}/${CHANNEL}/` : './download/'}${ascii}"`
+      return `href="${DL_PATH}/${ascii}"`
     })
-    if (!R2_BASE) html = degradeDownloads(html)
     await fs.writeFile(path.join(STAGE, 'download.html'), html, 'utf8')
-    ok(R2_BASE ? `下载页已改指向 R2：${R2_BASE}/${CHANNEL}/` : '下载页保留相对路径（未配置 R2，正式发布会 404）')
-    if (!R2_BASE && !DRY) warn('没有可用的 R2 公开地址：网页照常发布，但下载页里的安装包链接会 404')
+    ok(`下载页已指向同源代理：${DL_PATH}/<文件名>（回源 ${GH_REPO}@${GH_TAG}）`)
   } else {
     warn('未找到 site/download.html，跳过下载页')
   }
@@ -360,94 +295,120 @@ async function main() {
   }
   if (fss.existsSync(path.join(STAGE, 'sw.js'))) ok('Service Worker 已包含（离线缓存可用）')
 
-  /* 4. 更新源（R2 上的 <base>/stable/*） */
-  step(4, '准备自动更新源')
-  const feedFiles = fss.existsSync(FEED) ? await walk(FEED) : []
-  if (!feedFiles.length) {
-    warn('release-channel/stable 为空，自动更新源不会更新')
-  } else {
-    const man = JSON.parse(await fs.readFile(path.join(FEED, 'latest.json'), 'utf8'))
-    const installer = man?.platforms?.windows?.file
-    const hasInstaller = installer && [INSTALLERS, FEED].some((d) => fss.existsSync(path.join(d, installer)))
-    if (installer && !hasInstaller) {
-      die(`更新清单指向 ${installer}，但 deliverables/ 与 release-channel/stable 里都没有这个文件`)
-    }
-    ok(`清单 v${man.version} → 安装包 ${installer || '(无)'}`)
-    for (const f of feedFiles) ok(`待上传 ${f.rel}（${(f.size / 1048576).toFixed(1)} MB）`)
-    ok(`安装包上传后才能被 electron-updater 下载：${R2_BASE || '<R2_PUBLIC_BASE>'}/${CHANNEL}/`)
-  }
-
-  /* 5. 发布 */
-  step(5, DRY ? '即将执行的命令（dry-run 不执行）' : '发布')
-  // 清单文件（latest.json / latest.yml / stable.yml …）原样上传，安装包用 ASCII 键名
-  const manifests = feedFiles.filter((f) => /\.(json|yml|yaml)$/i.test(f.rel)).map((f) => ({
-    key: `${CHANNEL}/${f.rel}`,
-    file: f.abs,
-    type: f.rel.endsWith('.json') ? 'application/json' : 'text/yaml'
-  }))
+  /* 4. 生成更新清单：小文件跟 Pages 走，安装包地址改写成同源 /dl/ 绝对地址 */
+  step(4, `生成自动更新清单（/update/${CHANNEL}/）`)
+  const updateDir = path.join(STAGE, 'update', CHANNEL)
+  await fs.mkdir(updateDir, { recursive: true })
   const installerFiles = fss.existsSync(INSTALLERS)
     ? (await fs.readdir(INSTALLERS)).filter((n) => /\.(exe|apk)$/i.test(n))
     : []
-  const installers = installerFiles.map((n) => ({
-    key: `${CHANNEL}/${asciiInstallerName(n, VERSION)}`,
-    file: path.join(INSTALLERS, n),
-    type: 'application/octet-stream'
-  }))
-  // 清单里 Windows 的 file 字段必须和上传后的键名一致，否则更新器 404
-  const manWinFile = (() => {
-    try { return JSON.parse(fss.readFileSync(path.join(FEED, 'latest.json'), 'utf8'))?.platforms?.windows?.file } catch { return null }
-  })()
-  if (manWinFile && !installers.some((i) => path.basename(i.key) === manWinFile)) {
-    warn(`更新清单写的是 ${manWinFile}，上传后的键名是 ${installers.map((i) => path.basename(i.key)).join(' / ')}——请在 release-channel 重新生成清单后再发`)
-  }
-  const seen = new Set()
-  const uniq = [...installers, ...manifests].filter((u) => (seen.has(u.key) ? false : (seen.add(u.key), true)))
+  /** 原始文件名（中文） → GitHub Releases 里的 ASCII 资产名 */
+  const asciiOf = new Map(installerFiles.map((n) => [n, asciiInstallerName(n, VERSION)]))
+  const dlUrl = (name) => `${SITE_URL}${DL_PATH}/${asciiOf.get(name) || name}`
 
-  if (DRY) {
-    for (const u of uniq) log(`    PUT ${BUCKET}/${u.key}  ←  ${path.relative(ROOT, u.file)}`)
-    log(`    wrangler pages deploy .cf-dist --project-name ${PROJECT} --branch main --commit-dirty=true`)
-    log(`\n  站点地址将是 ${SITE_URL}`)
-    log(`  更新源将填  ${R2_BASE || '<R2_PUBLIC_BASE>'}  （桌面端 baseUrl；目录结构 /${CHANNEL}/latest.json）`)
-    log('\n  dry-run 结束，未上传任何内容。\n')
-    return
-  }
-
-  if (r2Ready && uniq.length) {
-    for (const [i, u] of uniq.entries()) {
-      log(`  (${i + 1}/${uniq.length}) 上传 ${u.key}  ${(fss.statSync(u.file).size / 1048576).toFixed(1)}MB`)
-      await r2Put(ACC, u.key, u.file, u.type)
+  if (fss.existsSync(FEED)) {
+    for (const ent of await fs.readdir(FEED)) {
+      const abs = path.join(FEED, ent)
+      if (!fss.statSync(abs).isFile() || !/\.(json|yml|yaml)$/i.test(ent)) continue
+      let txt = await fs.readFile(abs, 'utf8')
+      if (/\.ya?ml$/i.test(ent)) {
+        // electron-updater 读 files[].url / path；给绝对地址它就直接向 /dl/ 要包，
+        // 不再要求安装包和清单放在同一个目录（GitHub 那边放不进 Pages）。
+        txt = txt.replace(/^(\s*(?:-\s*)?url:[ \t]*)(\S+)$/gm, (_m, p, v) => `${p}${dlUrl(v)}`)
+        txt = txt.replace(/^(path:[ \t]*)(\S+)$/gm, (_m, p, v) => `${p}${dlUrl(v)}`)
+      }
+      await fs.writeFile(path.join(updateDir, ent), txt, 'utf8')
+      ok(`清单 ${ent} → /update/${CHANNEL}/${ent}`)
     }
-    ok(`R2 上传完成：${uniq.length} 个对象`)
-  } else if (!r2Ready) {
-    warn('跳过安装包上传：R2 不可用（网页仍会发布，下载链接暂不可用）')
+    ok(`桌面端更新源填：${SITE_URL}/update（desktop/update.config.json 的 baseUrl）`)
+  } else {
+    warn('release-channel/stable 不存在，本次不发布自动更新清单')
+  }
+  for (const [from, ascii] of asciiOf) ok(`安装包 ${from} → ${DL_PATH}/${ascii}（回源 GitHub Releases）`)
+
+  /* 5. 发布 */
+  step(5, DRY ? '即将执行的命令（dry-run 不执行）' : '发布 Pages')
+  if (DRY) {
+    log(`    wrangler pages deploy .cf-dist --project-name ${PROJECT} --branch main --commit-dirty=true`)
+    log(`\n  站点地址：${SITE_URL}`)
+    log(`  下载入口：${SITE_URL}${DL_PATH}/<文件名>  →  ${GH_DL_BASE}/<文件名>`)
+    log(`  更新清单：${SITE_URL}/update/${CHANNEL}/latest.yml`)
+    log('\n  dry-run 结束，未发布任何内容。\n')
+    return
   }
 
   runWrangler(['pages', 'deploy', '.cf-dist', '--project-name', PROJECT, '--branch', 'main', '--commit-dirty=true'])
   ok(`Pages 已发布：${SITE_URL}`)
 
-  /* 6. 同步 Pages Functions 环境变量（.env.cf 里 FUNC_XXX=... → 环境变量 XXX） */
+  /* 6. 校验下载链路：只看响应头，不下整包 */
+  step(6, '校验下载链路（/dl 同源代理 → GitHub Releases）')
+  if (PAGES_ONLY || !asciiOf.size) {
+    warn('跳过：本次没有参与分发的安装包（或 --pages-only）')
+  } else {
+    for (const ascii of asciiOf.values()) {
+      const r = await headProbe(`${SITE_URL}${DL_PATH}/${ascii}`)
+      if (r.status === 200 || r.status === 206) {
+        const mb = r.length ? `（${(Number(r.length) / 1048576).toFixed(1)} MB）` : ''
+        ok(`${DL_PATH}/${ascii} 可下载 ${mb}`)
+      } else if (r.status === 404) {
+        warn(`${DL_PATH}/${ascii} → 404：GitHub Releases 里还没有这个资产`)
+        warn(`  先在能上网的机器上跑：node scripts/publish-release.mjs（或用 GitHub 网页手动上传到 ${GH_TAG}）`)
+      } else {
+        warn(`${DL_PATH}/${ascii} → HTTP ${r.status}：${r.detail || '代理取流失败'}`)
+      }
+    }
+    const feedProbe = await headProbe(`${SITE_URL}/update/${CHANNEL}/latest.yml`)
+    if (feedProbe.status === 200) ok(`更新清单可访问：/update/${CHANNEL}/latest.yml`)
+    else warn(`更新清单 /update/${CHANNEL}/latest.yml → HTTP ${feedProbe.status}（桌面端自动更新会失效）`)
+  }
+
+  /* 7. 同步 Pages Functions 环境变量（.env.cf 里 FUNC_XXX=... → 环境变量 XXX，合并写入） */
   const funcEnvs = Object.entries(process.env)
     .filter(([k]) => k.startsWith('FUNC_'))
     .map(([k, v]) => [k.slice(5), v])
-  if (funcEnvs.length && process.env.CF_ACCOUNT_ID) {
-    step(6, '同步 Functions 环境变量')
-    const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/pages/projects/${PROJECT}`
-    const body = { deployment_configs: { production: { env_vars: Object.fromEntries(funcEnvs.map(([k, v]) => [k, { value: v }])) } } }
-    const res = await fetch(url, {
-      method: 'PATCH',
-      headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    })
-    const j = await res.json().catch(() => ({}))
-    if (j.success) ok(`已写入 ${funcEnvs.length} 个变量：${funcEnvs.map(([k]) => k).join(', ')}`)
-    else warn(`环境变量写入失败：${JSON.stringify(j.errors || j).slice(0, 200)}（可在 dashboard → Settings → Variables 手动填）`)
+  // DL_BASES 必须每次都写：--pages-only 会跳过安装包校验，但下载代理仍靠它回源，
+  // 漏写会保留旧仓库地址，线上 /dl 全 404（2026-11-01 踩过）
+  funcEnvs.push(['DL_BASES', GH_DL_BASE])
+  if (funcEnvs.length && ACC) {
+    step(7, '同步 Functions 环境变量')
+    await patchEnvVars(ACC, Object.fromEntries(funcEnvs))
   }
 
   log(`\n下一步（脚本不会替你改，需要时手动执行）：`)
-  log(`  1) 把桌面端更新源写进 desktop/update.config.json：{"baseUrl":"${R2_BASE}"}`)
-  log(`  2) 自检更新源：cd desktop && node scripts/verify-feed.js ${R2_BASE}`)
+  log(`  1) 把桌面端更新源写进 desktop/update.config.json：{"baseUrl":"${SITE_URL}/update"}`)
+  log(`  2) 自检更新源：cd desktop && node scripts/verify-feed.js ${SITE_URL}/update`)
   log(`  3) Supabase 跳转白名单加上：${SITE_URL}/**`)
   log('')
+}
+
+/** HEAD 探活：跟随跳转、10s 超时，返回状态码与长度 */
+async function headProbe(url) {
+  try {
+    const res = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(15000) })
+    return {
+      status: res.status,
+      length: res.headers.get('content-length'),
+      detail: (await res.text().catch(() => '')).slice(0, 160)
+    }
+  } catch (e) {
+    return { status: 0, detail: String(e?.message || e) }
+  }
+}
+
+/**
+ * 合并写 Pages 环境变量：先读现有值再 PATCH。
+ * 直接 PATCH 会整块替换 production.env_vars —— 少写一个键，线上的 SUPABASE_URL 就没了，
+ * /api 与 /sb 立刻全挂（2026-10-31 踩过）。所以必须 read-modify-write。
+ */
+async function patchEnvVars(acc, entries) {
+  const base = `/accounts/${acc}/pages/projects/${PROJECT}`
+  const cur = await cfApi(base)
+  const existing = cur.json?.result?.deployment_configs?.production?.env_vars || {}
+  const merged = { ...existing }
+  for (const [k, v] of Object.entries(entries)) merged[k] = { value: String(v) }
+  const r = await cfApi(base, { method: 'PATCH', body: { deployment_configs: { production: { env_vars: merged } } } })
+  if (r.ok) ok(`环境变量已合并写入：${Object.keys(entries).join(', ')}（共 ${Object.keys(merged).length} 个）`)
+  else warn(`环境变量写入失败：${JSON.stringify(r.json?.errors || r.json).slice(0, 200)}（可在 dashboard → Settings → Variables 手动填）`)
 }
 
 main().catch((e) => die(e?.stack || String(e)))

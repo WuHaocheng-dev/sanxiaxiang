@@ -78,7 +78,7 @@ function randSuffix() {
  * @returns {Promise<Array<{url:string, path:string}>>}
  */
 export async function uploadImagesToStorage(items, uid, onProgress) {
-  const { supabase } = await import('../services/internal.js')
+  const { supabase, rewriteRemoteUrl } = await import('../services/internal.js')
   if (!supabase) throw new Error('Storage 未配置')
   const total = items.length
   let done = 0
@@ -90,7 +90,9 @@ export async function uploadImagesToStorage(items, uid, onProgress) {
       .upload(path, item.blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
     if (error) throw error
     const { data } = supabase.storage.from('media').getPublicUrl(path)
-    results.push({ url: data.publicUrl, path })
+    // getPublicUrl 永远返回 https://<ref>.supabase.co/...，国内会被 SNI 阻断；
+    // 统一改写成当前接入地址（网页即同源 /sb，原生壳走绝对反代），否则新上传的图必然裂开。
+    results.push({ url: rewriteRemoteUrl(data.publicUrl), path })
     done += 1
     onProgress?.(done, total)
   }
@@ -171,7 +173,7 @@ export function probeVideo(file) {
  * @returns {Promise<Array<{url:string, poster:string, duration:number, path:string}>>}
  */
 export async function uploadVideosToStorage(items, uid, onProgress) {
-  const { supabase } = await import('../services/internal.js')
+  const { supabase, rewriteRemoteUrl } = await import('../services/internal.js')
   if (!supabase) throw new Error('Storage 未配置')
   const total = items.length * 2 // 视频 + 封面各算一份进度
   let done = 0
@@ -193,11 +195,11 @@ export async function uploadVideosToStorage(items, uid, onProgress) {
       const { error: perr } = await supabase.storage
         .from('media')
         .upload(posterPath, item.posterBlob, { contentType: 'image/jpeg', cacheControl: '31536000' })
-      if (!perr) posterUrl = supabase.storage.from('media').getPublicUrl(posterPath).data.publicUrl
+      if (!perr) posterUrl = rewriteRemoteUrl(supabase.storage.from('media').getPublicUrl(posterPath).data.publicUrl)
       done += 1
       onProgress?.(done, total)
     }
-    results.push({ url: data.publicUrl, poster: posterUrl, duration: item.duration || 0, path })
+    results.push({ url: rewriteRemoteUrl(data.publicUrl), poster: posterUrl, duration: item.duration || 0, path })
   }
   return results
 }
