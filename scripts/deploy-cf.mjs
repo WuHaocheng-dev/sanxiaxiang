@@ -277,6 +277,8 @@ async function main() {
       const ascii = asciiInstallerName(file, VERSION)
       return `href="${DL_PATH}/${ascii}"`
     })
+    // 页面上的版本号也跟着走：模板里写死旧版本会出现「按钮下的是 1.2.3、标题写着 1.2.2」
+    html = html.replace(/(?<![\d.])\d+\.\d+\.\d+/g, VERSION)
     await fs.writeFile(path.join(STAGE, 'download.html'), html, 'utf8')
     ok(`下载页已指向同源代理：${DL_PATH}/<文件名>（回源 ${GH_REPO}@${GH_TAG}）`)
   } else {
