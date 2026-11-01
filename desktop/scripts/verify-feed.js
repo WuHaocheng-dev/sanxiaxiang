@@ -85,12 +85,16 @@ async function main() {
   }
 
   // 3) latest.yml（electron-updater 实际读这个）
+  let ymlUrl = ''
   try {
     const res = await fetch(joinUrl(base, CHANNEL, 'latest.yml') + `?t=${Date.now()}`, { cache: 'no-store' })
     if (!res.ok) {
       bad(`latest.yml 不可达（HTTP ${res.status}）—— 桌面端自动更新必须靠它，只有 latest.json 不够`)
     } else {
       const text = await res.text()
+      // 分发链改成「安装包放 GitHub Releases、经本站 /dl 同源下载」后，
+      // yml 里的 url 是绝对地址；这里抽出来，下面优先按它校验，拼相对路径必 404。
+      ymlUrl = text.match(/^\s*-?\s*url:\s*(\S+)/m)?.[1] || ''
       if (!/^version:\s*\S+/m.test(text)) bad('latest.yml 内容不像 electron-builder 的清单（缺 version 字段）')
       else if (manifest && !text.includes(`version: ${manifest.version}`)) {
         warn(`latest.yml 的版本与 latest.json 不一致（yml=${text.match(/^version:\s*(\S+)/m)?.[1]}）`)
@@ -104,9 +108,12 @@ async function main() {
   const plats = manifest?.platforms || {}
   for (const [key, info] of Object.entries(plats)) {
     if (!info?.file) continue
-    const url = joinUrl(base, CHANNEL, encodeURIComponent(info.file))
+    // 优先级：manifest 里的绝对地址 > latest.yml 里的绝对 url > 相对拼接
+    const absUrl = /^https?:\/\//i.test(info.file)
+      ? info.file
+      : (/^https?:\/\//i.test(ymlUrl) ? ymlUrl : joinUrl(base, CHANNEL, encodeURIComponent(info.file)))
     try {
-      const res = await head(url)
+      const res = await head(absUrl)
       if (!res.ok) {
         bad(`${key} 安装包不可达（HTTP ${res.status}）：${info.file}`)
         continue
