@@ -31,11 +31,15 @@ desktop/extracted-index.html
 # env / secrets（严禁入库）
 .env
 .env.local
+.env.cf
 *.local
 
 # logs
 *.log
 dev-server.log
+
+# Cloudflare 发布暂存目录（装配产物，可再生）
+.cf-dist/
 
 # playwright 产物（报告可留可弃，测试结果不入库）
 test-results/
