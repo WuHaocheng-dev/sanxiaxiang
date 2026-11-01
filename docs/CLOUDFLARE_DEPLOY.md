@@ -1,7 +1,10 @@
 # Cloudflare 部署（免费域名 + 安装包分发 + 自动更新）
 
-> 目标：`https://sanxiaxiang.pages.dev` 一个链接，任何人直接打开就能用（无分享码门禁），
+> 目标：`https://sanxiaxiang-team.pages.dev` 一个链接，任何人直接打开就能用（无分享码门禁），
 > 安装包从 R2 下载（免费、不占 Pages 体积），桌面端自动更新也指向 R2。
+>
+> ⚠️ `sanxiaxiang.pages.dev` 已被他人占用（打开是另一所学校的页面），所以默认项目名用
+> `sanxiaxiang-team`。想换名字：`CF_PROJECT=新名字 node scripts/deploy-cf.mjs`。
 
 ## 为什么这么拆
 
@@ -14,35 +17,33 @@
 > 之前那套 WorkBuddy 托管链接的死穴：整站有分享码门禁（裸域名 403），`electron-updater`
 > 拿不到 Cookie，所以自动更新永远挂不上。换到 Pages 后这两件事一起解决。
 
-## 你需要做的（只做一次，约 3 分钟）
+## 你需要做的（只做一次，约 2 分钟）
 
-### ① 建 R2 桶并开公开访问
+### ① 注册 / 登录 Cloudflare
 
-1. https://dash.cloudflare.com → 左侧 **R2** → **Create bucket**，名字填 `sanxiaxiang`
-2. 进桶 → **Settings** → **Public access** → 开启 **r2.dev subdomain**
-3. 复制形如 `https://pub-1a2b3c4d5e6f.r2.dev` 的地址，这就是 `R2_PUBLIC_BASE`
+https://dash.cloudflare.com/sign-up （免费，不需要绑卡）
 
-> r2.dev 是给测试/小流量用的，有速率限制。日后绑自己的域名（R2 → Custom domain）即可变成正式下载源，脚本不用改。
+### ② 建一个 API 令牌（只此一步）
 
-### ② 建 API 令牌
-
-https://dash.cloudflare.com/profile/api-tokens → **Create Token** → **Custom token**，权限两项：
+https://dash.cloudflare.com/profile/api-tokens → **Create Token** → **Custom token**，权限三项：
 
 - `Account` · **Cloudflare Pages** · Edit
 - `Account` · **Workers R2 Storage** · Edit
+- `Account` · **Account Settings** · Read（用于自动识别 Account ID）
 
-账号 ID 在 dash 首页右侧 **Account ID**。
-
-### ③ 填配置（二选一）
-
-**方式 A（推荐，我不用接触你的令牌）**：你在仓库根执行
+建好后把那串令牌发我，或者自己写进 `.env.cf`：
 
 ```bash
 cp .env.cf.example .env.cf
-# 编辑 .env.cf，填 CF_API_TOKEN / CF_ACCOUNT_ID / R2_PUBLIC_BASE
+# 只填一行 CF_API_TOKEN=...
 ```
 
-**方式 B**：把令牌直接发我，我写进 `.env.cf`（该文件已被 `.gitignore` 忽略）。
+**其余全部自动**——Account ID 自动识别、R2 桶自动创建、`r2.dev` 公开访问自动开启并回填地址、
+Pages 项目自动创建。不用你再去后台点任何东西。
+
+> 唯一可能要你点一下的：R2 首次使用需要开通（dashboard → R2 → Enable，免费额度 10 GB，可能要求绑卡）。
+> 如果不想绑卡，就用 `--pages-only` 只发网页，安装包先走网盘。
+
 
 ## 发布（一条命令）
 
@@ -57,9 +58,11 @@ node scripts/deploy-cf.mjs             # 真发布：上传 R2 → 部署 Pages
 | --- | --- |
 | `--dry-run` | 只做本地装配与体检，打印将要执行的命令 |
 | `--skip-build` | 复用已有 `web/dist`，不重新构建（省 60 秒） |
+| `--pages-only` | 只发网页，不上传安装包（不想开 R2 时用） |
 
 脚本会做这些事：
 
+0. 用令牌自动开通：识别 Account ID → 建 R2 桶 → 开 `r2.dev` 公开访问 → 建 Pages 项目
 1. `npm run build`（web）
 2. 装配 `.cf-dist/`：复制 `web/dist`，**剔除 exe/apk**（Pages 体积上限）
 3. 把 `site/download.html` 的下载链接改写成 `R2_PUBLIC_BASE/stable/<ASCII 文件名>`

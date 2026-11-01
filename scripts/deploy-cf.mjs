@@ -8,11 +8,15 @@
  *   node scripts/deploy-cf.mjs --skip-build   跳过 vite build（复用已有 web/dist）
  *
  * 凭据（放仓库根 .env.cf，已被 .gitignore 忽略；也可用环境变量）：
- *   CF_API_TOKEN        需要权限：Cloudflare Pages:Edit、Workers R2 Storage:Edit
- *   CF_ACCOUNT_ID       dash 首页右侧 Account ID
- *   R2_PUBLIC_BASE      R2 桶的公开访问地址，如 https://pub-xxxxxxxx.r2.dev（不带末尾斜杠）
- *   SITE_URL            默认 https://sanxiaxiang.pages.dev
+ *   CF_API_TOKEN        必填。权限：Cloudflare Pages:Edit、Workers R2 Storage:Edit、Account Settings:Read
+ *   CF_ACCOUNT_ID       可留空 —— 脚本会用令牌自动读取第一个账号
+ *   R2_PUBLIC_BASE      可留空 —— 脚本会自动开通 r2.dev 公开访问并回填
+ *   CF_PROJECT          可留空 —— 默认 sanxiaxiang-team（sanxiaxiang 已被他人占用）
+ *   SITE_URL            可留空 —— 默认 https://<CF_PROJECT>.pages.dev
  *   SUPABASE_ACCESS_TOKEN（可选）自动把新域名加进 Supabase 跳转白名单
+ *
+ * 也就是说：一个令牌就能从零开通（建桶 → 开公开访问 → 建 Pages 项目 → 上传 → 部署）。
+ * 若暂时不想开 R2（R2 首次开通可能需要绑卡），用 --pages-only 只发网页，安装包走网盘。
  *
  * 为什么安装包不放 Pages：Pages 单文件上限 25 MiB，Setup 有 90 MB；
  * R2 免费 10 GB、出网免费，正好同时充当下载源与 electron-updater 更新源。
@@ -35,7 +39,8 @@ const INSTALLERS = path.join(ROOT, 'deliverables')
 const args = process.argv.slice(2)
 const DRY = args.includes('--dry-run')
 const SKIP_BUILD = args.includes('--skip-build')
-const PROJECT = process.env.CF_PROJECT || 'sanxiaxiang'
+const PAGES_ONLY = args.includes('--pages-only')
+const PROJECT = process.env.CF_PROJECT || 'sanxiaxiang-team'
 const BUCKET = process.env.R2_BUCKET || 'sanxiaxiang'
 const CHANNEL = 'stable'
 const MAX_PAGES_FILE = 25 * 1024 * 1024
@@ -99,6 +104,120 @@ function runWrangler(wrArgs, { capture = false } = {}) {
   return res
 }
 
+/* ---------- Cloudflare API（自动开通与上传，省去手动点后台） ---------- */
+const CF_API = 'https://api.cloudflare.com/client/v4'
+const token = () => process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || ''
+
+async function cfApi(pathname, { method = 'GET', body } = {}) {
+  if (!token()) die('缺少 CF_API_TOKEN：请先写入 .env.cf（或在环境变量里提供）')
+  const headers = { Authorization: `Bearer ${token()}` }
+  let payload
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    payload = JSON.stringify(body)
+  }
+  let res
+  try {
+    res = await fetch(`${CF_API}${pathname}`, { method, headers, body: payload })
+  } catch (e) {
+    die(`请求 Cloudflare 失败（网络不通？）：${e?.message || e}`)
+  }
+  const txt = await res.text()
+  let json = {}
+  try { json = txt ? JSON.parse(txt) : {} } catch { json = { raw: txt.slice(0, 200) } }
+  return { ok: res.ok && json.success !== false, status: res.status, json }
+}
+
+/** 没有 Account ID 时，用令牌自动取第一个账号 */
+async function ensureAccountId() {
+  if (process.env.CF_ACCOUNT_ID) return process.env.CF_ACCOUNT_ID
+  const r = await cfApi('/accounts')
+  const first = r.json?.result?.[0]
+  if (!r.ok || !first?.id) {
+    die(`读不到账号列表（HTTP ${r.status}）：请确认令牌包含 Account Settings:Read，或在 .env.cf 里填 CF_ACCOUNT_ID`)
+  }
+  process.env.CF_ACCOUNT_ID = first.id
+  ok(`Account ID 自动识别：${first.id}（${first.name || ''}）`)
+  return first.id
+}
+
+/** R2 桶：不存在就建 */
+async function ensureBucket(acc) {
+  const get = await cfApi(`/accounts/${acc}/r2/buckets/${BUCKET}`)
+  if (get.status === 200 && get.json?.result) return ok(`R2 桶已存在：${BUCKET}`), true
+  const create = await cfApi(`/accounts/${acc}/r2/buckets`, { method: 'POST', body: { name: BUCKET } })
+  if (!create.ok) {
+    const msg = JSON.stringify(create.json?.errors || create.json).slice(0, 200)
+    warn(`R2 桶创建失败（HTTP ${create.status}）：${msg}`)
+    warn('若提示未开通 R2，请到 dashboard → R2 点一次 Enable（免费额度 10GB，可能需绑卡）；或先只发网页：--pages-only')
+    return false
+  }
+  ok(`R2 桶已创建：${BUCKET}`)
+  return true
+}
+
+/** 打开 r2.dev 公开访问，返回公网基址 */
+async function ensureR2Public(acc) {
+  if (process.env.R2_PUBLIC_BASE) return process.env.R2_PUBLIC_BASE.replace(/\/+$/, '')
+  const pathname = `/accounts/${acc}/r2/buckets/${BUCKET}/domains/managed`
+  const get = await cfApi(pathname)
+  let d = get.json?.result
+  if (!(d?.enabled && d?.domain)) {
+    const set = await cfApi(pathname, { method: 'PATCH', body: { enabled: true } })
+    if (set.ok) d = set.json?.result || d
+  }
+  if (d?.enabled && d?.domain) {
+    const base = `https://${d.domain}`
+    process.env.R2_PUBLIC_BASE = base
+    ok(`R2 公开访问已开启：${base}`)
+    return base
+  }
+  warn('未能开启 r2.dev 公开访问，安装包无法公网下载（dashboard → R2 → 桶 → Settings → Public access 手动开）')
+  return ''
+}
+
+/** Pages 项目：不存在就建 */
+async function ensurePagesProject(acc) {
+  const get = await cfApi(`/accounts/${acc}/pages/projects/${PROJECT}`)
+  if (get.status === 200 && get.json?.result) return ok(`Pages 项目已存在：${PROJECT}`), true
+  const create = await cfApi(`/accounts/${acc}/pages/projects`, {
+    method: 'POST',
+    body: { name: PROJECT, production_branch: 'main' }
+  })
+  if (!create.ok) {
+    const msg = JSON.stringify(create.json?.errors || create.json).slice(0, 240)
+    die(`Pages 项目创建失败（HTTP ${create.status}）：${msg}\n  子域可能已被占用，换个名字：CF_PROJECT=其他名字 node scripts/deploy-cf.mjs`)
+  }
+  ok(`Pages 项目已创建：${PROJECT} → https://${PROJECT}.pages.dev`)
+  return true
+}
+
+/** 直接走 API 上传到 R2（比 wrangler 逐个大文件快，也不需要 npx 拉包） */
+async function r2Put(acc, key, file, type) {
+  const buf = await fs.readFile(file)
+  const encoded = key.split('/').map(encodeURIComponent).join('/')
+  const url = `${CF_API}/accounts/${acc}/r2/buckets/${BUCKET}/objects/${encoded}`
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    let res
+    try {
+      res = await fetch(url, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token()}`, 'Content-Type': type || 'application/octet-stream' },
+        body: buf
+      })
+    } catch (e) {
+      if (attempt === 3) die(`上传 ${key} 失败（网络）：${e?.message || e}`)
+      warn(`上传 ${key} 第 ${attempt} 次失败，重试…`)
+      continue
+    }
+    if (res.ok) return true
+    const txt = (await res.text()).slice(0, 200)
+    if (attempt === 3) die(`上传 ${key} 失败（HTTP ${res.status}）：${txt}`)
+    warn(`上传 ${key} HTTP ${res.status}，重试…`)
+  }
+  return false
+}
+
 /**
  * 安装包统一用 ASCII 键名上传：中文名在 URL 里要转义，更新器里容易踩编码坑。
  * 三下乡交流平台-Setup-1.2.2.exe  → Sanxiaxiang-Setup-1.2.2.exe
@@ -117,10 +236,31 @@ function asciiInstallerName(name, version) {
 async function main() {
   await loadEnvFile()
   const SITE_URL = (process.env.SITE_URL || `https://${PROJECT}.pages.dev`).replace(/\/+$/, '')
-  const R2_BASE = (process.env.R2_PUBLIC_BASE || '').replace(/\/+$/, '')
+  let R2_BASE = (process.env.R2_PUBLIC_BASE || '').replace(/\/+$/, '')
 
   log(`\n部署目标：${PROJECT}（网页）  +  R2 桶 ${BUCKET}（安装包/更新源）`)
-  log(`模式：${DRY ? 'DRY-RUN（不联网）' : '正式发布'}`)
+  log(`模式：${DRY ? 'DRY-RUN（不联网）' : PAGES_ONLY ? '正式发布（仅网页，跳过安装包）' : '正式发布'}`)
+
+  /* 0. 自动开通（有令牌才做；dry-run 不联网） */
+  let ACC = process.env.CF_ACCOUNT_ID || ''
+  let r2Ready = false
+  if (!DRY) {
+    step(0, 'Cloudflare 资源自检 / 自动开通')
+    ACC = await ensureAccountId()
+    if (PAGES_ONLY) {
+      warn('--pages-only：跳过 R2，安装包需自行分发（下载页会指向 R2 地址，暂不可用）')
+    } else {
+      r2Ready = await ensureBucket(ACC)
+      if (r2Ready) {
+        const base = await ensureR2Public(ACC)
+        if (base) R2_BASE = base
+        else r2Ready = false
+      }
+    }
+    await ensurePagesProject(ACC)
+  } else if (!ACC) {
+    warn('dry-run 模式不校验令牌；Account ID 将在正式发布时自动识别')
+  }
 
   /* 1. 构建前端 */
   step(1, '构建前端')
@@ -159,8 +299,8 @@ async function main() {
       return `href="${R2_BASE ? `${R2_BASE}/${CHANNEL}/` : './download/'}${ascii}"`
     })
     await fs.writeFile(path.join(STAGE, 'download.html'), html, 'utf8')
-    ok(R2_BASE ? `下载页已改指向 R2：${R2_BASE}/${CHANNEL}/` : '下载页保留相对路径（未配置 R2_PUBLIC_BASE，正式发布会 404）')
-    if (!R2_BASE && !DRY) die('缺少 R2_PUBLIC_BASE：安装包无处可放，请先在 .env.cf 里填 R2 公开地址')
+    ok(R2_BASE ? `下载页已改指向 R2：${R2_BASE}/${CHANNEL}/` : '下载页保留相对路径（未配置 R2，正式发布会 404）')
+    if (!R2_BASE && !DRY) warn('没有可用的 R2 公开地址：网页照常发布，但下载页里的安装包链接会 404')
   } else {
     warn('未找到 site/download.html，跳过下载页')
   }
@@ -221,7 +361,7 @@ async function main() {
   const uniq = [...installers, ...manifests].filter((u) => (seen.has(u.key) ? false : (seen.add(u.key), true)))
 
   if (DRY) {
-    for (const u of uniq) log(`    wrangler r2 object put ${BUCKET}/${u.key} --file "${path.relative(ROOT, u.file)}" --remote`)
+    for (const u of uniq) log(`    PUT ${BUCKET}/${u.key}  ←  ${path.relative(ROOT, u.file)}`)
     log(`    wrangler pages deploy .cf-dist --project-name ${PROJECT} --branch main --commit-dirty=true`)
     log(`\n  站点地址将是 ${SITE_URL}`)
     log(`  更新源将填  ${R2_BASE || '<R2_PUBLIC_BASE>'}  （桌面端 baseUrl；目录结构 /${CHANNEL}/latest.json）`)
@@ -229,15 +369,15 @@ async function main() {
     return
   }
 
-  if (!process.env.CF_API_TOKEN && !process.env.CLOUDFLARE_API_TOKEN) {
-    die('缺少 CF_API_TOKEN：请先在 https://dash.cloudflare.com/profile/api-tokens 生成令牌并写入 .env.cf')
+  if (r2Ready && uniq.length) {
+    for (const [i, u] of uniq.entries()) {
+      log(`  (${i + 1}/${uniq.length}) 上传 ${u.key}  ${(fss.statSync(u.file).size / 1048576).toFixed(1)}MB`)
+      await r2Put(ACC, u.key, u.file, u.type)
+    }
+    ok(`R2 上传完成：${uniq.length} 个对象`)
+  } else if (!r2Ready) {
+    warn('跳过安装包上传：R2 不可用（网页仍会发布，下载链接暂不可用）')
   }
-
-  for (const [i, u] of uniq.entries()) {
-    log(`  (${i + 1}/${uniq.length}) 上传 ${u.key}`)
-    runWrangler(['r2', 'object', 'put', `${BUCKET}/${u.key}`, '--file', u.file, '--remote', '--content-type', u.type])
-  }
-  ok(`R2 上传完成：${uniq.length} 个对象`)
 
   runWrangler(['pages', 'deploy', '.cf-dist', '--project-name', PROJECT, '--branch', 'main', '--commit-dirty=true'])
   ok(`Pages 已发布：${SITE_URL}`)
