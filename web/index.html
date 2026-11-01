@@ -339,14 +339,7 @@
         to { opacity: 1; }
       }
     </style>
-    <script>
-      /* 会话内二次进入用快速版：避免每次刷新都强迫看完 2 秒动画（这是最招人烦的一类「仪式感」） */
-      try {
-        if (sessionStorage.getItem('sx:splash-seen')) {
-          document.documentElement.className += ' splash-fast'
-        }
-      } catch (e) { /* 隐私模式禁用 storage 时按首次处理 */ }
-    </script>
+    <script src="/splash-guard.js"></script>
   </head>
   <body>
     <!-- 开屏：main.js 挂载后触发退场；下方内联脚本兜底，防 JS 崩溃导致永久挡屏 -->
@@ -401,17 +394,6 @@
       </div>
     </div>
 
-    <script>
-      // 兜底：无论 main.js 是否执行成功，2.6s 后必定退场，避免用户被启动屏永久挡住
-      window.setTimeout(function () {
-        var el = document.getElementById('boot-splash')
-        if (el && !el.classList.contains('is-done')) {
-          el.classList.add('is-done')
-          var app = document.getElementById('app')
-          if (app) app.classList.add('is-live')
-        }
-      }, 2600)
-    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

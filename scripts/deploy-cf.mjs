@@ -218,6 +218,18 @@ async function r2Put(acc, key, file, type) {
   return false
 }
 
+/** R2 没开通时，把下载按钮降级成「暂未开放」，避免点开是死链 */
+function degradeDownloads(html) {
+  let out = html.replace(
+    /<a class="btn([^"]*)" href="(?:\.\/)?download\/[^"]+" download>下载<\/a>/g,
+    '<span class="btn$1" style="opacity:.45;pointer-events:none;cursor:not-allowed">暂未开放</span>'
+  )
+  const notice = `<div style="background:#fff8e6;border:1px solid #f0e0b8;color:#7a5b13;border-radius:12px;padding:14px 18px;margin:0 0 22px;font-size:14px;line-height:1.7">
+    安装包分发通道正在配置中（Cloudflare R2 未开通），<b>网页版可正常使用</b>。需要安装包请先向管理员索取。
+  </div>`
+  return out.replace(/(<p class="sub">)/, `${notice}$1`)
+}
+
 /**
  * 安装包统一用 ASCII 键名上传：中文名在 URL 里要转义，更新器里容易踩编码坑。
  * 三下乡交流平台-Setup-1.2.2.exe  → Sanxiaxiang-Setup-1.2.2.exe
@@ -298,6 +310,7 @@ async function main() {
       const ascii = asciiInstallerName(file, VERSION)
       return `href="${R2_BASE ? `${R2_BASE}/${CHANNEL}/` : './download/'}${ascii}"`
     })
+    if (!R2_BASE) html = degradeDownloads(html)
     await fs.writeFile(path.join(STAGE, 'download.html'), html, 'utf8')
     ok(R2_BASE ? `下载页已改指向 R2：${R2_BASE}/${CHANNEL}/` : '下载页保留相对路径（未配置 R2，正式发布会 404）')
     if (!R2_BASE && !DRY) warn('没有可用的 R2 公开地址：网页照常发布，但下载页里的安装包链接会 404')
