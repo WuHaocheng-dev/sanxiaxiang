@@ -73,3 +73,6 @@ vite.config.js.timestamp-*.mjs
 # 原始图片素材（约 536MB / 49 个文件，单张最大 25MB）
 # 仅本地保留用于生成 webp 分档图，不入版本库。项目外备份：../_sanxiaxiang-原图备份/
 materials/10-图片素材/
+
+# wrangler 本地缓存
+.wrangler/
