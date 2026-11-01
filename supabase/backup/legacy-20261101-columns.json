@@ -1,0 +1,499 @@
+[
+ {
+  "table_name": "audit_logs",
+  "column_name": "id",
+  "data_type": "bigint",
+  "is_nullable": "NO",
+  "column_default": "nextval('audit_logs_id_seq'::regclass)"
+ },
+ {
+  "table_name": "audit_logs",
+  "column_name": "admin_id",
+  "data_type": "uuid",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "column_name": "target_type",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "column_name": "target_id",
+  "data_type": "bigint",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "column_name": "action",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "column_name": "note",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "audit_logs",
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "comments",
+  "column_name": "id",
+  "data_type": "bigint",
+  "is_nullable": "NO",
+  "column_default": "nextval('comments_id_seq'::regclass)"
+ },
+ {
+  "table_name": "comments",
+  "column_name": "post_id",
+  "data_type": "bigint",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "comments",
+  "column_name": "author_id",
+  "data_type": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "comments",
+  "column_name": "content",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "comments",
+  "column_name": "parent_id",
+  "data_type": "bigint",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "comments",
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "demands",
+  "column_name": "id",
+  "data_type": "bigint",
+  "is_nullable": "NO",
+  "column_default": "nextval('demands_id_seq'::regclass)"
+ },
+ {
+  "table_name": "demands",
+  "column_name": "title",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "demands",
+  "column_name": "description",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "demands",
+  "column_name": "location",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "demands",
+  "column_name": "contact_name",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "demands",
+  "column_name": "contact_phone",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "demands",
+  "column_name": "contact_wechat",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "demands",
+  "column_name": "organization",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "demands",
+  "column_name": "category",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": "'help'::text"
+ },
+ {
+  "table_name": "demands",
+  "column_name": "status",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": "'open'::text"
+ },
+ {
+  "table_name": "demands",
+  "column_name": "claims",
+  "data_type": "integer",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "demands",
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "demands",
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "notifications",
+  "column_name": "id",
+  "data_type": "bigint",
+  "is_nullable": "NO",
+  "column_default": "nextval('notifications_id_seq'::regclass)"
+ },
+ {
+  "table_name": "notifications",
+  "column_name": "user_id",
+  "data_type": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "notifications",
+  "column_name": "title",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "notifications",
+  "column_name": "content",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "notifications",
+  "column_name": "is_read",
+  "data_type": "boolean",
+  "is_nullable": "NO",
+  "column_default": "false"
+ },
+ {
+  "table_name": "notifications",
+  "column_name": "type",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": "'system'::text"
+ },
+ {
+  "table_name": "notifications",
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "posts",
+  "column_name": "id",
+  "data_type": "bigint",
+  "is_nullable": "NO",
+  "column_default": "nextval('posts_id_seq'::regclass)"
+ },
+ {
+  "table_name": "posts",
+  "column_name": "author_id",
+  "data_type": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "posts",
+  "column_name": "title",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "posts",
+  "column_name": "content",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "posts",
+  "column_name": "category",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": "'general'::text"
+ },
+ {
+  "table_name": "posts",
+  "column_name": "images",
+  "data_type": "jsonb",
+  "is_nullable": "YES",
+  "column_default": "'[]'::jsonb"
+ },
+ {
+  "table_name": "posts",
+  "column_name": "likes",
+  "data_type": "integer",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "posts",
+  "column_name": "views",
+  "data_type": "integer",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "posts",
+  "column_name": "status",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": "'pending'::text"
+ },
+ {
+  "table_name": "posts",
+  "column_name": "review_note",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "posts",
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "posts",
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "practices",
+  "column_name": "id",
+  "data_type": "bigint",
+  "is_nullable": "NO",
+  "column_default": "nextval('practices_id_seq'::regclass)"
+ },
+ {
+  "table_name": "practices",
+  "column_name": "author_id",
+  "data_type": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "team_name",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "title",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "summary",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "content",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "location",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "start_date",
+  "data_type": "date",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "end_date",
+  "data_type": "date",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "members",
+  "data_type": "integer",
+  "is_nullable": "YES",
+  "column_default": "0"
+ },
+ {
+  "table_name": "practices",
+  "column_name": "cover",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "images",
+  "data_type": "jsonb",
+  "is_nullable": "YES",
+  "column_default": "'[]'::jsonb"
+ },
+ {
+  "table_name": "practices",
+  "column_name": "status",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": "'pending'::text"
+ },
+ {
+  "table_name": "practices",
+  "column_name": "review_note",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "demand_id",
+  "data_type": "bigint",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "practices",
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "practices",
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "profiles",
+  "column_name": "id",
+  "data_type": "uuid",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "profiles",
+  "column_name": "username",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": null
+ },
+ {
+  "table_name": "profiles",
+  "column_name": "avatar_url",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "profiles",
+  "column_name": "bio",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "profiles",
+  "column_name": "role",
+  "data_type": "text",
+  "is_nullable": "NO",
+  "column_default": "'guest'::text"
+ },
+ {
+  "table_name": "profiles",
+  "column_name": "reputation",
+  "data_type": "integer",
+  "is_nullable": "NO",
+  "column_default": "0"
+ },
+ {
+  "table_name": "profiles",
+  "column_name": "school",
+  "data_type": "text",
+  "is_nullable": "YES",
+  "column_default": null
+ },
+ {
+  "table_name": "profiles",
+  "column_name": "created_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ },
+ {
+  "table_name": "profiles",
+  "column_name": "updated_at",
+  "data_type": "timestamp with time zone",
+  "is_nullable": "NO",
+  "column_default": "now()"
+ }
+]

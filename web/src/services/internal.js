@@ -7,9 +7,61 @@
  */
 import { createClient } from '@supabase/supabase-js'
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || ''
+const RAW_SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '')
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
+
+/** 同源反代路径（Cloudflare Pages Functions：functions/sb/[[path]].js） */
+const PROXY_PATH = '/sb'
+/** 离线壳（Capacitor / Electron）用的绝对反代地址，可留空表示直连 */
+const PROXY_BASE = (import.meta.env.VITE_SUPABASE_PROXY_BASE || '').replace(/\/+$/, '')
+
+/**
+ * 选择 Supabase 接入方式。
+ *
+ * 背景（2026-11-01）：国内多数网络对 *.supabase.co 做 SNI 阻断 —— TCP 通、TLS 被 RST，
+ * 表现是登录一直转圈、投稿提交失败、Storage 图片裂开。站点域名本身可访问，
+ * 所以浏览器场景一律走同源 /sb 反代；本地 dev、离线壳再按需直连或走绝对反代地址。
+ */
+function resolveSupabaseUrl() {
+  if (!RAW_SUPABASE_URL) return ''
+  // 注意：@capacitor/core 在纯浏览器里也会往 window 挂一个 Capacitor 对象，
+  // 所以不能用 `!!window.Capacitor` 判断「是不是装了 App」——那会把网页误判成原生壳，
+  // 直接走回 supabase.co（国内就是 TLS 被 RST）。必须问 isNativePlatform()。
+  const cap = typeof window !== 'undefined' ? window.Capacitor : null
+  const isNative = Boolean(
+    cap && (typeof cap.isNativePlatform === 'function' ? cap.isNativePlatform() : cap.isNative)
+  )
+  const isHttp = typeof location !== 'undefined' && /^https?:$/.test(location.protocol)
+  const isLoopback = isHttp && /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/.test(location.hostname)
+
+  // 生产网页：同源 /sb 反代（绕 SNI 阻断，且免跨域）
+  if (isHttp && !isLoopback && !isNative && import.meta.env.VITE_SUPABASE_PROXY !== 'off') {
+    return `${location.origin}${PROXY_PATH}`
+  }
+  // 原生壳 / 桌面端（file://）：可选绝对反代地址，未配置则直连
+  if ((isNative || !isHttp) && PROXY_BASE) return PROXY_BASE
+  // 本地 dev、以及显式关闭反代的场景
+  return RAW_SUPABASE_URL
+}
+
+export const SUPABASE_URL = resolveSupabaseUrl()
 export const isRemoteMode = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY)
+
+/**
+ * 把历史数据里存的绝对 supabase.co 资源地址改写成当前接入地址。
+ * 早期上传的帖子图片在库里存的是 https://<ref>.supabase.co/storage/v1/...，
+ * 直接渲染会被 SNI 阻断 + 被 CSP 拦；改写成 /sb/storage/v1/... 即可同源加载。
+ */
+export function rewriteRemoteUrl(url) {
+  if (typeof url !== 'string' || !url) return url
+  if (!/^https?:\/\/[^/]*supabase\.(co|in)\//i.test(url)) return url
+  try {
+    const u = new URL(url)
+    return `${SUPABASE_URL}${u.pathname}${u.search}`
+  } catch {
+    return url
+  }
+}
 
 export const supabase = isRemoteMode ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null
 
@@ -59,7 +111,14 @@ export function sanitizeKeyword(raw, max = 50) {
 export async function remoteOrLocal(remoteCall, localFallback) {
   if (isRemoteMode) {
     try {
-      const { data, error } = await remoteCall()
+      const res = await remoteCall()
+      // 两种返回约定都兼容：
+      // ① supabase 原始结果 { data, error }（多数调用）；
+      // ② 已经映射好的数组（getPractices 等在 remoteCall 里就做了 fromRow 转换）。
+      //    此前直接对数组解构 { data, error }，得到 undefined —— 远端明明查到了数据，
+      //    列表却是空的；而库连接失败时反而走本地兜底「看起来正常」，把 bug 藏了半个月。
+      if (Array.isArray(res)) return res
+      const { data, error } = res || {}
       if (error) throw error
       return data
     } catch (e) {

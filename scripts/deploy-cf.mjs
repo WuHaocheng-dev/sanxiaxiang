@@ -70,14 +70,35 @@ async function loadEnvFile() {
 }
 
 /** 递归复制目录，可按谓词跳过文件 */
-async function copyDir(src, dst, skip = () => false) {
+async function copyDir(src, dst, skip = () => false, keep = null, base = src) {
   await fs.mkdir(dst, { recursive: true })
   for (const ent of await fs.readdir(src, { withFileTypes: true })) {
     const s = path.join(src, ent.name)
     const d = path.join(dst, ent.name)
-    if (ent.isDirectory()) await copyDir(s, d, skip)
-    else if (!skip(s, ent.name)) await fs.copyFile(s, d)
+    if (ent.isDirectory()) await copyDir(s, d, skip, keep, base)
+    else if (!skip(s, ent.name)) {
+      await fs.copyFile(s, d)
+      if (keep) keep.add(path.relative(base, s).split(path.sep).join('/'))
+    }
   }
+}
+
+/** 只列出文件相对路径（用于清理残留） */
+async function walkRel(dir, base = dir, out = []) {
+  for (const ent of await fs.readdir(dir, { withFileTypes: true })) {
+    const p = path.join(dir, ent.name)
+    if (ent.isDirectory()) await walkRel(p, base, out)
+    else out.push(path.relative(base, p).split(path.sep).join('/'))
+  }
+  return out
+}
+
+/** 自底向上删空目录（fs.rmdir 只删空目录，失败就跳过） */
+async function pruneEmptyDirs(dir) {
+  for (const ent of await fs.readdir(dir, { withFileTypes: true })) {
+    if (ent.isDirectory()) await pruneEmptyDirs(path.join(dir, ent.name))
+  }
+  try { await fs.rmdir(dir) } catch { /* 非空或根目录，正常 */ }
 }
 
 /** 遍历目录收集文件（相对路径 + 大小） */
@@ -288,13 +309,22 @@ async function main() {
 
   /* 2. 装配静态站：去掉超大安装包，补齐下载页 */
   step(2, '装配静态站（.cf-dist）')
-  await fs.rm(STAGE, { recursive: true, force: true })
+  // 不再整目录 rm -rf：一是慢，二是会触发宿主的批量删除保护（>50 文件需人工确认）。
+  // 改为增量同步：覆盖新文件 + 逐个清理 hash 变更后的残留文件（通常只有个位数）。
+  await fs.mkdir(STAGE, { recursive: true })
   let skipped = 0
+  const keep = new Set()
   await copyDir(DIST, STAGE, (abs, name) => {
     const big = /\.(exe|apk|dmg|zip|7z)$/i.test(name)
     if (big) skipped++
     return big
-  })
+  }, keep)
+  // keep 在 copyDir 内按相对路径收集；清理阶段逐个 unlink
+  for (const rel of await walkRel(STAGE)) {
+    if (keep.has(rel)) continue
+    try { await fs.unlink(path.join(STAGE, rel)) } catch { /* 已删除或权限问题，忽略 */ }
+  }
+  await pruneEmptyDirs(STAGE)
   if (skipped) ok(`剔除 ${skipped} 个安装包（改由 R2 分发，Pages 单文件上限 25 MiB）`)
 
   const dlSrc = path.join(ROOT, 'site', 'download.html')

@@ -11,19 +11,78 @@
  *   - 订阅失败一律静默降级并 console.warn，绝不让实时异常影响主流程
  *   - 页面可见性变化时重推 presence，避免用户挂着页面不动造成在线数虚高
  */
-import { supabase, isRemoteMode } from '../services/internal.js'
+import { supabase, isRemoteMode, SUPABASE_URL } from '../services/internal.js'
 import { useNavStore } from '../stores/nav.js'
 import bus from '../utils/bus.js'
 
 let started = false
 let channels = []
+let pollTimer = null
+
+/**
+ * 是否走同源反代（/sb）。
+ * Cloudflare Pages Functions 不支持 WebSocket 升级，走反代时 ws 握手会 500；
+ * 而国内直连 supabase.co 的 wss 又被 SNI 阻断。两条路都不通，
+ * 所以反代模式下改用「定时轮询」，功能等价、代价是延迟一个轮询周期。
+ */
+const VIA_PROXY = /\/sb$/.test(SUPABASE_URL || '')
+const POLL_MS = 90_000
 
 /** 每个标签页一个稳定身份（仅用于 presence 计数，不落库、不关联账号） */
 const CLIENT_ID = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
+/* ---------- 轮询兜底：替代 postgres_changes，发现新内容就 bump 一次 ---------- */
+const lastSeen = { post: 0, practice: 0 }
+let polling = false
+
+async function pollOnce() {
+  if (polling || !supabase) return
+  polling = true
+  try {
+    for (const [table, kind] of [['posts', 'post'], ['practices', 'practice']]) {
+      const { data } = await supabase
+        .from(table)
+        .select('id,title,status')
+        .eq('status', 'published')
+        .order('id', { ascending: false })
+        .limit(5)
+      if (!Array.isArray(data) || !data.length) continue
+      const maxId = Math.max(...data.map((r) => Number(r.id) || 0))
+      const base = lastSeen[kind]
+      if (base && maxId > base) {
+        // 首屏已经拉到的新内容不算「新」，只提示确实比上次新出现的那几条
+        const fresh = data.filter((r) => Number(r.id) > base)
+        if (fresh.length) {
+          useNavStore().bumpFresh(fresh.length)
+          bus.emit('realtime:content', { kind, id: fresh[0].id, title: fresh[0].title })
+        }
+      }
+      lastSeen[kind] = Math.max(base, maxId)
+    }
+  } catch (e) {
+    console.warn('[realtime] 轮询失败，稍后重试', e?.message || e)
+  } finally {
+    polling = false
+  }
+}
+
+function startPolling() {
+  pollOnce()
+  pollTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') pollOnce()
+  }, POLL_MS)
+}
+
 export function startRealtime() {
   if (started || !isRemoteMode || !supabase) return
   started = true
+
+  // 反代模式：WebSocket 不通，直接用轮询（不打印 ws 报错，控制台保持干净）
+  if (VIA_PROXY) {
+    startPolling()
+    return
+  }
+
   const nav = useNavStore()
 
   try {
@@ -85,6 +144,10 @@ function handle(payload, kind) {
 
 /** 页面卸载/退出登录时清理，避免连接泄漏 */
 export function stopRealtime() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
   if (!supabase) return
   channels.forEach((c) => {
     try { supabase.removeChannel(c) } catch { /* 忽略 */ }

@@ -20,17 +20,26 @@ const app = createApp(App).use(pinia).use(router)
 app.directive('reveal', vReveal)
 
 /* ---------------- 图片加载失败全局兜底 ----------------
-   分档图（g18-800w.webp 等）404 时自动回落到原图 g18.jpg，每张只回退一次。
+   两级回退，每张图最多两次：
+   ① 历史数据里的绝对 supabase.co 地址 → 改写成同源 /sb 地址重试（绕 SNI 阻断 + CSP）；
+   ② 分档图（g18-800w.webp 等）404 → 回落原图 g18.jpg。
    捕获阶段监听：img 的 error 事件不冒泡，必须用 capture 才接得住。 */
 window.addEventListener('error', (e) => {
   const el = e.target
   if (!el || el.tagName !== 'IMG' || el.dataset.fbDone) return
-  import('./utils/image-variants.js').then(({ variantToOriginal }) => {
-    const orig = variantToOriginal(el.currentSrc || el.src || '')
-    if (orig) {
-      el.dataset.fbDone = '1'
-      el.src = orig
+  const cur = el.currentSrc || el.src || ''
+  el.dataset.fbDone = '1'
+  Promise.all([
+    import('./services/internal.js'),
+    import('./utils/image-variants.js')
+  ]).then(([{ rewriteRemoteUrl }, { variantToOriginal }]) => {
+    const proxied = rewriteRemoteUrl(cur)
+    if (proxied && proxied !== cur) {
+      el.src = proxied
+      return
     }
+    const orig = variantToOriginal(cur)
+    if (orig) el.src = orig
   }).catch(() => {})
 }, true)
 

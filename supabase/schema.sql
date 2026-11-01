@@ -155,16 +155,17 @@ create index if not exists idx_ai_messages_user on public.ai_messages (user_id, 
 -- =============================================================================
 -- 7. follows：关注关系
 -- =============================================================================
+-- 2026-11-01 修正：follows 改为「关注对象 subject 字符串」（团队/需求/人），
+--   定义已迁到 supabase/migrate_20261030_social_mentors.sql（由 apply_all 一并执行）。
+--   这里保留一段占位说明，避免两份 create table if not exists 打架：
+--   旧定义先建表 → 新迁移的 create index on follows(subject) 会报 42703。
 create table if not exists public.follows (
   id            bigserial primary key,
   follower_id   uuid not null references public.profiles(id) on delete cascade,
-  following_id  uuid not null references public.profiles(id) on delete cascade,
-  created_at    timestamptz not null default now(),
-  unique (follower_id, following_id),
-  check (follower_id <> following_id)
+  subject       text not null default '',
+  created_at    timestamptz not null default now()
 );
-create index if not exists idx_follows_follower  on public.follows (follower_id);
-create index if not exists idx_follows_following on public.follows (following_id);
+create index if not exists idx_follows_follower on public.follows (follower_id);
 
 -- =============================================================================
 -- 8. favorites：收藏
@@ -844,11 +845,15 @@ $$;
 -- =============================================================================
 revoke select on public.practices from anon, authenticated;
 grant select (
-  id, created_by, title, summary, region_code, start_date, end_date,
-  duration, headcount, outputs, pitfalls, status, review_note,
+  id, created_by, title, school, team_name, theme,
+  province_code, city_code, county_code, province, city, location, service_target,
+  start_date, end_date, duration_hours, member_count, status, cover,
   created_at, updated_at
 ) on public.practices to anon, authenticated;
--- 说明：
+-- 说明（2026-11-01 修正）：原列名 region_code/duration/headcount/outputs/pitfalls
+--   来自旧版 init_clean 结构，与 schema.sql 里的 practices 定义不一致，
+--   在新库上执行会直接报 42703（column does not exist），导致整份 schema 建不起来。
+--   这里改用当前真实列名。
 --   1. 已显式剔除 contact 列——联系方式仅作者本人与 moderator 可见。
 --   2. created_by 保留：前端要判断"这条是不是我提交的"以显示编辑/删除按钮。
 --   3. RLS 行级策略（§18.16 / §20.6.3）继续生效：anon 只能看到 status='published' 的行。

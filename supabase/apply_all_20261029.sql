@@ -953,7 +953,9 @@ grant execute on function public.delete_my_account() to authenticated;
 -- ============================================================================
 -- 7. 审计日志索引（审核量上来后，「按操作者/按内容」查历史要快）
 -- ============================================================================
-create index if not exists audit_logs_operator_idx on public.audit_logs (operator, created_at desc);
+-- 2026-11-01 修正：audit_logs 的列名是 operator_id 而不是 operator，原语句在干净库上必报 42703
+create index if not exists audit_logs_operator_idx on public.audit_logs (operator_id, created_at desc);
+alter table public.audit_logs add column if not exists detail text;
 create index if not exists audit_logs_target_idx on public.audit_logs (target_type, target_id);
 
 -- 通知表读路径索引（未读小红点是每页都跑的查询；read_at 非空即已读）
@@ -1216,7 +1218,7 @@ create policy contacts_write_by_publisher on public.demand_contacts
 --       的 practiceSelect），档案页不会因缺列而白屏。
 
 alter table public.practices
-  add column if not exists demand_id bigint;
+  add column if not exists demand_id uuid;  -- 2026-11-01 修正：demands.id 是 uuid，原来写 bigint 会 FK 建不起来
 
 do $$
 begin

@@ -18,7 +18,7 @@
 -- =============================================================================
 
 alter table public.practices
-  add column if not exists demand_id bigint;
+  add column if not exists demand_id uuid;  -- 2026-11-01 修正：demands.id 是 uuid，原来写 bigint 会 FK 建不起来
 
 do $$
 begin
