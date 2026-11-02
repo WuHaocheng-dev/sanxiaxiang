@@ -63,7 +63,7 @@ const gradle = fs.readFileSync(path.join(ANDROID, 'app', 'build.gradle'), 'utf8'
 const versionName = (gradle.match(/versionName\s+"([^"]+)"/) || [])[1] || 'x'
 fs.mkdirSync(DELIVERABLES, { recursive: true })
 
-const targets = ['三下乡交流平台.apk', `三下乡交流平台-v${versionName}.apk`]
+const targets = ['乡土青行.apk', `乡土青行-v${versionName}.apk`]
 for (const name of targets) {
   const dst = path.join(DELIVERABLES, name)
   fs.copyFileSync(APK, dst)
