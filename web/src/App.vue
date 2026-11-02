@@ -20,7 +20,7 @@ import {
   Home, FolderOpen, MessagesSquare, Images, User,
   ArrowUp, Users, LayoutDashboard, Bot, Wrench,
   Plus, Search, Bell, PenLine, NotebookText, Newspaper, MapPin, X, ClipboardList,
-  MessageCircle
+  MessageCircle, Menu
 } from 'lucide-vue-next'
 
 // 主导航：5 个。判据不是"哪个模块开发得早"，而是"学生进来最常要去哪"。
@@ -198,7 +198,7 @@ async function applyUpdate() {
       <router-link to="/" class="brand" @click="closeDrawer">
         <BrandLogo :size="30" />
         <span class="sidebar-brand">
-          <b>萤火·乡土青行</b>
+          <b>乡土青行</b>
           <small>三下乡实践交流</small>
         </span>
       </router-link>
@@ -388,7 +388,7 @@ async function applyUpdate() {
           <router-link to="/privacy">隐私政策</router-link>
           <router-link to="/agreement">用户协议</router-link>
         </p>
-        <p class="footer-copy">© 2026 萤火·乡土青行 三下乡全国大学生实践交流平台</p>
+        <p class="footer-copy">© 2026 乡土青行 · 全国大学生三下乡实践交流平台</p>
       </div>
     </footer>
 
@@ -558,6 +558,11 @@ async function applyUpdate() {
   margin-top: 48px;
   padding: 24px 0 calc(24px + env(safe-area-inset-bottom));
   font-size: 13px;
+}
+/* 移动端底部有固定 Tab 栏，部分页面还有固定操作条（队伍详情、需求详情）。
+   页脚是文档最后一屏，不留出这段高度就会被压在固定栏下面，永远读不到。 */
+@media (max-width: 1023px) {
+  .footer { padding-bottom: calc(24px + env(safe-area-inset-bottom) + 76px); }
 }
 .footer-slogan { font-weight: 600; margin: 0 0 8px; }
 .footer-note { margin: 0 0 8px; opacity: 0.85; }

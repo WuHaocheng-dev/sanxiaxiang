@@ -141,7 +141,7 @@ onUnmounted(() => {
       <header class="wl-head">
         <span class="wl-brand">
           <BrandLogo :size="26" />
-          <b>萤火·乡土青行</b>
+          <b>乡土青行</b>
         </span>
         <button class="wl-skip" type="button" @click="finish">
           跳过<X :size="14" />

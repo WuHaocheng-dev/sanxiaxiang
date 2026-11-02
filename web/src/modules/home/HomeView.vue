@@ -92,12 +92,12 @@ const quickEntries = ref([
     <section class="hero">
       <div class="container hero-inner">
         <p class="hero-eyebrow">全国大学生三下乡实践交流平台</p>
-        <h1 class="hero-title">让每一次实践的经验<br />成为下一次实践的起点</h1>
-        <p class="hero-slogan">实践档案 · 经验广场 · 先审后发</p>
+        <h1 class="hero-title">三下乡，<br />不用从零开始</h1>
+        <p class="hero-slogan">找队友 · 找项目 · 找往届做法</p>
         <div class="hero-actions">
-          <router-link to="/forum/new" class="hero-cta">我要投稿</router-link>
-          <router-link to="/articles" class="hero-cta-quiet">浏览实践档案</router-link>
-          <router-link to="/forum" class="hero-link">加入交流社区</router-link>
+          <router-link to="/teams/new" class="hero-cta">创建队伍</router-link>
+          <router-link to="/demands" class="hero-cta-quiet">找项目</router-link>
+          <router-link to="/articles" class="hero-link">看往届档案</router-link>
         </div>
 
         <!-- 内容量：不做三个白盒子抢戏，收进 Hero 底部一条数据带 -->

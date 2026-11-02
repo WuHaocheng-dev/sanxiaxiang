@@ -96,6 +96,20 @@ const pracCount = computed(() => items.value.filter((i) => i.kind === 'practice'
 const pendingCount = computed(() => items.value.filter((i) => normStatus(i.status) === 'pending').length)
 const publishedCount = computed(() => items.value.filter((i) => normStatus(i.status) === 'published').length)
 
+/* 队伍概况：只给一句能让人行动的话，不做数字仪表盘 */
+const teamStat = ref({ leading: 0, staffing: 0, joined: 0, pending: 0 })
+const teamSummary = computed(() => {
+  const s = teamStat.value
+  const total = s.leading + s.staffing + s.joined + s.pending
+  if (!total) return '还没加入队伍，去组队大厅看看'
+  const parts = []
+  if (s.leading) parts.push(`队长 ${s.leading}`)
+  if (s.staffing) parts.push(`副队 ${s.staffing}`)
+  if (s.joined) parts.push(`队员 ${s.joined}`)
+  if (s.pending) parts.push(`待审 ${s.pending}`)
+  return parts.join(' · ')
+})
+
 const filtered = computed(() => {
   if (chip.value === 'all') return items.value
   return items.value.filter((i) => normStatus(i.status) === chip.value)
@@ -137,6 +151,18 @@ onMounted(async () => {
   await loadItems()
   milestones.value = await api.getMilestones().catch(() => [])
   loadSocial()
+  if (auth.isAuthed) {
+    api.getMyTeams()
+      .then((g) => {
+        teamStat.value = {
+          leading: g.leading.length,
+          staffing: g.staffing.length,
+          joined: g.joined.length,
+          pending: g.pending.length
+        }
+      })
+      .catch(() => {})
+  }
 })
 
 function openAuth() {
@@ -240,6 +266,13 @@ function go(path) {
     <!-- 我的内容 -->
     <div class="block-title">我的内容</div>
     <div class="entries">
+      <div class="entry-card" @click="go('/teams/mine')">
+        <div class="entry-main">
+          <b>我的队伍</b>
+          <span class="entry-sub">{{ teamSummary }}</span>
+        </div>
+        <ChevronRight :size="18" class="entry-arrow" />
+      </div>
       <div class="entry-card" @click="go('/profile/my-posts')">
         <div class="entry-main">
           <b>我的帖子</b>

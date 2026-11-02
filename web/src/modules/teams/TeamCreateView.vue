@@ -21,6 +21,9 @@ const auth = useAuthStore()
 
 const THEMES = ['支教助学', '产业调研', '助农电商', '红色寻访', '文化记录', '生态环保', '医疗服务', '其他']
 const SEASONS = ['申报季', '实践季', '成果季', '展示季']
+/* 技能缺口：三下乡队伍缺的往往不是"人"，而是"会某件事的人"。
+   把最常见的八种能力做成标签，队长勾选后大厅卡片就能直接按能力筛。 */
+const SKILLS = ['摄影摄像', '视频剪辑', '文案写作', '数据可视化', '美术设计', '田野访谈', '主持宣讲', '后勤统筹']
 const LS_DRAFT = 'teams:create-draft'
 
 const form = ref({
@@ -29,8 +32,10 @@ const form = ref({
   province: '',
   city: '',
   themes: [],
+  skillNeeds: [],
   season: seasonOfDate(new Date().toISOString().slice(0, 10)),
   maxMembers: 10,
+  joinPolicy: 'open',
   intro: '',
   contact: ''
 })
@@ -63,6 +68,12 @@ function toggleTheme(t) {
   if (i >= 0) arr.splice(i, 1)
   else if (arr.length < 3) arr.push(t)
 }
+function toggleSkill(s) {
+  const arr = form.value.skillNeeds
+  const i = arr.indexOf(s)
+  if (i >= 0) arr.splice(i, 1)
+  else if (arr.length < 6) arr.push(s)
+}
 
 function saveDraft() {
   try { localStorage.setItem(LS_DRAFT, JSON.stringify(form.value)) } catch { /* 忽略 */ }
@@ -89,8 +100,10 @@ async function submit() {
       province: form.value.province,
       city: form.value.city,
       themes: form.value.themes,
+      skillNeeds: form.value.skillNeeds,
       season: form.value.season,
       maxMembers: form.value.maxMembers,
+      joinPolicy: form.value.joinPolicy,
       intro: form.value.intro,
       contact: form.value.contact
     })
@@ -170,6 +183,47 @@ async function submit() {
         </div>
       </div>
 
+      <div class="field">
+        <span class="label">缺什么样的队友 <small>（最多选 6 个，可跳过）</small></span>
+        <div class="chips">
+          <button
+            v-for="s in SKILLS"
+            :key="s"
+            type="button"
+            class="chip skill"
+            :class="{ on: form.skillNeeds.includes(s) }"
+            @click="toggleSkill(s)"
+          >
+            <Check v-if="form.skillNeeds.includes(s)" :size="13" />{{ s }}
+          </button>
+        </div>
+        <small class="hint">队伍经常会卡在「没人会剪片子」「没人懂数据」——勾出来，会的人一眼就知道你需要他。</small>
+      </div>
+
+      <div class="field">
+        <span class="label">加入方式</span>
+        <div class="policy-row">
+          <button
+            type="button"
+            class="policy"
+            :class="{ on: form.joinPolicy === 'open' }"
+            @click="form.joinPolicy = 'open'"
+          >
+            <b>直接加入</b>
+            <small>同学点链接就到队里，适合班级、社团内部组队</small>
+          </button>
+          <button
+            type="button"
+            class="policy"
+            :class="{ on: form.joinPolicy === 'approval' }"
+            @click="form.joinPolicy = 'approval'"
+          >
+            <b>申请制</b>
+            <small>对方写一句自我介绍，你确认后才进队</small>
+          </button>
+        </div>
+      </div>
+
       <div class="row">
         <label class="field">
           <span class="label">实践季节</span>
@@ -242,6 +296,17 @@ textarea { resize: vertical; line-height: 1.6; }
   cursor: pointer;
 }
 .chip.on { border-color: var(--c-red); color: var(--c-red); background: var(--c-red-soft); }
+.chip.skill { border-radius: 8px; }
+.chip.skill.on { border-color: var(--c-green); color: var(--c-green); background: rgba(46, 90, 67, .08); }
+.policy-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.policy {
+  text-align: left; padding: 11px 12px; border-radius: 10px;
+  border: 1px solid var(--c-line); background: var(--c-card); cursor: pointer;
+}
+.policy b { display: block; font-size: 13.5px; color: var(--c-text); }
+.policy small { display: block; font-size: 11.5px; color: var(--c-text-mute); margin-top: 3px; line-height: 1.5; }
+.policy.on { border-color: var(--c-red); background: var(--c-red-soft); }
+.policy.on b { color: var(--c-red); }
 .err-bar {
   display: flex; align-items: center; gap: 6px;
   background: var(--c-red-soft); color: var(--c-red);

@@ -106,8 +106,8 @@ router.afterEach((to) => {
     bus.emit('route:change', { path: to.fullPath, title: to.meta?.title || '' })
   } catch { /* pinia 未就绪时忽略 */ }
   document.title = to.meta?.title
-    ? `${to.meta.title} · 萤火·乡土青行`
-    : '萤火·乡土青行——三下乡全国大学生实践交流平台'
+    ? `${to.meta.title} · 乡土青行`
+    : '乡土青行——全国大学生三下乡实践交流平台'
 })
 
 /**

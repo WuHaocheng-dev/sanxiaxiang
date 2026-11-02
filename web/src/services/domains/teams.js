@@ -9,6 +9,7 @@
  * 一旦内容 agent 放入真实数据，自动优先读取真实数据。
  */
 import { supabase, getData, remoteOrLocal } from '../internal.js'
+import { maskName } from '../../utils/privacy.js'
 
 const LS_JOINED = 'teams:joined' // 已报名队伍 id 列表
 const LS_CONSULTS = 'teams:consults' // 过来人咨询记录
@@ -149,7 +150,7 @@ export function seasonOfDate(dateStr) {
    页面要的是 intro / themes / status='招募中' / leader / members。
    这层映射必须集中在这里，否则每个页面都会各自猜字段。 */
 const TEAM_COLUMNS =
-  'id,name,description,themes,theme,school,province,city,season,status,contact,pinned,max_members,creator_id,created_at'
+  'id,name,description,themes,theme,school,province,city,season,status,contact,pinned,max_members,creator_id,created_at,join_policy,announcement,skill_needs'
 
 const ROLE_LABEL = { leader: '队长', co_leader: '副队长', member: '队员' }
 
@@ -163,40 +164,54 @@ function statusLabelOf(s) {
 }
 
 function mapTeam(r, members = []) {
-  const list = members.map((m) => ({
+  const active = members.filter((m) => (m.status || 'active') === 'active')
+  const pending = members.filter((m) => m.status === 'pending')
+  const toMember = (m) => ({
+    id: m.id,
     userId: m.user_id,
-    name: m.profiles?.nickname || m.profiles?.username || '队员',
+    // 公开名单里把手机号/QQ 号昵称遮住：队长是谁不该等于"队长的手机号是多少"
+    name: maskName(m.profiles?.nickname || m.profiles?.username || '队员'),
     avatar: m.profiles?.avatar_url || '',
     role: ROLE_LABEL[m.role] || '队员',
-    rawRole: m.role || 'member'
-  }))
+    rawRole: m.role || 'member',
+    note: m.note || '',
+    joinedAt: String(m.joined_at || '').slice(0, 10)
+  })
+  const list = active.map(toMember)
+  const pendingList = pending.map(toMember)
   const leader = list.find((m) => m.rawRole === 'leader')
   return {
     id: r.id,
     name: r.name,
     school: r.school || '',
     themes: Array.isArray(r.themes) && r.themes.length ? r.themes : (r.theme ? [r.theme] : []),
+    skillNeeds: Array.isArray(r.skill_needs) ? r.skill_needs : [],
     province: r.province || '',
     city: r.city || '',
     season: r.season || '',
     intro: r.description || '',
     contact: r.contact || '',
+    announcement: r.announcement || '',
+    joinPolicy: r.join_policy === 'approval' ? 'approval' : 'open',
     status: statusLabelOf(r.status),
     pinned: Boolean(r.pinned),
     maxMembers: Number(r.max_members) || 12,
     creatorId: r.creator_id || null,
     leader: leader?.name || '队长',
+    leaderId: leader?.userId || r.creator_id || null,
     members: list,
+    pendingMembers: pendingList,
     memberCount: list.length,
     createdAt: String(r.created_at || '').slice(0, 10)
   }
 }
 
-/** team_members 带出 profiles 昵称（依赖 team_members.user_id → profiles.id 外键） */
+/** team_members 带出 profiles 昵称（依赖 team_members.user_id → profiles.id 外键）
+ *  注意：pending 行只有本人与队内管理能读到（RLS），游客拿到的就是纯 active 名单。 */
 async function fetchMembers(teamId) {
   const q = supabase
     .from('team_members')
-    .select('team_id,user_id,role,profiles(nickname,username,avatar_url)')
+    .select('id,team_id,user_id,role,status,note,joined_at,profiles(nickname,username,avatar_url)')
     .order('joined_at', { ascending: true })
   if (teamId != null) q.eq('team_id', Number(teamId))
   const { data, error } = await q
@@ -288,8 +303,10 @@ export default {
       city: String(payload.city || '').trim().slice(0, 30) || null,
       season: String(payload.season || '').trim() || null,
       themes: Array.isArray(payload.themes) ? payload.themes.slice(0, 5) : [],
+      skill_needs: Array.isArray(payload.skillNeeds) ? payload.skillNeeds.slice(0, 6) : [],
       contact: String(payload.contact || '').trim().slice(0, 60) || null,
       max_members: Math.max(1, Math.min(60, Number(payload.maxMembers) || 12)),
+      join_policy: payload.joinPolicy === 'approval' ? 'approval' : 'open',
       status: 'forming'
     }
     if (row.name.length < 2) throw new Error('队伍名称至少 2 个字')
@@ -331,8 +348,12 @@ export default {
       status: '招募中',
       pinned: false,
       maxMembers: row.max_members,
+      joinPolicy: row.join_policy,
+      skillNeeds: row.skill_needs,
+      announcement: '',
       leader: '我',
       members: [{ name: '我', role: '队长', rawRole: 'leader' }],
+      pendingMembers: [],
       memberCount: 1,
       createdAt: new Date().toISOString().slice(0, 10)
     }
@@ -345,49 +366,87 @@ export default {
     if (!supabase) {
       const ids = this.getJoinedTeamIds().filter((x) => x !== String(teamId))
       localStorage.setItem(LS_JOINED, JSON.stringify(ids))
-      return { ok: true }
+      return { ok: true, message: '已退出队伍' }
     }
-    const { data: userData } = await supabase.auth.getUser()
-    const uid = userData?.user?.id
-    if (!uid) return { ok: false, message: '请先登录' }
-    const team = await this.getTeam(teamId)
-    if (String(team?.creatorId) === String(uid)) {
-      return { ok: false, message: '你是队长，不能直接退队；请先把队长转给其他队员' }
-    }
-    const { error } = await supabase
-      .from('team_members')
-      .delete()
-      .eq('team_id', Number(teamId))
-      .eq('user_id', uid)
-    if (error) return { ok: false, message: error.message }
-    return { ok: true }
+    const { data, error } = await supabase.rpc('team_leave', { p_team_id: Number(teamId) })
+    if (error) return { ok: false, message: error.message || '退出失败' }
+    if (!data?.ok) return { ok: false, code: data?.code, message: data?.message || '退出失败' }
+    return { ok: true, message: data.message }
   },
 
-  /** 队长调整队内角色（副队长 / 队员）或移出成员 */
+  /** 队长调整队内角色（副队长 / 队员）。权限在数据库侧二次校验，前端拦不住也别想绕过。 */
   async setMemberRole(teamId, userId, role) {
     if (!supabase) return { ok: false, message: '演示模式不支持' }
-    const { error } = await supabase
-      .from('team_members')
-      .update({ role })
-      .eq('team_id', Number(teamId))
-      .eq('user_id', userId)
+    const { data, error } = await supabase.rpc('team_set_member_role', {
+      p_team_id: Number(teamId),
+      p_user_id: userId,
+      p_role: role
+    })
     if (error) return { ok: false, message: error.message }
-    return { ok: true }
+    return data || { ok: false, message: '操作失败' }
   },
 
-  /** 队长把某人移出队伍 */
+  /** 队长/副队长把某人移出队伍 */
   async removeMember(teamId, userId) {
     if (!supabase) return { ok: false, message: '演示模式不支持' }
-    const { error } = await supabase
-      .from('team_members')
-      .delete()
-      .eq('team_id', Number(teamId))
-      .eq('user_id', userId)
+    const { data, error } = await supabase.rpc('team_remove_member', {
+      p_team_id: Number(teamId),
+      p_user_id: userId
+    })
     if (error) return { ok: false, message: error.message }
-    return { ok: true }
+    return data || { ok: false, message: '操作失败' }
   },
 
-  /** 当前用户在某队里的角色（未加入返回 null） */
+  /** 队长转让（换人接手）：事务内同时改 teams.creator_id 与两人 role */
+  async transferLeader(teamId, newLeaderId) {
+    if (!supabase) return { ok: false, message: '演示模式不支持' }
+    const { data, error } = await supabase.rpc('team_transfer_leader', {
+      p_team_id: Number(teamId),
+      p_new_leader: newLeaderId
+    })
+    if (error) return { ok: false, message: error.message }
+    return data || { ok: false, message: '转让失败' }
+  },
+
+  /** 队长解散队伍（级联删除成员关系） */
+  async disbandTeam(teamId) {
+    if (!supabase) {
+      writeLocalTeams(readLocalTeams().filter((t) => String(t.id) !== String(teamId)))
+      return { ok: true, message: '队伍已解散' }
+    }
+    const { data, error } = await supabase.rpc('team_disband', { p_team_id: Number(teamId) })
+    if (error) return { ok: false, message: error.message }
+    return data || { ok: false, message: '解散失败' }
+  },
+
+  /** 审批入队申请（队长/副队长） */
+  async reviewJoin(memberId, approve) {
+    if (!supabase) return { ok: false, message: '演示模式不支持' }
+    const { data, error } = await supabase.rpc('team_review_join', {
+      p_member_id: Number(memberId),
+      p_approve: Boolean(approve)
+    })
+    if (error) return { ok: false, message: error.message }
+    return data || { ok: false, message: '操作失败' }
+  },
+
+  /** 修改队伍资料 / 公告 / 加入方式（队长改全部，副队长只能改公告与加入方式） */
+  async updateTeamInfo(teamId, patch = {}) {
+    if (!supabase) return { ok: false, message: '演示模式不支持' }
+    const args = { p_team_id: Number(teamId) }
+    if (patch.announcement !== undefined) args.p_announcement = patch.announcement
+    if (patch.joinPolicy !== undefined) args.p_join_policy = patch.joinPolicy
+    if (patch.name !== undefined) args.p_name = patch.name
+    if (patch.intro !== undefined) args.p_description = patch.intro
+    if (patch.themes !== undefined) args.p_themes = patch.themes
+    if (patch.maxMembers !== undefined) args.p_max_members = Number(patch.maxMembers)
+    if (patch.contact !== undefined) args.p_contact = patch.contact
+    const { data, error } = await supabase.rpc('team_update_info', args)
+    if (error) return { ok: false, message: error.message }
+    return data || { ok: false, message: '保存失败' }
+  },
+
+  /** 当前用户在某队里的角色（未加入返回 null；待审返回 'pending'） */
   async myRoleIn(teamId) {
     if (!supabase) return this.isJoined(teamId) ? 'member' : null
     const { data: userData } = await supabase.auth.getUser()
@@ -395,21 +454,21 @@ export default {
     if (!uid) return null
     const { data } = await supabase
       .from('team_members')
-      .select('role')
+      .select('role,status')
       .eq('team_id', Number(teamId))
       .eq('user_id', uid)
       .maybeSingle()
-    return data?.role || null
+    if (!data) return null
+    return data.status === 'pending' ? 'pending' : (data.role || null)
   },
 
   /**
    * 报名加入队伍。
-   * 远端模式：写入 team_members（RLS 要求 user_id = auth.uid()），真实的成员关系，
-   *          队长在队伍成员列表里能直接看到你。
+   * 远端模式走 RPC team_join：人数上限、满员、审批开关、重复申请都在数据库侧判定，
+   * 前端只负责把结果翻译成一句话。直接 INSERT 的权限已收回——否则谁都能绕过审批。
    * 本地模式：写 localStorage，仅用于演示。
-   * 返回 { ok, teamId, status, message }。
    */
-  async joinTeam(teamId) {
+  async joinTeam(teamId, note = '') {
     const rememberLocal = () => {
       const applied = JSON.parse(localStorage.getItem(LS_JOINED) || '[]')
       if (!applied.map(String).includes(String(teamId))) applied.push(String(teamId))
@@ -422,26 +481,23 @@ export default {
       if (!uid) {
         return { ok: false, needAuth: true, teamId: String(teamId), status: 'unauthenticated', message: '登录后才能申请加入队伍' }
       }
-      const { error } = await supabase
-        .from('team_members')
-        .insert({ team_id: Number(teamId), user_id: uid, role: 'member' })
-
-      if (!error) {
-        rememberLocal()
-        return { ok: true, teamId: String(teamId), status: 'joined', message: '已加入队伍，队长可以在成员列表看到你' }
+      const { data, error } = await supabase.rpc('team_join', {
+        p_team_id: Number(teamId),
+        p_note: String(note || '').slice(0, 120) || null
+      })
+      if (error) {
+        return { ok: false, teamId: String(teamId), status: 'error', message: error.message || '加入失败，请稍后重试' }
       }
-      // 23505：unique(team_id,user_id) 冲突 = 早就在队里，不是失败
-      if (error.code === '23505') {
-        rememberLocal()
-        return { ok: true, teamId: String(teamId), status: 'joined', message: '你已经在这支队伍里了' }
+      if (!data?.ok) {
+        return { ok: false, code: data?.code, teamId: String(teamId), status: 'error', message: data?.message || '加入失败' }
       }
-      // 23503：队伍只存在于本地演示数据（远端没有这条 team），退回本地记录
-      if (error.code === '23503') {
-        await new Promise((r) => setTimeout(r, 120))
-        rememberLocal()
-        return { ok: true, teamId: String(teamId), status: 'applied', local: true, message: '申请已记录，等待队长与你联系（演示队伍）' }
+      rememberLocal()
+      return {
+        ok: true,
+        teamId: String(teamId),
+        status: data.status === 'pending' ? 'applied' : 'joined',
+        message: data.message
       }
-      return { ok: false, teamId: String(teamId), status: 'error', message: error.message || '加入失败，请稍后重试' }
     }
 
     await new Promise((r) => setTimeout(r, 200))
@@ -485,9 +541,56 @@ export default {
     }
   },
 
+  /**
+   * 我的队伍：把我参与的所有队伍按「管理 / 在队 / 待审」分组。
+   * 用途是解决一个很实际的问题——建完队、加完队之后，下次打开应用找不到回去的路。
+   */
+  async getMyTeams() {
+    const empty = { leading: [], staffing: [], joined: [], pending: [] }
+    if (!supabase) {
+      const ids = this.getJoinedTeamIds()
+      const all = await this.getTeams()
+      const rows = all.filter((t) => ids.includes(String(t.id)))
+      return { ...empty, joined: rows }
+    }
+    const { data: userData } = await supabase.auth.getUser()
+    const uid = userData?.user?.id
+    if (!uid) return empty
+
+    const { data: mine, error } = await supabase
+      .from('team_members')
+      .select('team_id,role,status')
+      .eq('user_id', uid)
+    if (error || !mine?.length) return empty
+
+    const ids = [...new Set(mine.map((m) => m.team_id))]
+    const [teamsRes, memRes] = await Promise.all([
+      supabase.from('teams').select(TEAM_COLUMNS).in('id', ids),
+      supabase
+        .from('team_members')
+        .select('id,team_id,user_id,role,status,note,joined_at,profiles(nickname,username,avatar_url)')
+        .in('team_id', ids)
+    ])
+    if (teamsRes.error) return empty
+
+    const byTeam = {}
+    for (const m of memRes.data || []) (byTeam[m.team_id] = byTeam[m.team_id] || []).push(m)
+
+    const out = { leading: [], staffing: [], joined: [], pending: [] }
+    for (const m of mine) {
+      const row = (teamsRes.data || []).find((t) => t.id === m.team_id)
+      if (!row) continue
+      const team = mapTeam(row, byTeam[row.id] || [])
+      if (m.status === 'pending') out.pending.push(team)
+      else if (m.role === 'leader') out.leading.push(team)
+      else if (m.role === 'co_leader') out.staffing.push(team)
+      else out.joined.push(team)
+    }
+    return out
+  },
+
   /** 活动日历列表 */
-  getEvents() {
-    return remoteOrLocal(
+  getEvents() {    return remoteOrLocal(
       () => supabase.from('events').select('*').order('date', { ascending: true }),
       () => {
         const rows = getData('events', [])

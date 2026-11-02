@@ -22,6 +22,13 @@ export default {
       meta: { title: '活动日历' }
     },
     {
+      // 同样必须排在 /teams/:id 之前，否则 "mine" 会被当成队伍 id
+      path: '/teams/mine',
+      name: 'teams-mine',
+      component: () => import('./MyTeamsView.vue'),
+      meta: { title: '我的队伍' }
+    },
+    {
       path: '/teams/new',
       name: 'team-create',
       component: () => import('./TeamCreateView.vue'),

@@ -15,7 +15,7 @@ const route = useRoute()
 const router = useRouter()
 const tried = route.fullPath
 
-onMounted(() => { document.title = '页面不存在 · 萤火·乡土青行' })
+onMounted(() => { document.title = '页面不存在 · 乡土青行' })
 </script>
 
 <template>
