@@ -87,17 +87,101 @@ function applySuffix(suffix) {
   email.value = emailBare.value + suffix
 }
 
+/* 记住上次用的邮箱：登录页默认预填，第二次来不用再敲一遍 */
 const LS_LAST_EMAIL = 'sx:last-email'
+function rememberEmail() {
+  try { localStorage.setItem(LS_LAST_EMAIL, email.value.trim()) } catch { /* 忽略 */ }
+}
 onMounted(() => {
   if (email.value) return
   try {
     const last = localStorage.getItem(LS_LAST_EMAIL)
     if (last && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(last)) email.value = last
   } catch { /* 隐私模式下 localStorage 可能不可用 */ }
+  checkWx()
 })
-function rememberEmail() {
-  try { localStorage.setItem(LS_LAST_EMAIL, email.value.trim()) } catch { /* 忽略 */ }
+
+/* ---------- 微信扫码登录 ----------
+ * 走「个人主体小程序当扫码确认器」的路线：网页拿 ticket + 小程序码，
+ * 小程序里点一下确认，后端用 magiclink 的 hashed_token 换会话（不发任何邮件）。
+ * 未配置 AppID/Secret 时后端返回 501，这里直接不显示入口，不影响邮箱登录。
+ */
+const wxAvailable = ref(false)
+const wxQr = ref('')
+const wxState = ref('idle') // idle | loading | ready | success | expired | error
+const wxMsg = ref('')
+let wxTicket = ''
+let wxTimer = null
+
+async function checkWx() {
+  try {
+    const r = await fetch('/api/wxlogin?action=status', { cache: 'no-store' })
+    if (!r.ok) return
+    const d = await r.json()
+    wxAvailable.value = Boolean(d.enabled)
+  } catch { /* 后端不可达就当没这个入口，邮箱登录照常 */ }
 }
+
+function stopWxPoll() {
+  if (wxTimer) { clearInterval(wxTimer); wxTimer = null }
+}
+
+async function openWx() {
+  mode.value = 'wx'
+  wxState.value = 'loading'
+  wxMsg.value = ''
+  wxQr.value = ''
+  error.value = ''
+  notice.value = ''
+  stopWxPoll()
+  try {
+    const r = await fetch('/api/wxlogin?action=create', { method: 'POST' })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) {
+      wxState.value = 'error'
+      wxMsg.value = d.error || '生成二维码失败，请稍后重试'
+      return
+    }
+    wxTicket = d.ticket
+    wxQr.value = d.qr
+    wxState.value = 'ready'
+    startWxPoll(d.expiresIn || 300)
+  } catch {
+    wxState.value = 'error'
+    wxMsg.value = '网络异常，请稍后重试'
+  }
+}
+
+function startWxPoll(ttl) {
+  const deadline = Date.now() + ttl * 1000
+  wxTimer = setInterval(async () => {
+    if (Date.now() > deadline) { stopWxPoll(); wxState.value = 'expired'; return }
+    try {
+      const r = await fetch(`/api/wxlogin?action=poll&ticket=${wxTicket}`, { cache: 'no-store' })
+      const d = await r.json().catch(() => ({}))
+      if (d.status === 'confirmed' && d.token_hash) {
+        stopWxPoll()
+        wxState.value = 'success'
+        const res = await auth.signInWithTokenHash(d.token_hash)
+        if (res.demo) { bus.emit('notify', '演示身份已登录'); emit('done'); return }
+        bus.emit('notify', d.is_new_user ? '微信登录成功' : '欢迎回来')
+        emit('done')
+      } else if (d.status === 'expired') {
+        stopWxPoll()
+        wxState.value = 'expired'
+      }
+    } catch { /* 单次轮询失败不打断，下一轮继续 */ }
+  }, 2000)
+}
+
+function closeWx() {
+  stopWxPoll()
+  wxQr.value = ''
+  wxState.value = 'idle'
+  mode.value = 'login'
+}
+
+onBeforeUnmount(stopWxPoll)
 
 const pwOk = computed(() => password.value.length >= 8)
 /** 登录不校验图片验证码：它是本地 SVG，脚本可绕过，挡不住任何真实攻击，却会拦掉真用户 */
@@ -198,6 +282,7 @@ async function submit() {
 }
 
 function switchMode(m) {
+  if (mode.value === 'wx') stopWxPoll()
   mode.value = m
   error.value = ''
   notice.value = ''
@@ -210,13 +295,36 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
 <template>
   <div class="auth-panel">
     <!-- 顶部分类切换 -->
-    <div v-if="!altOpen" class="seg" role="tablist">
+    <div v-if="!altOpen && mode !== 'wx'" class="seg" role="tablist">
       <button class="seg-btn" :class="{ on: mode === 'login' }" role="tab" :aria-selected="mode === 'login'" @click="switchMode('login')">登录</button>
       <button class="seg-btn" :class="{ on: mode === 'register' }" role="tab" :aria-selected="mode === 'register'" @click="switchMode('register')">注册</button>
       <button class="seg-btn" :class="{ on: mode === 'reset' }" role="tab" :aria-selected="mode === 'reset'" @click="switchMode('reset')">找回密码</button>
     </div>
 
-    <template v-if="!altOpen">
+    <!-- 微信扫码 -->
+    <template v-if="mode === 'wx'">
+      <h3 class="auth-title">微信扫码登录</h3>
+      <div class="wx-box">
+        <div v-if="wxState === 'loading'" class="wx-ph">正在生成二维码…</div>
+        <img v-else-if="wxQr" class="wx-qr" :src="wxQr" alt="微信扫码登录二维码" />
+        <div v-if="wxState === 'success'" class="wx-mask">已确认，正在进入…</div>
+        <div v-else-if="wxState === 'expired'" class="wx-mask">二维码已过期</div>
+      </div>
+      <p class="auth-note wx-tip">
+        <template v-if="wxState === 'error'">{{ wxMsg }}</template>
+        <template v-else-if="wxState === 'expired'">请刷新二维码后再扫</template>
+        <template v-else-if="wxState === 'success'">马上就进去了，稍等一秒</template>
+        <template v-else>用微信「扫一扫」→ 在弹出的小程序里点<b>确认登录</b></template>
+      </p>
+      <button
+        v-if="wxState === 'expired' || wxState === 'error'"
+        class="btn auth-btn"
+        @click="openWx"
+      >刷新二维码</button>
+      <button class="link-btn back" @click="closeWx">← 用邮箱登录</button>
+    </template>
+
+    <template v-if="!altOpen && mode !== 'wx'">
       <p v-if="mode === 'login'" class="auth-note">
         邮箱 + 密码直接进，<b>不用去收信</b>。邮箱只当账号名，不会公开显示。
       </p>
@@ -307,6 +415,18 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
       <p v-if="notice" class="auth-ok">{{ notice }}</p>
       <p v-if="error" class="auth-err">{{ error }}</p>
 
+      <!-- 微信扫码：只有后端配好 AppID/Secret 才出现 -->
+      <template v-if="wxAvailable">
+        <div class="or"><span>或</span></div>
+        <button class="wx-btn" type="button" @click="openWx">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M9.1 3C4.9 3 1.5 5.8 1.5 9.2c0 1.9 1.1 3.6 2.9 4.8l-.7 2.2 2.5-1.3c.8.2 1.6.4 2.4.4h.6a5.6 5.6 0 0 1-.2-1.5c0-3.2 3.1-5.8 6.9-5.8h.6C15.9 5.4 12.8 3 9.1 3Zm-2.5 3.1a.95.95 0 1 1 0 1.9.95.95 0 0 1 0-1.9Zm4.9 0a.95.95 0 1 1 0 1.9.95.95 0 0 1 0-1.9Z"/>
+            <path d="M16.2 8.9c-3.4 0-6.1 2.2-6.1 4.9s2.7 4.9 6.1 4.9c.7 0 1.4-.1 2-.3l2.1 1.1-.6-1.8c1.5-1 2.4-2.4 2.4-3.9 0-2.7-2.7-4.9-5.9-4.9Zm-2 3.2a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Zm4.1 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6Z"/>
+          </svg>
+          微信扫码登录
+        </button>
+      </template>
+
       <p v-if="!isRemoteMode" class="auth-note subtle">当前是演示模式：任意邮箱+密码即可进入演示身份。</p>
       <p class="auth-note subtle">
         以前只用邮件链接登录、没设过密码？
@@ -316,7 +436,7 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
     </template>
 
     <!-- 备用：邮箱验证码 -->
-    <template v-else>
+    <template v-else-if="altOpen">
       <template v-if="!sent">
         <h3 class="auth-title">邮箱验证码登录</h3>
         <p class="auth-note">输入邮箱，收到 6 位验证码后回来填入。⚠️ 内置邮件服务每小时限 2 封，日常建议用密码登录。</p>
@@ -437,4 +557,31 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
 .dot { color: var(--c-text-mute); }
 .auth-ok { color: var(--c-green, #2E6B4F); font-size: 13px; margin: 0; line-height: 1.6; }
 .auth-err { color: var(--c-red); font-size: 13px; margin: 0; }
+
+/* 微信扫码 */
+.or {
+  display: flex; align-items: center; gap: 10px;
+  color: var(--c-text-mute); font-size: 12px; margin: 2px 0 0;
+}
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--c-line); }
+.wx-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 46px; border-radius: 8px; cursor: pointer;
+  border: 1px solid #cfe0d4; background: var(--c-bg); color: #1f6b42;
+  font-size: 15px; font-family: inherit; font-weight: 550; transition: .15s;
+}
+.wx-btn:hover { background: #eaf4ed; border-color: #a9cdb7; }
+.wx-box {
+  position: relative; width: 200px; height: 200px; margin: 4px auto 0;
+  border: 1px solid var(--c-line); border-radius: 12px; background: #fff;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.wx-qr { width: 100%; height: 100%; display: block; }
+.wx-ph { font-size: 12.5px; color: var(--c-text-mute); }
+.wx-mask {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .9); font-size: 13px; font-weight: 600; color: var(--c-green, #2E6B4F);
+}
+.wx-tip { text-align: center; }
+.wx-tip b { color: var(--c-text); }
 </style>

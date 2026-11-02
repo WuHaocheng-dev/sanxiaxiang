@@ -1,0 +1,9 @@
+{
+  "name": "wxlogin",
+  "version": "1.0.0",
+  "description": "微信扫码登录确认（与 Cloudflare Pages /api/wxlogin 互信）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

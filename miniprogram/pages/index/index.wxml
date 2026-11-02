@@ -1,0 +1,31 @@
+<view class="page">
+  <view class="card">
+    <view class="mark">乡</view>
+    <view class="title">{{brand}}</view>
+
+    <block wx:if="{{state === 'init'}}">
+      <view class="desc">在电脑或浏览器上打开登录页并点击「微信扫码」，再扫这张码。</view>
+      <view class="tip">确认后会立即在网页完成登录，本小程序不会读取你的任何资料。</view>
+      <button class="btn" bindtap="confirm">确认登录</button>
+    </block>
+
+    <block wx:elif="{{state === 'confirming'}}">
+      <view class="desc">正在确认…</view>
+      <view class="spinner"></view>
+    </block>
+
+    <block wx:elif="{{state === 'ok'}}">
+      <view class="okicon">✓</view>
+      <view class="desc strong">登录成功</view>
+      <view class="tip">回到网页或客户端继续就行，这里可以关掉了。</view>
+    </block>
+
+    <block wx:else>
+      <view class="desc strong error">确认失败</view>
+      <view class="tip">{{msg}}</view>
+      <button class="btn ghost" bindtap="retry">重试</button>
+    </block>
+  </view>
+
+  <view class="foot">公益项目 · 不收集微信昵称与头像</view>
+</view>

@@ -292,6 +292,26 @@ export const useAuthStore = defineStore('auth', {
       throw lastError || new Error('验证失败，请确认验证码是否正确')
     },
 
+    /**
+     * 微信扫码登录：把后端签好的一次性 token_hash 兑换成会话。
+     * 走的是和邮件魔法链接同一条通道，只是 token 由服务端直接给，不经过邮箱。
+     */
+    async signInWithTokenHash(tokenHash) {
+      if (!isRemoteMode) {
+        this.user = { id: 'mock-user-wx', email: 'wx@demo.local' }
+        localStorage.setItem(LS_MOCK_USER, JSON.stringify(this.user))
+        return { demo: true }
+      }
+      const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' })
+      if (error) throw new Error(/expired/i.test(error.message || '') ? '二维码已过期，请刷新后重试' : (error.message || '登录失败'))
+      if (data?.session?.user) {
+        this.user = { id: data.session.user.id, email: data.session.user.email }
+        await this.fetchProfile()
+        return { ok: true }
+      }
+      throw new Error('登录失败，请稍后重试')
+    },
+
     /** 退出登录 */
     async signOut() {
       if (isRemoteMode) {
