@@ -14,7 +14,9 @@ import bus from '../utils/bus.js'
 //      由各页面自行判断（AuthPanel 内联完成）。这里只拦真正的个人中心类路径。
 const AUTH_REQUIRED = ['/profile/my-posts', '/profile/settings', '/profile/edit', '/teams/mine', '/teams/new']
 // 审核台：必须是 profiles.role in (moderator, admin)
-const REVIEWER_REQUIRED = ['/review', '/admin']
+// 注意：管理页实际路径是 /profile/admin，写成 '/admin' 是匹配不到的（startsWith 不比中间段），
+// 曾经因此让审核台少了一道前端守卫。
+const REVIEWER_REQUIRED = ['/profile/admin', '/review', '/admin']
 
 /** 路由转场方向：下级页 forward、返回上级 back、平级 Tab fade */
 function calcDirection(from, to) {

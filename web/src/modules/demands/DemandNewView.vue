@@ -23,9 +23,12 @@ import api from '../../services/api.js'
 import bus from '../../utils/bus.js'
 import { saveDraft, loadDraft, clearDraft } from '../../utils/offline.js'
 import { DEMAND_TYPES, ORG_TYPES, PROVISIONS, typeMeta } from './meta.js'
+import { useAuthStore } from '../../stores/auth.js'
+import VerifyBanner from '../../components/VerifyBanner.vue'
 import DomainIcon from '../../components/icons/DomainIcon.vue'
 
 const router = useRouter()
+const auth = useAuthStore()
 const DRAFT_KEY = 'draft:demand-new'
 
 const form = ref({
@@ -149,6 +152,14 @@ function validate() {
 
 async function submit() {
   submitError.value = ''
+  // 数据库层 demands 的 RLS 同样要求 is_verified()；先给可读提示再拦
+  if (!auth.isVerified) {
+    submitError.value =
+      auth.profile?.verifyStatus === 'pending'
+        ? '认证审核中，通过后就能发布需求；填好的内容还在本页'
+        : '需要先完成校园认证才能发布需求，填好的内容还在本页'
+    return
+  }
   if (!validate()) {
     const first = document.querySelector('.has-err')
     first?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -194,6 +205,12 @@ const typeInfo = (v) => typeMeta(v)
     <router-link to="/demands" class="back">
       <ArrowLeft :size="15" /> 返回需求广场
     </router-link>
+
+    <VerifyBanner
+      v-if="!auth.isVerified"
+      action="发布需求"
+      :pending="auth.profile?.verifyStatus === 'pending'"
+    />
 
     <!-- 成功态：明确告诉发布方「下一步会发生什么」，而不是只说"已提交" -->
     <div v-if="done" class="card success">

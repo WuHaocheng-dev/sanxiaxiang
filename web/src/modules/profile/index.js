@@ -33,6 +33,12 @@ export default {
       meta: { title: '我的投稿' }
     },
     {
+      path: '/profile/admin/verify',
+      name: 'profile-admin-verify',
+      component: () => import('./VerifyReviewView.vue'),
+      meta: { title: '认证审核', requiresAuth: true }
+    },
+    {
       path: '/profile/admin/demands',
       name: 'profile-admin-demands',
       // 需求核实与内容审核共用同一道门，但判断对象不同，所以单独一页

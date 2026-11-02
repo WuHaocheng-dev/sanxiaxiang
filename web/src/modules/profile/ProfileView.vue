@@ -86,6 +86,21 @@ const roleCls = computed(() => {
   return isAdmin.value ? 'role-mod' : 'role-normal'
 })
 const nickname = computed(() => (auth.isAuthed ? (auth.user?.email || '萤火队员') : '未登录'))
+
+/* 身份认证状态：个人中心是用户唯一必然会来的地方，认证状态必须一眼可见，
+   否则用户不知道为什么发帖被拦。 */
+const verifyStatus = computed(() => auth.profile?.verifyStatus || 'none')
+const verifyLabel = computed(
+  () => ({ verified: '已认证', pending: '审核中', rejected: '未通过' }[verifyStatus.value] || '未认证')
+)
+const verifyClass = computed(() => `v-${verifyStatus.value}`)
+const verifySub = computed(() => {
+  if (!auth.isAuthed) return '登录后可认证在校身份'
+  if (verifyStatus.value === 'verified') return `${auth.profile?.school || '在校学生'} · 可发帖、建队、发需求`
+  if (verifyStatus.value === 'pending') return '材料已提交，通常 1 个工作日出结果'
+  if (verifyStatus.value === 'rejected') return '上次未通过，补充材料后可重新提交'
+  return '花一分钟核验在校身份，解锁发帖与建队'
+})
 const avatarLetter = computed(() => {
   const e = auth.user?.email || ''
   return e ? e.trim()[0].toUpperCase() : ''
@@ -266,6 +281,16 @@ function go(path) {
     <!-- 我的内容 -->
     <div class="block-title">我的内容</div>
     <div class="entries">
+      <div class="entry-card verify-entry" @click="go('/verify')">
+        <div class="entry-main">
+          <b>
+            身份认证
+            <span class="vbadge" :class="verifyClass">{{ verifyLabel }}</span>
+          </b>
+          <span class="entry-sub">{{ verifySub }}</span>
+        </div>
+        <ChevronRight :size="18" class="entry-arrow" />
+      </div>
       <div class="entry-card" @click="go('/teams/mine')">
         <div class="entry-main">
           <b>我的队伍</b>
@@ -569,6 +594,15 @@ function go(path) {
 
 /* 内容入口 */
 .entries { display: flex; flex-direction: column; gap: 10px; }
+.vbadge {
+  display: inline-block; margin-left: 6px; padding: 1px 7px;
+  border-radius: 999px; font-size: 11px; font-weight: 500; vertical-align: 1px;
+}
+.vbadge.v-verified { background: rgba(46, 90, 67, .12); color: var(--c-green); }
+.vbadge.v-pending { background: rgba(180, 130, 40, .14); color: #8A6212; }
+.vbadge.v-rejected, .vbadge.v-none { background: var(--c-red-soft); color: var(--c-red); }
+.verify-entry { border-color: rgba(46, 90, 67, .22); }
+
 .entry-card {
   background: var(--c-card); border-radius: 12px; padding: 16px;
   display: flex; align-items: center; cursor: pointer;

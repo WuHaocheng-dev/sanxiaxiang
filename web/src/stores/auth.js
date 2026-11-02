@@ -22,6 +22,11 @@ export const useAuthStore = defineStore('auth', {
   }),
   getters: {
     isAuthed: (s) => Boolean(s.user),
+    /**
+     * 写操作权限：是否通过校园认证。
+     * 演示模式放行，否则本地无 profile 时整个站会变成只读。
+     */
+    isVerified: (s) => (isRemoteMode ? s.profile?.verifyStatus === 'verified' : true),
     /** 审核权限：远端看 profiles.role；演示模式放行（演示数据无风险） */
     canReview: (s) => (isRemoteMode ? ['moderator', 'admin'].includes(s.profile?.role) : true),
     isAdmin: (s) => (isRemoteMode ? s.profile?.role === 'admin' : true),
@@ -86,7 +91,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('id, username, nickname, avatar_url, school, grade, identity, tags, bio, role')
+          .select('id, username, nickname, avatar_url, school, grade, identity, tags, bio, role, verify_status, verify_level')
           .eq('id', this.user.id)
           .maybeSingle()
         if (error) throw error
@@ -99,7 +104,9 @@ export const useAuthStore = defineStore('auth', {
               identity: data.identity || '',
               tags: Array.isArray(data.tags) ? data.tags : [],
               bio: data.bio || '',
-              role: data.role || 'user'
+              role: data.role || 'user',
+              verifyStatus: data.verify_status || 'none',
+              verifyLevel: data.verify_level || 'l1'
             }
           : null
       } catch (e) {

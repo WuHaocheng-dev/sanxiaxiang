@@ -15,6 +15,7 @@ import { AlertTriangle, Users, MapPin, Check, ArrowLeft } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import { useAuthStore } from '../../stores/auth.js'
 import { seasonOfDate } from '../../services/domains/teams.js'
+import VerifyBanner from '../../components/VerifyBanner.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -91,6 +92,14 @@ function validate() {
 
 async function submit() {
   submitError.value = ''
+  // 数据库层 teams 的 RLS 也要求 is_verified()；这里先给可读的提示
+  if (!auth.isVerified) {
+    submitError.value =
+      auth.profile?.verifyStatus === 'pending'
+        ? '认证审核中，通过后就能建队；填好的内容还在本页'
+        : '需要先完成校园认证才能建队，填好的内容还在本页'
+    return
+  }
   if (!validate()) return
   submitting.value = true
   try {
@@ -126,6 +135,12 @@ async function submit() {
     <button class="back-link" @click="router.back()"><ArrowLeft :size="15" /> 返回组队大厅</button>
     <h1 class="page-title">创建队伍</h1>
     <p class="page-sub">建完你就是队长。把队伍链接发给同学，他们点进来就能加入。</p>
+
+    <VerifyBanner
+      v-if="!auth.isVerified"
+      action="建队"
+      :pending="auth.profile?.verifyStatus === 'pending'"
+    />
 
     <p v-if="submitError" class="err-bar"><AlertTriangle :size="15" />{{ submitError }}</p>
 

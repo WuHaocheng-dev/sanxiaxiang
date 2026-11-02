@@ -18,6 +18,7 @@ import { compressImage, uploadImagesToStorage, LOCAL_COMPRESS_OPT, probeVideo, u
 import { useAuthStore } from '../../stores/auth.js'
 import { isRemoteMode } from '../../services/internal.js'
 import AuthPanel from '../../components/AuthPanel.vue'
+import VerifyBanner from '../../components/VerifyBanner.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -322,6 +323,15 @@ async function submit() {
     error.value = '请先登录：输入邮箱即可，无需注册密码'
     return
   }
+  // 数据库层也有闸门（posts 的 RLS 要求 is_verified），这里先给出人话提示，
+  // 否则用户会看到一条 "new row violates row-level security policy" 的天书。
+  if (!auth.isVerified) {
+    error.value =
+      auth.profile?.verifyStatus === 'pending'
+        ? '认证审核中，通过后就能发布；内容已自动存草稿'
+        : '需要先完成校园认证才能发帖，内容已自动存草稿'
+    return
+  }
   const t = title.value.trim()
   const c = content.value.trim()
   const tm = team.value.trim()
@@ -447,6 +457,12 @@ onUnmounted(() => {
         <span class="login-state">已登录：{{ auth.user?.email }}</span>
         <button class="link-btn" @click="auth.signOut()">退出</button>
       </div>
+
+      <VerifyBanner
+        v-if="auth.isAuthed && !auth.isVerified"
+        action="发帖"
+        :pending="auth.profile?.verifyStatus === 'pending'"
+      />
 
       <div class="card form">
         <!-- 从实践档案跳来提问：说清楚这是在问谁，否则用户会以为是普通发帖 -->

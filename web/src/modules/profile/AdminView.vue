@@ -293,6 +293,7 @@ async function batchApprove() {
         <h1 class="page-title">内容审核工作台</h1>
         <div class="head-right">
           <span class="count-chip">待审核 {{ items.filter((i) => !doneMap[rowKey(i)]).length }}</span>
+          <button class="btn btn-ghost" @click="router.push('/profile/admin/verify')">认证审核</button>
           <button class="btn btn-ghost verify-entry" @click="goVerify">需求核实</button>
           <button class="btn btn-ghost logout" @click="logout">退出</button>
         </div>
