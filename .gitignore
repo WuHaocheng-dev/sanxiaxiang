@@ -63,7 +63,9 @@ release-channel/**/*.blockmap
 web/screenshots/
 
 # 发布内容暂存目录（网页 + 安装包下载页，体积 200MB+，不入库）
-site/
+# 例外：下载页是手写源文件、不随构建生成，必须入库，否则换台机器就没了
+site/*
+!site/download.html
 
 # 构建清理残留与 vite 临时文件
 .dist-stale-*/

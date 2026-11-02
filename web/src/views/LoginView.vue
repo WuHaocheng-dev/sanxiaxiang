@@ -44,7 +44,7 @@ watch(() => auth.isAuthed, (v) => { if (v) afterLogin() }, { immediate: true })
         <BrandLogo :size="56" variant="full" animate />
         <h1 class="lg-title">登录后，你的实践就有了主页</h1>
         <p class="lg-sub">
-          邮箱只用于身份识别与投稿通知，<b>不会公开显示</b>。
+          邮箱只当账号名用，<b>不用去收信</b>，也不会公开显示。
         </p>
       </div>
 

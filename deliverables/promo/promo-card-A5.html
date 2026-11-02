@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>三下乡交流平台 · A5 宣传卡</title>
+<style>
+  @page { size: A5; margin: 0; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root{
+    --ink:#1c2b21; --muted:#6b7a70; --line:#e2e7e0;
+    --accent:#2f7a4d; --deep:#1f5537; --bg:#f7f8f5; --soft:#eaf4ed;
+  }
+  html, body { background:#cfd4cd; }
+  @media print { html, body { background:#fff; } }
+
+  #card{
+    width:148mm; height:210mm; background:var(--bg); color:var(--ink);
+    font-family:"Noto Sans SC","Microsoft YaHei",-apple-system,sans-serif;
+    position:relative; overflow:hidden;
+    padding:13mm 13mm 10mm; display:flex; flex-direction:column;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* 装饰：右上角淡绿光晕 + 顶部细线，纯几何不抢信息 */
+  #card::before{
+    content:""; position:absolute; width:118mm; height:118mm; border-radius:50%;
+    right:-46mm; top:-52mm; background:radial-gradient(circle at 50% 50%, #e4f0e8 0%, rgba(228,240,232,0) 70%);
+  }
+  #card::after{
+    content:""; position:absolute; left:0; top:0; width:100%; height:2.2mm;
+    background:linear-gradient(90deg, var(--accent) 0%, #67a97f 55%, #cfe3d6 100%);
+  }
+
+  .head{ display:flex; align-items:center; justify-content:space-between; position:relative; }
+  .brand{ display:flex; align-items:center; gap:2.4mm; }
+  .dot{ width:2.6mm; height:2.6mm; border-radius:50%; background:var(--accent); }
+  .brand b{ font-size:4.6mm; font-weight:700; letter-spacing:-.01em; }
+  .brand span{ font-size:3mm; color:var(--muted); margin-left:1mm; }
+  .org{ font-size:2.9mm; color:var(--muted); letter-spacing:.04em; }
+
+  h1{
+    font-family:"Noto Serif SC","Source Han Serif SC",serif;
+    font-size:11.4mm; line-height:1.42; font-weight:600; letter-spacing:-.02em;
+    margin-top:9mm; position:relative;
+  }
+  h1 em{ font-style:normal; color:var(--accent); }
+  .lede{
+    font-size:3.6mm; color:var(--muted); line-height:1.75; margin-top:5mm; position:relative;
+    padding-bottom:5.4mm; border-bottom:.3mm solid var(--line);
+  }
+
+  .feats{ margin-top:6.2mm; display:flex; flex-direction:column; gap:5mm; position:relative; }
+  .feat{ display:flex; gap:4mm; }
+  .num{
+    font-family:"Noto Serif SC",serif; font-size:3.4mm; font-weight:600; color:var(--accent);
+    border:.3mm solid #c4dbc9; background:#fff; border-radius:1.6mm;
+    width:8mm; height:8mm; flex:0 0 8mm; display:flex; align-items:center; justify-content:center;
+    letter-spacing:.02em;
+  }
+  .feat h2{ font-size:4.2mm; font-weight:600; letter-spacing:.01em; }
+  .feat p{ font-size:3.15mm; color:var(--muted); line-height:1.7; margin-top:.9mm; }
+
+  .qr-wrap{ margin-top:auto; padding-top:6mm; position:relative; }
+  .qr-card{
+    background:#fff; border:.3mm solid var(--line); border-radius:4mm;
+    padding:5.2mm 5.4mm; display:flex; align-items:center; gap:5.4mm;
+    box-shadow:0 1.2mm 4mm rgba(28,43,33,.05);
+  }
+  .qr-card img{ width:29mm; height:29mm; display:block; image-rendering:pixelated; }
+  .qr-txt{ flex:1; min-width:0; }
+  .qr-txt .big{ font-size:4mm; font-weight:700; letter-spacing:.01em; }
+  .qr-txt .big i{ font-style:normal; font-size:2.6mm; font-weight:500; color:var(--accent); background:var(--soft); padding:.6mm 1.6mm; border-radius:1.2mm; margin-left:1.6mm; vertical-align:.35mm; }
+  .qr-txt .hint{ font-size:2.9mm; color:var(--muted); margin-top:1mm; }
+  .urls{ margin-top:2.6mm; padding-top:2.4mm; border-top:.3mm dashed var(--line); }
+  .url{ font-family:"DejaVu Sans Mono",Consolas,monospace; font-size:2.5mm; color:var(--deep); word-break:break-all; line-height:1.6; }
+  .url b{ color:var(--muted); font-weight:400; margin-right:1mm; font-family:"Noto Sans SC",sans-serif; font-size:2.3mm; }
+
+  .foot{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-top:4.6mm; font-size:2.7mm; color:#9aa69d; letter-spacing:.02em;
+  }
+  .foot .sep{ color:#c9d3cc; margin:0 1.6mm; }
+</style>
+</head>
+<body>
+<div id="card">
+  <div class="head">
+    <div class="brand"><span class="dot"></span><b>三下乡交流平台</b><span>萤火·乡土青行</span></div>
+    <div class="org">全国大学生暑期社会实践</div>
+  </div>
+
+  <h1>下乡一趟，<br>别让成果<em>散在群里</em>。</h1>
+  <p class="lede">调研报告躺在网盘、宣传稿只剩截图、踩过的坑没人记下——下一届的同学，又从头再来一遍。</p>
+
+  <div class="feats">
+    <div class="feat">
+      <div class="num">01</div>
+      <div>
+        <h2>实践档案　看得见的前人路</h2>
+        <p>按地区、类型检索往届真实案例，调研报告、宣传稿、避坑清单一条条点开看，含小队联系方式与现场照片。</p>
+      </div>
+    </div>
+    <div class="feat">
+      <div class="num">02</div>
+      <div>
+        <h2>组队招募　缺谁喊一声</h2>
+        <p>缺队员、缺选题、缺实践地对接，发一条需求就有同路人找上来；也能围观别人的队伍在做什么。</p>
+      </div>
+    </div>
+    <div class="feat">
+      <div class="num">03</div>
+      <div>
+        <h2>经验问答　问一句，有人答</h2>
+        <p>从行前立项到结项答辩，经费、安全、宣传投稿的实操问题，都由真正做过的人回答。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="qr-wrap">
+    <div class="qr-card">
+      <img src="assets/qr-main.png" alt="扫码打开三下乡交流平台">
+      <div class="qr-txt">
+        <div class="big">扫码即用，免安装<i>推荐</i></div>
+        <div class="hint">手机、电脑同一个账号，作品与档案云端同步。</div>
+        <div class="urls">
+          <div class="url"><b>网页版</b>sanxiaxiang-team.pages.dev</div>
+          <div class="url"><b>装客户端</b>sanxiaxiang-team.pages.dev/download</div>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <div>Windows<span class="sep">·</span>Android<span class="sep">·</span>网页版</div>
+      <div>v1.2.3</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

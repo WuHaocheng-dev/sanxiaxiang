@@ -6,8 +6,8 @@
  * - 图片验证码：本地生成的算式 SVG，拦一拦脚本滥用（真正的防线在 Supabase 服务端）。
  * - 演示模式（未配置 .env）：一键进入演示身份。
  */
-import { ref, computed, onBeforeUnmount, watch } from 'vue'
-import { Lock, UserRound, RotateCcw } from 'lucide-vue-next'
+import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { Lock, UserRound, RotateCcw, Eye, EyeOff } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth.js'
 import { isRemoteMode } from '../services/internal.js'
 import bus from '../utils/bus.js'
@@ -20,7 +20,7 @@ const auth = useAuthStore()
 const mode = ref('login') // 'login' | 'register' | 'reset'
 const email = ref('')
 const password = ref('')
-const password2 = ref('')
+const showPw = ref(false)   // 注册默认明文（少一次「再输一遍」），登录默认密文
 const captchaInput = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -71,14 +71,42 @@ function captchaOk() {
 }
 refreshCaptcha()
 
+/* ---------- 邮箱输入减负 ----------
+ * 学生最常用 QQ 邮箱，但很多人记不住自己邮箱全称，只会输一串 QQ 号。
+ * 这里不擅自改写用户输入（学号、自定义域名都可能被误伤），只在「没打 @」时
+ * 给一个可点的补全建议，点一下才补 —— 零猜测成本，也零误改风险。
+ */
+const SUFFIXES = ['@qq.com', '@163.com', '@126.com']
+const emailBare = computed(() => {
+  const v = email.value.trim()
+  return v && !v.includes('@') ? v : ''
+})
+const qqSuggestion = computed(() => (/^\d{5,12}$/.test(emailBare.value) ? `${emailBare.value}@qq.com` : ''))
+function applySuffix(suffix) {
+  if (!emailBare.value) return
+  email.value = emailBare.value + suffix
+}
+
+const LS_LAST_EMAIL = 'sx:last-email'
+onMounted(() => {
+  if (email.value) return
+  try {
+    const last = localStorage.getItem(LS_LAST_EMAIL)
+    if (last && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(last)) email.value = last
+  } catch { /* 隐私模式下 localStorage 可能不可用 */ }
+})
+function rememberEmail() {
+  try { localStorage.setItem(LS_LAST_EMAIL, email.value.trim()) } catch { /* 忽略 */ }
+}
+
 const pwOk = computed(() => password.value.length >= 8)
-const pwSame = computed(() => password.value === password2.value)
+/** 登录不校验图片验证码：它是本地 SVG，脚本可绕过，挡不住任何真实攻击，却会拦掉真用户 */
 const canSubmit = computed(() => {
   if (busy.value) return false
   if (mode.value === 'reset') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) return false
-  if (mode.value === 'register') return pwOk.value && pwSame.value && captchaOk()
-  return password.value.length > 0 && captchaOk()
+  if (mode.value === 'register') return pwOk.value && captchaOk()
+  return password.value.length > 0
 })
 
 /* ---------- 备用通道：邮箱验证码/链接 ---------- */
@@ -138,7 +166,7 @@ async function verifyAlt() {
 async function submit() {
   error.value = ''
   notice.value = ''
-  if (!captchaOk() && mode.value !== 'reset') {
+  if (mode.value === 'register' && !captchaOk()) {
     error.value = '图片验证码不对，看不清可点图换一张'
     refreshCaptcha()
     return
@@ -148,11 +176,13 @@ async function submit() {
     if (mode.value === 'register') {
       const res = await auth.signUpWithEmail(email.value, password.value)
       if (res.demo) { bus.emit('notify', '演示身份已登录'); emit('done'); return }
+      rememberEmail()
       bus.emit('notify', '注册成功，已自动登录')
       emit('done')
     } else if (mode.value === 'login') {
       const res = await auth.signInWithPassword(email.value, password.value)
       if (res.demo) { bus.emit('notify', '演示身份已登录'); emit('done'); return }
+      rememberEmail()
       bus.emit('notify', '登录成功')
       emit('done')
     } else {
@@ -171,6 +201,7 @@ function switchMode(m) {
   mode.value = m
   error.value = ''
   notice.value = ''
+  showPw.value = m === 'register'
   refreshCaptcha()
 }
 watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
@@ -187,10 +218,10 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
 
     <template v-if="!altOpen">
       <p v-if="mode === 'login'" class="auth-note">
-        输入注册过的邮箱和密码即可，<b>不再需要收邮件</b>。仅用于身份标识与投稿管理，不会公开。
+        邮箱 + 密码直接进，<b>不用去收信</b>。邮箱只当账号名，不会公开显示。
       </p>
       <p v-else-if="mode === 'register'" class="auth-note">
-        设一个<b>至少 8 位</b>的密码，注册完直接进平台——不发确认邮件，不限次数。
+        邮箱只当<b>账号名</b>：注册完直接进，<b>不用收邮件</b>；只有忘了密码才靠它找回。
       </p>
       <p v-else class="auth-note">
         输入注册邮箱，我们会发一封<b>重置密码</b>的邮件（每小时限 2 封，其他操作均不限）。
@@ -208,34 +239,45 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
           @keyup.enter="submit"
         />
       </label>
+      <!-- 没打 @ 时给补全建议：QQ 号可直接点成完整邮箱，其余给常用后缀 -->
+      <div v-if="mode !== 'reset' && emailBare" class="suffix-row">
+        <span class="suffix-label">补全</span>
+        <button
+          v-for="s in SUFFIXES"
+          :key="s"
+          type="button"
+          class="suffix-chip"
+          @click="applySuffix(s)"
+        >{{ qqSuggestion && s === '@qq.com' ? qqSuggestion : s }}</button>
+      </div>
 
       <template v-if="mode !== 'reset'">
-        <label class="fld">
+        <label class="fld has-eye">
           <Lock :size="16" class="fld-ic" />
           <input
             v-model="password"
             class="auth-input"
-            :type="mode === 'register' ? 'text' : 'password'"
+            :type="showPw ? 'text' : 'password'"
             :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
             placeholder="密码（至少 8 位）"
             @keyup.enter="submit"
           />
+          <button
+            type="button"
+            class="pw-eye"
+            :aria-label="showPw ? '隐藏密码' : '显示密码'"
+            :title="showPw ? '隐藏密码' : '显示密码'"
+            @click.prevent.stop="showPw = !showPw"
+          >
+            <EyeOff v-if="showPw" :size="16" />
+            <Eye v-else :size="16" />
+          </button>
         </label>
         <p v-if="mode === 'register' && password" class="pw-hint" :class="{ bad: !pwOk }">
-          {{ pwOk ? '✓ 密码长度合格' : '还差一点：至少 8 位' }}
+          {{ pwOk ? '✓ 够长了，记住它就行' : '还差一点：至少 8 位' }}
         </p>
-        <input
-          v-if="mode === 'register'"
-          v-model="password2"
-          class="auth-input"
-          type="text"
-          autocomplete="new-password"
-          placeholder="再输一遍密码"
-          @keyup.enter="submit"
-        />
-        <p v-if="mode === 'register' && password2 && !pwSame" class="pw-hint bad">两次输入的密码不一致</p>
 
-        <div class="cap-row">
+        <div v-if="mode === 'register'" class="cap-row">
           <img
             class="cap-img"
             :src="captchaSrc"
@@ -267,9 +309,9 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
 
       <p v-if="!isRemoteMode" class="auth-note subtle">当前是演示模式：任意邮箱+密码即可进入演示身份。</p>
       <p class="auth-note subtle">
-        老账号只用过邮件验证码登录、没设过密码？
-        <button class="link-btn" @click="altOpen = true">用邮箱验证码登录</button>（每小时限 2 封），
-        登录后到「我的 → 账号安全」设个密码，以后就不用收邮件了。
+        以前只用邮件链接登录、没设过密码？
+        <button class="link-btn" @click="altOpen = true">用邮箱验证码登录</button>，
+        进去后到「我的 → 账号安全」设个密码，以后就不用收信了。
       </p>
     </template>
 
@@ -347,6 +389,21 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
   color: var(--c-text-mute); pointer-events: none;
 }
 .fld .auth-input { padding-left: 36px; }
+.fld.has-eye .auth-input { padding-right: 42px; }
+.pw-eye {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  border: none; background: transparent; color: var(--c-text-mute); cursor: pointer; border-radius: 6px;
+}
+.pw-eye:hover { color: var(--c-text); background: rgba(0,0,0,.04); }
+.suffix-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: -2px 0 0; }
+.suffix-label { font-size: 12px; color: var(--c-text-mute); }
+.suffix-chip {
+  font: inherit; font-size: 12px; line-height: 1; padding: 7px 10px; border-radius: 999px;
+  border: 1px dashed var(--c-line); background: transparent; color: var(--c-text-soft);
+  cursor: pointer; transition: all .15s;
+}
+.suffix-chip:hover { border-style: solid; border-color: var(--c-green, #2E6B4F); color: var(--c-green, #2E6B4F); background: rgba(46,107,79,.06); }
 .auth-input {
   width: 100%; min-height: 46px; padding: 0 12px; font-size: 15px;
   border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-bg);
