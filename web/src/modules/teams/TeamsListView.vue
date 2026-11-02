@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { CalendarDays, Pin, Check } from 'lucide-vue-next'
+import { CalendarDays, Pin, Check, Plus } from 'lucide-vue-next'
 import api from '../../services/api.js'
 
 const all = ref([])
@@ -40,7 +40,7 @@ const list = computed(() => {
 
 onMounted(async () => {
   all.value = await api.getTeams()
-  joinedIds.value = api.getJoinedTeamIds()
+  joinedIds.value = await api.getMyTeamIds()
   loading.value = false
 })
 
@@ -82,7 +82,10 @@ const STATUS_STYLE = {
   <div class="container page">
     <div class="page-head">
       <h1 class="page-title">组队大厅</h1>
-      <router-link to="/teams/calendar" class="cal-link"><CalendarDays :size="14" class="inline-ic" />活动日历</router-link>
+      <div class="head-actions">
+        <router-link to="/teams/new" class="create-link"><Plus :size="14" />创建队伍</router-link>
+        <router-link to="/teams/calendar" class="cal-link"><CalendarDays :size="14" class="inline-ic" />活动日历</router-link>
+      </div>
     </div>
     <p class="page-sub">点对点对接：找队友、找队伍、找过来人。平台不做审批，只做连接。</p>
 
@@ -126,7 +129,9 @@ const STATUS_STYLE = {
     </div>
 
     <p v-if="loading" class="card state-line">加载中…</p>
-    <p v-else-if="list.length === 0" class="card state-line">暂无符合条件的队伍，换个筛选条件试试。</p>
+    <p v-else-if="list.length === 0" class="card state-line">
+      暂无符合条件的队伍。<router-link to="/teams/new" class="inline-link">自己建一支 →</router-link>
+    </p>
 
     <!-- 队伍卡片列表 -->
     <div v-else class="team-grid">
@@ -175,6 +180,15 @@ const STATUS_STYLE = {
   transition: border-color 0.16s ease, color 0.16s ease;
 }
 .cal-link:hover { border-color: var(--ink-5); color: var(--ink-1); text-decoration: none; }
+.head-actions { display: flex; align-items: center; gap: 8px; }
+.create-link {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 13.5px; white-space: nowrap; padding: 8px 14px;
+  border-radius: 999px; background: var(--c-red); color: #fff;
+  transition: background 0.16s ease;
+}
+.create-link:hover { background: var(--c-red-dark); color: #fff; text-decoration: none; }
+.inline-link { color: var(--c-red); }
 .cal-link svg { color: var(--ink-4); }
 .page-sub { font-size: 13px; color: var(--c-text-soft); margin: 8px 0 16px; }
 

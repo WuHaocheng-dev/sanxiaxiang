@@ -86,7 +86,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('id, username, nickname, avatar_url, school, grade, identity, tags, role')
+          .select('id, username, nickname, avatar_url, school, grade, identity, tags, bio, role')
           .eq('id', this.user.id)
           .maybeSingle()
         if (error) throw error
@@ -98,6 +98,7 @@ export const useAuthStore = defineStore('auth', {
               grade: data.grade || '',
               identity: data.identity || '',
               tags: Array.isArray(data.tags) ? data.tags : [],
+              bio: data.bio || '',
               role: data.role || 'user'
             }
           : null
@@ -118,28 +119,41 @@ export const useAuthStore = defineStore('auth', {
         nickname: String(patch.nickname ?? this.profile?.nickname ?? '').trim().slice(0, 20),
         school: String(patch.school ?? this.profile?.school ?? '').trim().slice(0, 40),
         grade: String(patch.grade ?? this.profile?.grade ?? '').trim().slice(0, 20),
-        identity: String(patch.identity ?? this.profile?.identity ?? '').trim().slice(0, 20),
+        // identity 有 CHECK 约束（枚举值或 NULL），空字符串会整单被拒 → 转成 null
+        identity: String(patch.identity ?? this.profile?.identity ?? '').trim().slice(0, 20) || null,
         tags: Array.isArray(patch.tags) ? patch.tags.slice(0, 6) : (this.profile?.tags || []),
         role: this.profile?.role || 'user',
-        avatar_url: this.profile?.avatar_url || ''
+        avatar_url: patch.avatar_url ?? this.profile?.avatar_url ?? '',
+        bio: String(patch.bio ?? this.profile?.bio ?? '').trim().slice(0, 200)
       }
       this.profile = next
       try { localStorage.setItem(LS_PROFILE, JSON.stringify(next)) } catch { /* 忽略 */ }
       // 未登录也能先填（提交前会被路由守卫拦去登录），不要在这里抛错
       if (!isRemoteMode || !this.user?.id) return next
-      try {
-        const { error } = await supabase
-          .from('profiles')
-          .upsert({
-            id: this.user.id,
-            nickname: next.nickname,
-            username: next.nickname,
-            school: next.school,
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'id' })
-        if (error) throw error
-      } catch (e) {
-        console.warn('[auth] 资料写库失败（已本地兜底）', e)
+
+      // 只写白名单列：profiles 做了列级授权，多带一列（role/updated_at）会整单 403。
+      const row = {
+        nickname: next.nickname,
+        username: next.nickname,
+        school: next.school,
+        grade: next.grade,
+        identity: next.identity,
+        tags: next.tags,
+        bio: next.bio,
+        avatar_url: next.avatar_url
+      }
+      const { error } = await supabase.from('profiles').update(row).eq('id', this.user.id)
+      if (error) {
+        // 行不存在（触发器没跑）：退回插入
+        if (error.code === 'PGRST116' || error.code === 'PGRST202') {
+          const { error: insErr } = await supabase
+            .from('profiles')
+            .insert({ id: this.user.id, ...row })
+          if (insErr) throw insErr
+        } else {
+          // 以前这里吞掉异常 → 用户点了保存没反应，以为「改不了名字」
+          throw new Error(error.message || '保存失败，请稍后重试')
+        }
       }
       return next
     },

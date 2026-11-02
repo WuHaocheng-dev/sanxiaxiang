@@ -145,9 +145,23 @@ function behaviorWeights() {
 
 /**
  * 请求定位 → 换算省级代码（最近质心近似）。
- * 用户拒绝或超时不报错，返回 null；调用方应提供「手动选省」兜底。
+ *
+ * 三级降级，任何一步失败都不报错、只往下走：
+ *   ① GPS / 系统定位（navigator.geolocation）—— 最准，但国内桌面浏览器依赖 Google 服务，经常直接超时
+ *   ② 边缘粗定位（/api/geo，Cloudflare 按请求来源换算到省）—— 覆盖 ① 失败的全部场景
+ *   ③ 返回 null，由调用方引导「手动选省」
+ * 无论哪一级，最终只保留省份，不存经纬度。
  */
-export function requestGeo(timeoutMs = 8000) {
+export async function requestGeo(timeoutMs = 6000) {
+  const gps = await gpsOnce(timeoutMs)
+  if (gps) return gps
+  const net = await networkGeo()
+  if (net) return net
+  return null
+}
+
+/** ① 系统定位：成功则写缓存，失败/超时/拒绝一律返回 null */
+function gpsOnce(timeoutMs = 6000) {
   if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null)
   return new Promise((resolve) => {
     let settled = false
@@ -156,32 +170,63 @@ export function requestGeo(timeoutMs = 8000) {
       settled = true
       resolve(v)
     }
-    setTimeout(() => done(null), timeoutMs)
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const { latitude, longitude } = pos.coords || {}
-        if (typeof latitude !== 'number' || typeof longitude !== 'number') return done(null)
-        let best = null
-        let bestD = Infinity
-        for (const [code, name, la, lo] of PROVINCE_CENTROIDS) {
-          // 平面近似：纬度差按 111km/度，经度差按 111km×cos(纬度)
-          const dx = (longitude - lo) * 111 * Math.cos((latitude * Math.PI) / 180)
-          const dy = (latitude - la) * 111
-          const d = dx * dx + dy * dy
-          if (d < bestD) {
-            bestD = d
-            best = { code, name }
+    // 浏览器自己也有 timeout，但部分 WebView 不遵守，这里再加一道保险
+    setTimeout(() => done(null), timeoutMs + 500)
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords || {}
+          if (typeof latitude !== 'number' || typeof longitude !== 'number') return done(null)
+          let best = null
+          let bestD = Infinity
+          for (const [code, name, la, lo] of PROVINCE_CENTROIDS) {
+            // 平面近似：纬度差按 111km/度，经度差按 111km×cos(纬度)
+            const dx = (longitude - lo) * 111 * Math.cos((latitude * Math.PI) / 180)
+            const dy = (latitude - la) * 111
+            const d = dx * dx + dy * dy
+            if (d < bestD) {
+              bestD = d
+              best = { code, name }
+            }
           }
-        }
-        if (!best) return done(null)
-        const geo = { province: norm2(best.code), provinceName: best.name, source: 'gps', ts: Date.now() }
-        writeJSON(LS_GEO, geo)
-        done(geo)
-      },
-      () => done(null),
-      { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: 600000 }
-    )
+          if (!best) return done(null)
+          const geo = { province: norm2(best.code), provinceName: best.name, source: 'gps', ts: Date.now() }
+          writeJSON(LS_GEO, geo)
+          done(geo)
+        },
+        () => done(null),
+        { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: 600000 }
+      )
+    } catch {
+      done(null)
+    }
   })
+}
+
+/**
+ * ② 边缘粗定位：只问「我这个省」，请求体不带任何参数，服务端不落 IP。
+ * 失败（离线 / 本地 dev / 境外）静默返回 null。
+ */
+async function networkGeo() {
+  try {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 4000)
+    const res = await fetch('/api/geo', { signal: ctrl.signal, headers: { accept: 'application/json' } })
+    clearTimeout(timer)
+    if (!res.ok) return null
+    const data = await res.json()
+    if (!data?.ok || !data.provinceName) return null
+    const geo = {
+      province: norm2(data.province || ''),
+      provinceName: data.provinceName,
+      source: 'network',
+      ts: Date.now()
+    }
+    writeJSON(LS_GEO, geo)
+    return geo
+  } catch {
+    return null
+  }
 }
 
 export function getGeo() {

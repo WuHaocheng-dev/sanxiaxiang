@@ -12,7 +12,7 @@ import bus from '../utils/bus.js'
 // 说明：刻意不把 /forum/new、/practices/new 放进守卫——投稿页内联登录面板比"拦到登录页
 //      再跳回来"体验更好，且丢失草稿的风险更低。真正的需求登录时机是「点提交」，
 //      由各页面自行判断（AuthPanel 内联完成）。这里只拦真正的个人中心类路径。
-const AUTH_REQUIRED = ['/profile/my-posts', '/profile/settings', '/teams/mine']
+const AUTH_REQUIRED = ['/profile/my-posts', '/profile/settings', '/profile/edit', '/teams/mine', '/teams/new']
 // 审核台：必须是 profiles.role in (moderator, admin)
 const REVIEWER_REQUIRED = ['/review', '/admin']
 

@@ -22,6 +22,12 @@ export default {
       meta: { title: '活动日历' }
     },
     {
+      path: '/teams/new',
+      name: 'team-create',
+      component: () => import('./TeamCreateView.vue'),
+      meta: { title: '创建队伍', requiresAuth: true }
+    },
+    {
       path: '/teams/:id',
       name: 'team-detail',
       component: () => import('./TeamDetailView.vue'),

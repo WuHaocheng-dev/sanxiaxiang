@@ -15,6 +15,12 @@ export default {
       meta: { title: '个人中心' }
     },
     {
+      path: '/profile/edit',
+      name: 'profile-edit',
+      component: () => import('./ProfileEditView.vue'),
+      meta: { title: '编辑资料', requiresAuth: true }
+    },
+    {
       path: '/profile/report',
       name: 'profile-report',
       component: () => import('./ReportView.vue'),

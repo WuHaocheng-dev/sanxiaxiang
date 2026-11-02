@@ -180,7 +180,7 @@ const toneClass = (s) => `mt-${matchTone(s)}`
       <div>
         <h1 class="page-title">乡约计划</h1>
         <p class="page-sub">
-          村里有什么活、缺什么人，直接写在这儿。队伍看清楚了再报名，不用托关系找联系人。
+          把乡村的真实需求，变成一支队伍的具体任务。需求公开、条件透明，看得明白再决定。
         </p>
       </div>
       <div class="head-side">

@@ -1,28 +1,98 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Lightbulb, Check, UserPlus, UserCheck, MessageCircle } from 'lucide-vue-next'
+import { Lightbulb, Check, UserPlus, UserCheck, MessageCircle, Link2, Crown, UserMinus, Loader2 } from 'lucide-vue-next'
 import api from '../../services/api.js'
+import { useAuthStore } from '../../stores/auth.js'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const team = ref(null)
 const loading = ref(true)
 const joined = ref(false)
 const joining = ref(false)
+const myRole = ref(null)
+const busyMember = ref('')
 const consultText = ref('')
 const consultTicket = ref('')
 const following = ref(false)
 const followPulse = ref(false)
+const inviteCopied = ref(false)
+
+const isLeader = computed(() => myRole.value === 'leader')
+const isMember = computed(() => Boolean(myRole.value))
+const inviteLink = computed(() =>
+  typeof location !== 'undefined' ? `${location.origin}/teams/${route.params.id}` : ''
+)
+const roleLabel = (r) => ({ leader: '队长', co_leader: '副队长', member: '队员' }[r] || '队员')
 
 onMounted(async () => {
-  team.value = await api.getTeam(route.params.id)
-  joined.value = api.isJoined(route.params.id)
-  if (team.value) {
-    following.value = await api.isFollowing({ name: team.value.name, school: team.value.school })
-  }
+  await load()
   loading.value = false
 })
+
+async function load() {
+  team.value = await api.getTeam(route.params.id)
+  if (!team.value) return
+  myRole.value = await api.myRoleIn(route.params.id).catch(() => null)
+  joined.value = Boolean(myRole.value) || api.isJoined(route.params.id)
+  following.value = await api.isFollowing({ name: team.value.name, school: team.value.school })
+}
+
+async function copyInvite() {
+  const text = `来加入我们队「${team.value.name}」：${inviteLink.value}`
+  try {
+    await navigator.clipboard.writeText(text)
+    inviteCopied.value = true
+    setTimeout(() => (inviteCopied.value = false), 2200)
+  } catch {
+    // 非安全上下文 / 拒绝授权时退回手动复制
+    window.prompt('复制这段发给同学：', text)
+  }
+}
+
+async function changeRole(member, role) {
+  if (busyMember.value) return
+  busyMember.value = member.userId
+  const res = await api.setMemberRole(team.value.id, member.userId, role)
+  busyMember.value = ''
+  if (!res?.ok) {
+    ticket.value = res?.message || '操作失败'
+    setTimeout(() => (ticket.value = ''), 3000)
+    return
+  }
+  await load()
+}
+
+async function removeMember(member) {
+  if (busyMember.value) return
+  if (!window.confirm(`把「${member.name}」移出队伍？`)) return
+  busyMember.value = member.userId
+  const res = await api.removeMember(team.value.id, member.userId)
+  busyMember.value = ''
+  if (!res?.ok) {
+    ticket.value = res?.message || '操作失败'
+    setTimeout(() => (ticket.value = ''), 3000)
+    return
+  }
+  await load()
+}
+
+async function leave() {
+  if (!window.confirm('确认退出这支队伍？')) return
+  const res = await api.leaveTeam(team.value.id)
+  if (!res?.ok) {
+    ticket.value = res?.message || '退出失败'
+    setTimeout(() => (ticket.value = ''), 3200)
+    return
+  }
+  joined.value = false
+  myRole.value = null
+  await load()
+  ticket.value = '已退出队伍'
+  setTimeout(() => (ticket.value = ''), 2600)
+}
 
 async function toggleFollow() {
   const res = await api.toggleFollow({ name: team.value.name, school: team.value.school })
@@ -49,8 +119,10 @@ async function join() {
     return
   }
   joined.value = true
+  myRole.value = 'member'
   ticket.value = res.message
   setTimeout(() => (ticket.value = ''), 2600)
+  load()
 }
 const ticket = ref('')
 
@@ -115,26 +187,63 @@ async function sendConsult() {
         </div>
       </div>
 
+      <!-- 队长专属：邀请队友。同队的人「聚不到一起」多半是不知道入口，
+           把链接直接做成可复制的按钮，比让他们自己找队伍页更有效。 -->
+      <div v-if="isLeader" class="card invite-card">
+        <h2 class="block-title"><Link2 :size="16" class="h-ic" />邀请队友</h2>
+        <p class="invite-tip">把链接发到班群或宿舍群，同学点进来就能看到队伍信息并加入，不用你手动拉人。</p>
+        <div class="invite-row">
+          <input class="invite-input" :value="inviteLink" readonly @focus="$event.target.select()" />
+          <button class="btn invite-btn" @click="copyInvite">
+            <Check v-if="inviteCopied" :size="14" />{{ inviteCopied ? '已复制' : '复制' }}
+          </button>
+        </div>
+      </div>
+
       <div class="card">
-        <h2 class="block-title">成员名单（{{ team.members.length }}）</h2>
+        <h2 class="block-title">成员名单（{{ team.members.length }}<template v-if="team.maxMembers"> / 限 {{ team.maxMembers }} 人</template>）</h2>
         <ul class="member-list">
-          <li v-for="(m, i) in team.members" :key="i">
-            <span class="avatar">{{ m.name.slice(0, 1) }}</span>
+          <li v-for="m in team.members" :key="m.userId || m.name">
+            <span class="avatar">
+              <img v-if="m.avatar" :src="m.avatar" alt="" />
+              <template v-else>{{ m.name.slice(0, 1) }}</template>
+            </span>
             <span class="m-name">{{ m.name }}</span>
-            <span class="m-role">{{ m.role }}</span>
+            <span class="m-role" :class="{ 'm-leader': m.rawRole === 'leader' }">
+              <Crown v-if="m.rawRole === 'leader'" :size="12" />{{ m.role }}
+            </span>
+            <span v-if="isLeader && m.rawRole !== 'leader'" class="m-ops">
+              <button
+                class="mini-btn"
+                :disabled="busyMember === m.userId"
+                @click="changeRole(m, m.rawRole === 'co_leader' ? 'member' : 'co_leader')"
+              >{{ m.rawRole === 'co_leader' ? '取消副队' : '设为副队' }}</button>
+              <button class="mini-btn danger" :disabled="busyMember === m.userId" @click="removeMember(m)">
+                <UserMinus :size="12" />移出
+              </button>
+            </span>
           </li>
         </ul>
+        <p v-if="!team.members.length" class="empty-members">还没有队员，把上面的邀请链接发出去吧。</p>
       </div>
 
       <!-- 移动端拇指热区：固定底部主操作 -->
       <div class="thumb-bar">
-        <button
-          class="btn thumb-btn"
-          v-if="!joined"
-          :disabled="joining || team.status === '已满员' || team.status === '已结项'"
-          @click="join"
-        >{{ joining ? '发送中…' : '申请加入这支队伍' }}</button>
-        <button v-else class="btn thumb-btn" disabled><Check :size="14" />申请已发送</button>
+        <template v-if="isLeader">
+          <button class="btn thumb-btn" @click="copyInvite">
+            <Link2 :size="14" />{{ inviteCopied ? '链接已复制' : '邀请队友' }}
+          </button>
+        </template>
+        <template v-else-if="isMember">
+          <button class="btn thumb-btn ghost" @click="leave"><UserMinus :size="14" />退出队伍</button>
+        </template>
+        <template v-else>
+          <button
+            class="btn thumb-btn"
+            :disabled="joining || team.status === '已满员' || team.status === '已结项'"
+            @click="join"
+          >{{ joining ? '发送中…' : '加入这支队伍' }}</button>
+        </template>
       </div>
     </template>
 
@@ -188,6 +297,24 @@ async function sendConsult() {
 
 .block-title { font-size: 17px; margin: 0 0 12px; }
 .member-list { list-style: none; margin: 0; padding: 0; }
+.invite-card { border: 1px dashed var(--c-red); }
+.invite-tip { font-size: 13px; color: var(--c-text-soft); margin: 0 0 10px; line-height: 1.6; }
+.invite-row { display: flex; gap: 8px; }
+.invite-input {
+  flex: 1; min-width: 0; border: 1px solid var(--c-line); border-radius: 8px;
+  padding: 9px 10px; font-size: 12.5px; color: var(--c-text-soft); background: var(--c-fill);
+}
+.invite-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; }
+.m-leader { color: var(--c-red); font-weight: 600; }
+.m-ops { margin-left: auto; display: flex; gap: 6px; }
+.mini-btn {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 12px; padding: 4px 8px; border-radius: 6px;
+  border: 1px solid var(--c-line); background: var(--c-card); color: var(--c-text-soft); cursor: pointer;
+}
+.mini-btn.danger { color: var(--c-red); border-color: var(--c-red-soft); }
+.empty-members { font-size: 13px; color: var(--c-text-mute); margin: 8px 0 0; }
+.thumb-btn.ghost { background: var(--c-card); color: var(--c-text-soft); border: 1px solid var(--c-line); }
 .member-list li {
   display: flex; align-items: center; gap: 10px; padding: 10px 0;
   border-bottom: 1px solid var(--c-line); min-height: 44px;

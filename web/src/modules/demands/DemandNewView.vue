@@ -216,7 +216,7 @@ const typeInfo = (v) => typeMeta(v)
       <header class="head">
         <h1 class="title">发布一条需求</h1>
         <p class="intro">
-          把村里缺的人、要办的事写清楚，队伍看着就能判断能不能接。
+          需要几个人、做什么、时间多久、能提供什么支持——写清楚这四件事，队伍就能直接判断能不能接。
           免费发布，核实单位信息后展示。
         </p>
       </header>

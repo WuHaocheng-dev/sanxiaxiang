@@ -378,6 +378,75 @@ async function main() {
       .toFile(path.join(PUBLIC, name))
     console.log(name, size)
   }
+
+  // 6) Android 启动器图标（mipmap 全密度）。
+  //    之前这一步不存在：PWA/桌面图标是品牌红，APK 里的启动器图标却还是
+  //    Capacitor 脚手架的青绿色默认图 —— 用户说的「图标和界面颜色不符」就是它。
+  //    三类产物：
+  //      ic_launcher.png          方形（API<26 的启动器直接用）
+  //      ic_launcher_round.png    圆形遮罩版
+  //      ic_launcher_foreground.png  自适应图标前景：透明底 + 安全圆内的徽标元素
+  //    自适应图标的背景是 drawable/ic_launcher_background.xml 的品牌红渐变。
+  const ANDROID_RES = path.resolve(WEB, 'android/app/src/main/res')
+  const MIPMAP = [
+    ['mipmap-mdpi', 48, 108],
+    ['mipmap-hdpi', 72, 162],
+    ['mipmap-xhdpi', 96, 216],
+    ['mipmap-xxhdpi', 144, 324],
+    ['mipmap-xxxhdpi', 192, 432]
+  ]
+
+  // 前景元素画在 108×108 视窗的安全圆（半径 33，圆心 54,54）内，
+  // 否则圆形/水滴遮罩会切掉田埂的两端 —— 这是自适应图标最常见的翻车点。
+  const svgForeground = () => `
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+    <defs>${defs('a')}</defs>
+    <path d="M31 72 h46 v7 h-46 z" fill="url(#a-land)" opacity="0.95"/>
+    <path d="M36 62 h36 v7 h-36 z" fill="url(#a-land)" opacity="0.76"/>
+    <path d="M41 52 h26 v7 h-26 z" fill="url(#a-land)" opacity="0.58"/>
+    <path d="M54 52 v-6" stroke="${CREAM}" stroke-width="2.4" stroke-linecap="round" opacity="0.92"/>
+    <path d="M54 45.6 c-4.2 0 -5.9 -2.5 -5.9 -5.1 4 0 5.9 2.3 5.9 5.1 z" fill="${CREAM}" opacity="0.92"/>
+    <path d="M54 47.8 c4.2 0 6.2 -2.8 6.2 -5.6 -4.3 0 -6.2 2.5 -6.2 5.6 z" fill="${CREAM}" opacity="0.72"/>
+    <circle cx="70" cy="38" r="12" fill="url(#a-halo)"/>
+    <circle cx="70" cy="38" r="4.4" fill="${GOLD}"/>
+    <circle cx="70" cy="38" r="1.8" fill="#FFF6E6"/>
+  </svg>`
+
+  const circleMask = (size) => {
+    const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
+      <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="#fff"/></svg>`
+    return maskSvg
+  }
+
+  for (const [dir, size, fgSize] of MIPMAP) {
+    const outDir = path.join(ANDROID_RES, dir)
+    fs.mkdirSync(outDir, { recursive: true })
+
+    // 方形：整块品牌方印
+    await sharp(Buffer.from(svgFull()), { density: 900 })
+      .resize(size, size, { kernel: 'lanczos3' })
+      .png()
+      .toFile(path.join(outDir, 'ic_launcher.png'))
+
+    // 圆形：方印裁圆
+    const platePng = await sharp(Buffer.from(svgFull()), { density: 900 })
+      .resize(size, size, { kernel: 'lanczos3' })
+      .png()
+      .toBuffer()
+    const mask = await sharp(Buffer.from(circleMask(size))).resize(size, size).png().toBuffer()
+    await sharp(platePng)
+      .composite([{ input: mask, blend: 'dest-in' }])
+      .png()
+      .toFile(path.join(outDir, 'ic_launcher_round.png'))
+
+    // 自适应前景：透明底，内容只在安全圆内
+    await sharp(Buffer.from(svgForeground()), { density: 900 })
+      .resize(fgSize, fgSize, { kernel: 'lanczos3' })
+      .png()
+      .toFile(path.join(outDir, 'ic_launcher_foreground.png'))
+
+    console.log('android', dir, size)
+  }
 }
 
 main().catch((e) => {

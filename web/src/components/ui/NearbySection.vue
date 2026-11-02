@@ -49,7 +49,7 @@ const near = computed(() => rec.nearby(items.value, { limit: 4 }))
 
 async function askGeo() {
   asking.value = true
-  const g = await rec.requestGeo()
+  const g = await rec.requestGeo(3000)
   asking.value = false
   if (g) {
     geo.value = g
@@ -87,7 +87,7 @@ function seeAll() {
       <h3 class="nearby-title">
         <Navigation :size="14" class="ic" />
         你附近正在发生
-        <span v-if="geo" class="nearby-src">{{ geo.source === 'gps' ? '基于定位' : '手动选择' }}</span>
+        <span v-if="geo" class="nearby-src">{{ geo.source === 'gps' ? 'GPS 定位' : geo.source === 'network' ? '网络定位' : '手动选择' }}</span>
       </h3>
       <button v-if="near" class="nearby-more" @click="seeAll">
         查看全部 <ChevronRight :size="13" />
@@ -97,8 +97,8 @@ function seeAll() {
     <!-- 未授权：引导开启或手动选省 -->
     <div v-if="!geo" class="nearby-guide">
       <p class="guide-text">
-        开启定位后，优先看到你所在省份的三下乡实践动态。
-        <b>位置只在你设备内换算成省份，不会上传。</b>
+        开启后优先显示你所在省份的实践动态。定位失败会自动退回网络粗定位，
+        <b>只识别到省份，不采集精确位置</b>；都不行也可以手动选。
       </p>
       <div class="guide-actions">
         <button class="btn-mini-solid" :disabled="asking" @click="askGeo">

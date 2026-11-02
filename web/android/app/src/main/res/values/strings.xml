@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">三下乡交流平台</string>
-    <string name="title_activity_main">三下乡交流平台</string>
+    <string name="app_name">乡土青行</string>
+    <string name="title_activity_main">乡土青行</string>
     <string name="package_name">com.sanxiaxiang.app</string>
     <string name="custom_url_scheme">com.sanxiaxiang.app</string>
 </resources>

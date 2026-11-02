@@ -172,7 +172,8 @@ function go(path) {
       </div>
       <div class="id-row">
         <div class="avatar">
-          <span v-if="!auth.isAuthed" class="avatar-icon"><User :size="30" /></span>
+          <img v-if="auth.isAuthed && auth.profile?.avatar_url" :src="auth.profile.avatar_url" :alt="nickname" />
+          <span v-else-if="!auth.isAuthed" class="avatar-icon"><User :size="30" /></span>
           <span v-else class="avatar-letter">{{ avatarLetter }}</span>
         </div>
         <div class="id-main">
@@ -184,6 +185,7 @@ function go(path) {
           <p v-else-if="!auth.isAuthed" class="team-line dim">登录后可发帖子、提交实践档案</p>
         </div>
         <button v-if="!auth.isAuthed" class="btn login-btn" @click="openAuth">登录 / 注册</button>
+        <button v-else class="btn edit-btn" @click="go('/profile/edit')">编辑资料</button>
       </div>
     </div>
 
@@ -434,6 +436,8 @@ function go(path) {
   display: flex; align-items: center; justify-content: center;
   color: var(--c-text-soft); flex-shrink: 0;
 }
+.avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.edit-btn { flex-shrink: 0; font-size: 13px; padding: 7px 14px; border-radius: 999px; }
 .avatar-letter {
   font-size: 28px; font-weight: 700; color: var(--c-red);
 }

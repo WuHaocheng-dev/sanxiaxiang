@@ -11,6 +11,7 @@ import { useAuthStore } from './stores/auth.js'
 import GlobalOverlays from './components/ui/GlobalOverlays.vue'
 import { startRealtime, stopRealtime } from './composables/useRealtime.js'
 import { vReveal } from './directives/reveal.js'
+import { setupAppBack } from './utils/appBack.js'
 
 // PWA 注册与更新提示由 App.vue 统一处理（onNeedRefresh → toast → 用户确认后 skipWaiting）
 
@@ -18,6 +19,12 @@ const pinia = createPinia()
 const app = createApp(App).use(pinia).use(router)
 // 全站可用的滚动揭示指令：v-reveal / v-reveal="120"
 app.directive('reveal', vReveal)
+
+// 安卓返回键：原生侧调用 window.__appBack()，由路由决定是否回退
+setupAppBack()
+
+// 安卓返回键：原生侧调用 window.__appBack()，由路由决定是否回退
+setupAppBack()
 
 /* ---------------- 图片加载失败全局兜底 ----------------
    两级回退，每张图最多两次：

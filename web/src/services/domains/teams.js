@@ -144,14 +144,105 @@ export function seasonOfDate(dateStr) {
   return '展示季'
 }
 
+/* ---------------- 远端行 ↔ 页面模型 ----------------
+   表里存的是 teams 的原始列（description / themes[] / status='forming'），
+   页面要的是 intro / themes / status='招募中' / leader / members。
+   这层映射必须集中在这里，否则每个页面都会各自猜字段。 */
+const TEAM_COLUMNS =
+  'id,name,description,themes,theme,school,province,city,season,status,contact,pinned,max_members,creator_id,created_at'
+
+const ROLE_LABEL = { leader: '队长', co_leader: '副队长', member: '队员' }
+
+/** status 归一：数据库里是 forming/active/full/closed，页面文案是中文四种 */
+function statusLabelOf(s) {
+  if (s === 'forming' || s === 'active' || s === '招募中') return '招募中'
+  if (s === 'full' || s === '已满员') return '已满员'
+  if (s === 'closed' || s === '已结项') return '已结项'
+  if (s === 'help' || s === '求助中') return '求助中'
+  return s || '招募中'
+}
+
+function mapTeam(r, members = []) {
+  const list = members.map((m) => ({
+    userId: m.user_id,
+    name: m.profiles?.nickname || m.profiles?.username || '队员',
+    avatar: m.profiles?.avatar_url || '',
+    role: ROLE_LABEL[m.role] || '队员',
+    rawRole: m.role || 'member'
+  }))
+  const leader = list.find((m) => m.rawRole === 'leader')
+  return {
+    id: r.id,
+    name: r.name,
+    school: r.school || '',
+    themes: Array.isArray(r.themes) && r.themes.length ? r.themes : (r.theme ? [r.theme] : []),
+    province: r.province || '',
+    city: r.city || '',
+    season: r.season || '',
+    intro: r.description || '',
+    contact: r.contact || '',
+    status: statusLabelOf(r.status),
+    pinned: Boolean(r.pinned),
+    maxMembers: Number(r.max_members) || 12,
+    creatorId: r.creator_id || null,
+    leader: leader?.name || '队长',
+    members: list,
+    memberCount: list.length,
+    createdAt: String(r.created_at || '').slice(0, 10)
+  }
+}
+
+/** team_members 带出 profiles 昵称（依赖 team_members.user_id → profiles.id 外键） */
+async function fetchMembers(teamId) {
+  const q = supabase
+    .from('team_members')
+    .select('team_id,user_id,role,profiles(nickname,username,avatar_url)')
+    .order('joined_at', { ascending: true })
+  if (teamId != null) q.eq('team_id', Number(teamId))
+  const { data, error } = await q
+  if (error) throw error
+  return data || []
+}
+
+/** 本地演示模式新建的队伍（与种子数据合并展示） */
+const LS_LOCAL_TEAMS = 'teams:local'
+function readLocalTeams() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(LS_LOCAL_TEAMS) || '[]')
+    return Array.isArray(rows) ? rows : []
+  } catch {
+    return []
+  }
+}
+function writeLocalTeams(rows) {
+  try {
+    localStorage.setItem(LS_LOCAL_TEAMS, JSON.stringify(rows))
+  } catch { /* 隐私模式忽略 */ }
+}
+
 export default {
   /** 队伍列表（pinned/置顶排序由页面完成） */
   getTeams() {
     return remoteOrLocal(
-      () => supabase.from('teams').select('*').order('pinned', { ascending: false }),
+      async () => {
+        const [teamsRes, memRes] = await Promise.all([
+          supabase
+            .from('teams')
+            .select(TEAM_COLUMNS)
+            .order('pinned', { ascending: false })
+            .order('created_at', { ascending: false }),
+          fetchMembers()
+        ])
+        if (teamsRes.error) throw teamsRes.error
+        const byTeam = {}
+        for (const m of memRes) (byTeam[m.team_id] = byTeam[m.team_id] || []).push(m)
+        return (teamsRes.data || []).map((r) => mapTeam(r, byTeam[r.id] || []))
+      },
       () => {
         const rows = getData('teams', [])
-        return Array.isArray(rows) && rows.length ? rows : DEMO_TEAMS
+        const base = Array.isArray(rows) && rows.length ? rows : DEMO_TEAMS
+        // 本地新建的排最前，保证「我刚建的队」立刻能看到
+        return [...readLocalTeams(), ...base]
       }
     )
   },
@@ -159,16 +250,21 @@ export default {
   /** 单支队伍详情 */
   async getTeam(id) {
     const localFind = () => {
-      const rows = getData('teams', [])
-      const source = Array.isArray(rows) && rows.length ? rows : DEMO_TEAMS
+      const rows = [...readLocalTeams(), ...(getData('teams', []) || [])]
+      const source = rows.length ? rows : DEMO_TEAMS
       return source.find((t) => String(t.id) === String(id)) || null
     }
     if (supabase) {
-      // 远端失败降级本地种子（与 remoteOrLocal 同约定）
       try {
-        const { data, error } = await supabase.from('teams').select('*').eq('id', id).single()
+        const { data, error } = await supabase
+          .from('teams')
+          .select(TEAM_COLUMNS)
+          .eq('id', Number(id))
+          .maybeSingle()
         if (error) throw error
-        return data
+        if (!data) return localFind()
+        const members = await fetchMembers(data.id).catch(() => [])
+        return mapTeam(data, members)
       } catch (e) {
         console.warn('[teams] 远端读取失败，降级本地数据：', e?.message || e)
         return localFind()
@@ -176,6 +272,134 @@ export default {
     }
     await new Promise((r) => setTimeout(r, 200))
     return localFind()
+  },
+
+  /**
+   * 创建队伍。
+   * 建队人自动成为队长由数据库触发器保证（teams → team_members.role='leader'），
+   * 前端不重复写成员表，否则触发器和前端各插一次会撞 unique(team_id,user_id)。
+   */
+  async createTeam(payload = {}) {
+    const row = {
+      name: String(payload.name || '').trim(),
+      description: String(payload.intro || '').trim().slice(0, 2000),
+      school: String(payload.school || '').trim().slice(0, 60) || null,
+      province: String(payload.province || '').trim().slice(0, 20) || null,
+      city: String(payload.city || '').trim().slice(0, 30) || null,
+      season: String(payload.season || '').trim() || null,
+      themes: Array.isArray(payload.themes) ? payload.themes.slice(0, 5) : [],
+      contact: String(payload.contact || '').trim().slice(0, 60) || null,
+      max_members: Math.max(1, Math.min(60, Number(payload.maxMembers) || 12)),
+      status: 'forming'
+    }
+    if (row.name.length < 2) throw new Error('队伍名称至少 2 个字')
+
+    if (supabase) {
+      const { data: userData } = await supabase.auth.getUser()
+      const uid = userData?.user?.id
+      if (!uid) {
+        const err = new Error('登录后才能创建队伍')
+        err.code = 'NEED_AUTH'
+        throw err
+      }
+      const { data, error } = await supabase
+        .from('teams')
+        .insert({ ...row, creator_id: uid })
+        .select(TEAM_COLUMNS)
+        .single()
+      if (error) {
+        // 23505：同校同名队伍已存在（库里是 (lower(name), lower(school)) 唯一）
+        if (error.code === '23505') throw new Error('你们学校已经有一支同名队伍了，换个名字或直接加入它')
+        throw new Error(error.message || '创建失败，请稍后重试')
+      }
+      const members = await fetchMembers(data.id).catch(() => [])
+      return mapTeam(data, members)
+    }
+
+    // 演示模式：写 localStorage，队长是自己
+    const id = `local-${Date.now()}`
+    const team = {
+      id,
+      name: row.name,
+      school: row.school || '',
+      themes: row.themes,
+      province: row.province || '',
+      city: row.city || '',
+      season: row.season || seasonOfDate(new Date().toISOString().slice(0, 10)),
+      intro: row.description,
+      contact: row.contact || '',
+      status: '招募中',
+      pinned: false,
+      maxMembers: row.max_members,
+      leader: '我',
+      members: [{ name: '我', role: '队长', rawRole: 'leader' }],
+      memberCount: 1,
+      createdAt: new Date().toISOString().slice(0, 10)
+    }
+    writeLocalTeams([team, ...readLocalTeams()])
+    return team
+  },
+
+  /** 退出队伍（队长不能退，否则队伍没人管） */
+  async leaveTeam(teamId) {
+    if (!supabase) {
+      const ids = this.getJoinedTeamIds().filter((x) => x !== String(teamId))
+      localStorage.setItem(LS_JOINED, JSON.stringify(ids))
+      return { ok: true }
+    }
+    const { data: userData } = await supabase.auth.getUser()
+    const uid = userData?.user?.id
+    if (!uid) return { ok: false, message: '请先登录' }
+    const team = await this.getTeam(teamId)
+    if (String(team?.creatorId) === String(uid)) {
+      return { ok: false, message: '你是队长，不能直接退队；请先把队长转给其他队员' }
+    }
+    const { error } = await supabase
+      .from('team_members')
+      .delete()
+      .eq('team_id', Number(teamId))
+      .eq('user_id', uid)
+    if (error) return { ok: false, message: error.message }
+    return { ok: true }
+  },
+
+  /** 队长调整队内角色（副队长 / 队员）或移出成员 */
+  async setMemberRole(teamId, userId, role) {
+    if (!supabase) return { ok: false, message: '演示模式不支持' }
+    const { error } = await supabase
+      .from('team_members')
+      .update({ role })
+      .eq('team_id', Number(teamId))
+      .eq('user_id', userId)
+    if (error) return { ok: false, message: error.message }
+    return { ok: true }
+  },
+
+  /** 队长把某人移出队伍 */
+  async removeMember(teamId, userId) {
+    if (!supabase) return { ok: false, message: '演示模式不支持' }
+    const { error } = await supabase
+      .from('team_members')
+      .delete()
+      .eq('team_id', Number(teamId))
+      .eq('user_id', userId)
+    if (error) return { ok: false, message: error.message }
+    return { ok: true }
+  },
+
+  /** 当前用户在某队里的角色（未加入返回 null） */
+  async myRoleIn(teamId) {
+    if (!supabase) return this.isJoined(teamId) ? 'member' : null
+    const { data: userData } = await supabase.auth.getUser()
+    const uid = userData?.user?.id
+    if (!uid) return null
+    const { data } = await supabase
+      .from('team_members')
+      .select('role')
+      .eq('team_id', Number(teamId))
+      .eq('user_id', uid)
+      .maybeSingle()
+    return data?.role || null
   },
 
   /**
@@ -192,7 +416,7 @@ export default {
       localStorage.setItem(LS_JOINED, JSON.stringify(applied))
     }
 
-    if (supabase) {
+    if (supabase && Number.isFinite(Number(teamId))) {
       const { data: userData } = await supabase.auth.getUser()
       const uid = userData?.user?.id
       if (!uid) {
@@ -237,6 +461,28 @@ export default {
   /** 单队是否已报名 */
   isJoined(teamId) {
     return this.getJoinedTeamIds().includes(String(teamId))
+  },
+
+  /**
+   * 我在哪些队里（远端以 team_members 为准，换设备/换浏览器也丢不了）。
+   * 本地缓存只作兜底：网络抖动时按钮状态不至于突然变回「加入」。
+   */
+  async getMyTeamIds() {
+    const local = this.getJoinedTeamIds()
+    if (!supabase) return local
+    try {
+      const { data: userData } = await supabase.auth.getUser()
+      const uid = userData?.user?.id
+      if (!uid) return local
+      const { data, error } = await supabase
+        .from('team_members')
+        .select('team_id')
+        .eq('user_id', uid)
+      if (error) throw error
+      return [...new Set([...local, ...(data || []).map((r) => String(r.team_id))])]
+    } catch {
+      return local
+    }
   },
 
   /** 活动日历列表 */
