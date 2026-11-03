@@ -1,7 +1,7 @@
 {
   "name": "sanxiaxiang-platform-web",
   "private": true,
-  "version": "1.12.0",
+  "version": "1.16.0",
   "type": "module",
   "description": "萤火·乡土青行——三下乡全国大学生实践交流平台 前端",
   "scripts": {

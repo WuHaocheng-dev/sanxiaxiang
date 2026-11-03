@@ -68,19 +68,26 @@ onMounted(async () => {
   countUp(counts.value)
 })
 
-// 四季低语：跟 DashboardView 同一套实践季划分。
+// 四季低语 + 四季首屏：跟 DashboardView 同一套实践季划分。
 // 意境文案的作用是让首屏「像个人」，而不是一台数据机器——
 // 一年四季话不同，回到站里的人会察觉到时间在流动。
+// 首屏图同理：春种水田 / 盛夏玉米 / 秋收果园 / 冬藏炊烟，
+// 四张同影调的乡土晨景（AI 生成、无人物无队伍标识，见 2026-11-03 日志）。
 const month = new Date().getMonth() + 1
-const WHISPERS = [
-  { from: 3, to: 5, line: '春天下种，先组队，先立题' },
-  { from: 6, to: 8, line: '盛夏，正是下乡的季节' },
-  { from: 9, to: 11, line: '秋收了，把田野的答案带回来' },
-  { from: 12, to: 2, line: '冬藏经验，开春再出发' }
+const SEASONS = [
+  { key: 'spring', from: 3, to: 5, line: '春天下种，先组队，先立题' },
+  { key: 'summer', from: 6, to: 8, line: '盛夏，正是下乡的季节' },
+  { key: 'autumn', from: 9, to: 11, line: '秋收了，把田野的答案带回来' },
+  { key: 'winter', from: 12, to: 2, line: '冬藏经验，开春再出发' }
 ]
-const whisper = WHISPERS.find((w) =>
-  w.from <= w.to ? month >= w.from && month <= w.to : month >= w.from || month <= w.to
-)?.line
+const season = SEASONS.find((s) =>
+  s.from <= s.to ? month >= s.from && month <= s.to : month >= s.from || month <= s.to
+) || SEASONS[2]
+const whisper = season.line
+const heroBase = `/content/gallery/hero-${season.key}`
+const heroStyle =
+  `background-image: url('${heroBase}-1600w.jpg');` +
+  `background-image: image-set(url('${heroBase}-800w.webp') 1x, url('${heroBase}-1600w.webp') 2x);`
 
 // 四个入口对应平台的四条真实动线，顺序就是学生下乡的实际顺序：
 // 先看别人怎么做（档案）→ 找到要去的地方（需求）→ 凑齐人（组队）→ 遇到问题发帖（社区）
@@ -106,6 +113,10 @@ const quickEntries = ref([
 
     <!-- Hero 区：全国平台定位（不写单一团队/单站文案——种子团队内容只在列表自然出现） -->
     <section class="hero">
+      <!-- 四季首屏图：按月份换景。真实元素而非 CSS 常量，才能由 Vue 按季节注入。
+           字符串式 style 让 jpg 声明在前兜底、image-set 在后覆盖；
+           不认识 image-set 的环境自动用 jpg，两不耽误。 -->
+      <div class="hero-bg" :style="heroStyle" aria-hidden="true"></div>
       <div class="container hero-inner">
         <p class="hero-eyebrow">全国大学生三下乡实践交流平台</p>
         <h1 class="hero-title">把走过的路，<br />变成后来人的地图</h1>
@@ -275,21 +286,14 @@ const quickEntries = ref([
 }
 /* 背景图单独一层，才能做极缓慢的「呼吸式推近」（Ken Burns）。
    幅度 6%、周期 26 秒——慢到几乎察觉不到在动，但静止截图与动态观感差别很大。
-   2026-11-03 换图为中立的乡土晨景（AI 生成、无人物无队伍标识）：
-   全国平台的首屏不该替任何一支队伍代言，包括发起团队自己。 */
-.hero::before {
-  content: '';
+   具体图片由模板按季节注入（heroStyle），这里只负责材质与动效。 */
+.hero-bg {
   position: absolute;
   inset: -3%;
   z-index: -2;
-  /* 用分档图而不是原图：手机拿 800w webp（≈66KB），
-     桌面 2x 屏拿 1600w，比直出原图省一半流量，首屏 LCP 也更快。
-     image-set 不认识的环境自然回退到上面那行 jpg。 */
-  background: url('/content/gallery/hero-1600w.jpg') center 58%/cover no-repeat;
-  background-image: image-set(
-    url('/content/gallery/hero-800w.webp') 1x,
-    url('/content/gallery/hero-1600w.webp') 2x
-  );
+  background-position: center 58%;
+  background-size: cover;
+  background-repeat: no-repeat;
   animation: hero-drift 26s ease-in-out infinite alternate;
   will-change: transform;
   /* 降饱和压一点：让绿更沉、金更暖，和"乡土"两个字的调性才配 */

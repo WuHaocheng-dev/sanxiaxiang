@@ -8,6 +8,7 @@ import BrandLogo from './components/BrandLogo.vue'
 import RightRail from './components/ui/RightRail.vue'
 import SpotlightSearch from './components/ui/SpotlightSearch.vue'
 import UpdateCenter from './components/ui/UpdateCenter.vue'
+import ReleaseNotesDialog from './components/ui/ReleaseNotesDialog.vue'
 import { isDesktopApp, isAndroidApp } from './services/update.js'
 import WelcomeIntro from './components/ui/WelcomeIntro.vue'
 import { useAuthStore } from './stores/auth.js'
@@ -177,25 +178,8 @@ function goPublish(path) {
   router.push(path)
 }
 
-// PWA 更新：检测到新版本弹 toast，用户确认后再 skipWaiting + 刷新
-//
-// SW 的注册与更新检测放在 main.js（那里才拿得到 registration 对象）。
-// 这里只负责把「新版本可用」这个信号变成一个用户看得懂的提示。
-const updateAvailable = ref(false)
-onMounted(() => {
-  // 桌面安装版与安卓包各自有原生更新通道，这里必须让位：
-  // 否则同一台设备会同时弹「刷新页面」和「重启更新」两个提示，用户不知道该点哪个。
-  if (isDesktopApp || isAndroidApp) return
-  window.addEventListener('sx:sw-update', () => { updateAvailable.value = true })
-})
-async function applyUpdate() {
-  // 让等待中的新 SW 接管当前页；失败也照常 reload（最坏情况是这次没更新上）
-  try {
-    const reg = await navigator.serviceWorker?.getRegistration()
-    reg?.waiting?.postMessage({ type: 'SKIP_WAITING' })
-  } catch { /* 忽略 */ }
-  window.location.reload()
-}
+// 网页/PWA 的更新检测信号（sx:sw-update）由 ReleaseNotesDialog 消费——
+// 它负责公告展示与「立即更新 / 继续用旧版」的选择。SW 注册仍在 main.js。
 </script>
 
 <template>
@@ -372,13 +356,10 @@ async function applyUpdate() {
       </button>
     </transition>
 
-    <!-- PWA 新版本 toast（用户确认后再换版本） -->
-    <transition name="fade">
-      <div v-if="updateAvailable" class="update-toast">
-        <span>新版本已就绪</span>
-        <button class="btn btn-toast" @click="applyUpdate">点击刷新</button>
-      </div>
-    </transition>
+    <!-- 网页/PWA 更新公告：带更新说明、可选立即更新或继续用旧版。
+         旧的裸 toast（「点击刷新」四个字说不清更新了啥）已被它取代。
+         桌面安装版 / 安卓包仍走 UpdateCenter 的原生更新通道。 -->
+    <ReleaseNotesDialog />
 
     <!-- 桌面安装版 / 安卓包的更新中心（网页环境自动不显示） -->
     <UpdateCenter />
@@ -562,19 +543,6 @@ async function applyUpdate() {
   display: flex; align-items: center; justify-content: center;
 }
 
-.update-toast {
-  position: fixed; left: 16px; right: 16px;
-  bottom: calc(80px + env(safe-area-inset-bottom));
-  background: var(--c-green); color: #fff;
-  border-radius: var(--radius);
-  padding: 12px 16px;
-  display: flex; align-items: center; justify-content: space-between;
-  box-shadow: var(--shadow);
-  z-index: 110;
-}
-.btn-toast { background: var(--c-gold); color: var(--c-text); }
-.btn-toast:hover { background: var(--c-gold); }
-
 .footer {
   background: var(--c-green);
   color: #F3EFE8;
@@ -655,7 +623,6 @@ async function applyUpdate() {
 
   .footer { margin-left: var(--layout-sidebar); }
   .back-top { bottom: 24px; }
-  .update-toast { left: auto; right: 24px; width: 320px; }
 }
 
 /* 平板：单列但卡片转双列，底部 Tab 保留 */

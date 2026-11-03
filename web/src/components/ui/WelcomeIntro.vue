@@ -105,7 +105,16 @@ function onKey(e) {
 }
 
 let showTimer = null
+function replay() {
+  index.value = 0
+  dir.value = 1
+  open.value = true
+  nextTick(() => rootEl.value?.focus?.())
+}
 onMounted(() => {
+  // 重播通道：个人中心「新手引导」入口会派发这个事件。
+  // 引导只该在首次自动出现一次，但要允许用户主动再看。
+  window.addEventListener('sx:show-welcome', replay)
   if (navigator.webdriver) return
   if (!shouldShow()) return
   // 等开屏幕布退完再浮出，否则两层全屏会叠在一起
@@ -120,6 +129,7 @@ onMounted(() => {
 onUnmounted(() => {
   if (showTimer) clearTimeout(showTimer)
   window.removeEventListener('keydown', onKey)
+  window.removeEventListener('sx:show-welcome', replay)
 })
 </script>
 
@@ -202,6 +212,7 @@ onUnmounted(() => {
       </div>
 
       <footer class="wl-foot">
+        <p v-if="isLast" class="wl-replay-hint">以后想随时回看，来「我的 → 新手引导」</p>
         <div class="wl-dots" role="tablist" aria-label="引导页码">
           <button
             v-for="(s, i) in SLIDES"
@@ -377,6 +388,12 @@ onUnmounted(() => {
   padding: 0 24px;
 }
 .wl-dots { display: flex; gap: 7px; }
+.wl-replay-hint {
+  margin: 0;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: rgba(250, 247, 242, 0.55);
+}
 .wl-dot {
   width: 7px;
   height: 7px;

@@ -11,7 +11,8 @@ import { useRouter } from 'vue-router'
 import {
   User, ChevronRight, Bell, Images, Shield, FileText, ShieldCheck,
   LogOut, PencilLine, FileBarChart2, Inbox, Check, ClipboardList,
-  MessageCircle, UserPlus, UserCheck, Lock, Settings2, Trash2, Mail
+  MessageCircle, UserPlus, UserCheck, Lock, Settings2, Trash2, Mail,
+  Compass, Sparkles
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import { APP_VERSION } from '../../services/update.js'
@@ -19,6 +20,7 @@ import { isRemoteMode } from '../../services/internal.js'
 import { useAuthStore } from '../../stores/auth.js'
 import bus from '../../utils/bus.js'
 import AuthPanel from '../../components/AuthPanel.vue'
+import ChangelogSheet from '../../components/ui/ChangelogSheet.vue'
 import {
   checkSchoolEmailConfig, isSchoolEmailFormat,
   sendSchoolEmailCode, confirmSchoolEmailCode, mySchoolEmail
@@ -28,7 +30,7 @@ const router = useRouter()
 const auth = useAuthStore()
 
 // 与首页共用同一张分档图，避免个人中心再拉一份原图
-const COVER = '/content/gallery/hero-800w.jpg'
+const COVER = '/content/gallery/hero-autumn-800w.jpg'
 const LS_TEAM = 'teamName'
 const LS_ADMIN_GATE = 'profile:admin-gate'
 
@@ -193,6 +195,12 @@ const nickname = computed(() => {
 })
 
 /* 身份认证状态（定义已上移到 roleLabel 之前，避免 TDZ） */
+
+/* 新手引导重播：引导组件常驻 App 根部，事件过去它自己会浮出 */
+function replayTour() {
+  window.dispatchEvent(new Event('sx:show-welcome'))
+}
+const changelogRef = ref(null)
 
 /* 头像占位字母：取昵称首字（中文取第一个汉字，比邮箱首字母 A 有意义得多） */
 const avatarLetter = computed(() => {
@@ -603,6 +611,19 @@ function go(path) {
         <span class="menu-text">一键生成实践报告</span>
         <ChevronRight :size="18" class="menu-arrow" />
       </div>
+      <!-- 新手引导可随时重看：第一次自动弹过，不等于用户都看懂了 -->
+      <div class="menu-row" @click="replayTour">
+        <Compass :size="19" class="menu-icon" />
+        <span class="menu-text">新手引导</span>
+        <span class="menu-value">三屏看懂平台怎么用</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
+      <!-- 更新日志：每次发版写了什么，随时可回看 -->
+      <div class="menu-row" @click="changelogRef?.show()">
+        <Sparkles :size="19" class="menu-icon" />
+        <span class="menu-text">更新日志</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
       <div v-if="auth.isAuthed && isRemoteMode" class="menu-row" @click="showPwSheet = true">
         <Lock :size="19" class="menu-icon" />
         <span class="menu-text">设置登录密码</span>
@@ -633,8 +654,9 @@ function go(path) {
           <span class="menu-text">管理后台</span>
           <ChevronRight :size="18" class="menu-arrow" />
         </div>
-        <!-- 版本号常驻可见：用户能自己确认装的是哪一版，比"关于我们"里藏三层强 -->
-        <div class="menu-row version-row">
+        <!-- 版本号常驻可见：用户能自己确认装的是哪一版，比"关于我们"里藏三层强。
+             点它直接翻更新日志——想看"这版改了啥"是版本号旁最常见的下一个动作。 -->
+        <div class="menu-row version-row" @click="changelogRef?.show()">
           <FileText :size="19" class="menu-icon" />
           <span class="menu-text">当前版本</span>
           <span class="menu-value">v{{ APP_VERSION }}</span>
@@ -711,6 +733,9 @@ function go(path) {
         <button class="btn login-btn" :disabled="pwBusy" @click="savePassword">{{ pwBusy ? '保存中…' : '保存密码' }}</button>
       </div>
     </div>
+
+    <!-- 更新日志抽屉 -->
+    <ChangelogSheet ref="changelogRef" />
   </div>
 </template>
 
