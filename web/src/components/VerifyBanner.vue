@@ -1,47 +1,58 @@
 <script setup>
 /**
- * 未认证提示（两种形态）
+ * 认证 <-> 写操作的关系提示
  *
- * inline（默认）：表单顶部一条横幅，允许先把内容写好，但要明确告知发布前需认证。
- * block：整块替代表单，用于「建队」这类重动作——进去先讲清规则，比写完再被拦更体面。
+ * v1.7.0 之后「认证」不再是发帖 / 建队的门票，只是一枚信任加速器：
+ *   - 未认证：能发，只是会先进待审队列（或带「未认证」角标）
+ *   - 已认证：直接上线，带认证徽章
+ * 因此这个组件从「门禁牌」改成了「邀请牌」——它不再让人以为自己被挡住了。
  *
- * 为什么不直接跳转到 /verify：用户此刻的意图是"发帖/建队"，把他弹走会让草稿丢失。
- * 保留表单、只挡提交，是最不伤转化的一种做法。
+ * 两种状态：
+ *   needProfile=true → 资料都没填全，此刻该做的是补昵称/学校（不是认证）
+ *   needProfile=false → 资料齐了，认证是可选加分项
+ *
+ * inline（默认）：表单顶部一条横幅；block：整块卡片，用于需要停下来解释的场景。
  */
-import { ShieldCheck, ArrowRight } from 'lucide-vue-next'
+import { ShieldCheck, ArrowRight, UserRound } from 'lucide-vue-next'
 
 defineProps({
   block: { type: Boolean, default: false },
-  /** 当前要做的动作，用在文案里：「认证后才能${action}」 */
+  /** 当前要做的动作，用在文案里：「认证后${action}会…」 */
   action: { type: String, default: '发布内容' },
   /** 待审状态：文案要换成"正在审核"，否则用户会反复提交 */
-  pending: { type: Boolean, default: false }
+  pending: { type: Boolean, default: false },
+  /** 资料没填全：此刻引导去补资料，而不是去认证 */
+  needProfile: { type: Boolean, default: false }
 })
 </script>
 
 <template>
   <div v-if="block" class="gate-card">
-    <ShieldCheck :size="30" class="gate-ic" />
-    <h2>{{ pending ? '认证正在审核中' : `认证后才能${action}` }}</h2>
-    <p v-if="pending">
-      材料已经收到，通常 1 个工作日内出结果。通过后就能直接{{ action }}，不用重新提交。
+    <component :is="needProfile ? UserRound : ShieldCheck" :size="30" class="gate-ic" />
+    <h2>{{ needProfile ? '把名字补上就能继续' : (pending ? '认证正在审核中' : `认证后${action}会更快`) }}</h2>
+    <p v-if="needProfile">
+      填个昵称和学校，{{ action }}立刻可用。这两项也决定队友怎么称呼你。
+    </p>
+    <p v-else-if="pending">
+      材料已经收到，通常 1 个工作日内出结果。通过后你的名字旁会多一枚认证徽章。
     </p>
     <p v-else>
-      平台只面向在校大学生三下乡。用学校 + 学号（或学生证照片）核验一下身份，
-      通过后就能{{ action }}，也让队友更放心。
+      现在就能{{ action }}，不用等认证。核验一下在校身份，名字旁会多一枚徽章 ——
+      组队时更容易被队长选中，发招募也更有人信。
     </p>
-    <router-link to="/verify" class="gate-btn">
-      {{ pending ? '查看审核进度' : '去认证' }}<ArrowRight :size="15" />
+    <router-link :to="needProfile ? '/onboarding' : '/verify'" class="gate-btn">
+      {{ needProfile ? '去填资料' : (pending ? '查看审核进度' : '去认证') }}<ArrowRight :size="15" />
     </router-link>
   </div>
 
-  <div v-else class="gate-bar" :class="{ pending }">
-    <ShieldCheck :size="16" class="bar-ic" />
-    <span>
-      <template v-if="pending">认证审核中，通过后即可{{ action }}。</template>
-      <template v-else>还需要校园认证才能{{ action }}，可以先写好内容。</template>
-    </span>
-    <router-link to="/verify" class="bar-link">去认证</router-link>
+  <div v-else class="gate-bar" :class="{ pending, soft: !needProfile }">
+    <component :is="needProfile ? UserRound : ShieldCheck" :size="16" class="bar-ic" />
+    <span v-if="needProfile">填好昵称和学校就能{{ action }}。</span>
+    <span v-else-if="pending">认证审核中，通过后名字旁会多一枚徽章。</span>
+    <span v-else>现在就能{{ action }}。认证后名字旁多一枚徽章，队友更信你。</span>
+    <router-link :to="needProfile ? '/onboarding' : '/verify'" class="bar-link">
+      {{ needProfile ? '去填资料' : (pending ? '看进度' : '去认证') }}
+    </router-link>
   </div>
 </template>
 
@@ -70,6 +81,8 @@ defineProps({
   font-size: 12.5px; line-height: 1.5;
 }
 .gate-bar.pending { background: rgba(180, 130, 40, .1); color: #8A6212; }
+/* soft：只是「可以更快」的邀请，不是「你不许进」的红牌，所以用中性色 */
+.gate-bar.soft { background: rgba(46, 107, 79, .08); color: var(--c-green, #2E6B4F); }
 .bar-ic { flex: none; }
 .gate-bar span { flex: 1; }
 .bar-link {

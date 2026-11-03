@@ -28,7 +28,13 @@ const redirect = computed(() => {
   return r.startsWith('/') && !r.startsWith('//') ? r : '/profile'
 })
 
-function afterLogin() {
+/* 登录成功后决定去哪儿。
+ * 必须等 profiles 真正读回来再判断 —— user 一被赋值 isAuthed 就变 true，
+ * 此刻 profile 还是 null，needsOnboarding 会误判为「新用户」，
+ * 于是老用户每次登录都被扔进引导页重填一遍昵称。
+ */
+async function afterLogin() {
+  if (!auth.profile) await auth.fetchProfile().catch(() => null)
   router.replace(auth.needsOnboarding ? '/onboarding' : redirect.value)
 }
 
@@ -52,7 +58,7 @@ watch(() => auth.isAuthed, (v) => { if (v) afterLogin() }, { immediate: true })
       <ul class="lg-benefits">
         <li><span class="bft-icon"><PenLine :size="16" :stroke-width="1.8" /></span><span><b>发布实践档案</b>与图文动态</span></li>
         <li><span class="bft-icon"><Bell :size="16" :stroke-width="1.8" /></span><span>投稿审核结果、新回复<b>实时通知</b></span></li>
-        <li><span class="bft-icon"><ShieldCheck :size="16" :stroke-width="1.8" /></span><span>全程<b>先审后发</b>，内容由你掌控</span></li>
+        <li><span class="bft-icon"><ShieldCheck :size="16" :stroke-width="1.8" /></span><span><b>发出去就能看到</b>，违规内容才事后下架</span></li>
       </ul>
 
       <AuthPanel @done="afterLogin" />

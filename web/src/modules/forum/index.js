@@ -27,13 +27,15 @@ export default {
       path: '/forum/new',
       name: 'forum-compose',
       component: () => import('./ForumComposeView.vue'),
-      meta: { title: '发布帖子' }
+      // hideFab：这个页面自己就是"发布"，全局发布钮压住提交按钮只会让人误点
+      meta: { title: '发布帖子', hideFab: true }
     },
     {
       path: '/forum/:id',
       name: 'forum-detail',
       component: () => import('./ForumDetailView.vue'),
-      meta: { title: '帖子详情' }
+      // noFab：详情页底部有回帖输入框，红圆钮正好压在发送区上
+      meta: { title: '帖子详情', noFab: true }
     },
     {
       path: '/notifications',

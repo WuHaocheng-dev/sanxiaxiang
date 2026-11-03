@@ -11,7 +11,7 @@ import { useRouter } from 'vue-router'
 import {
   User, ChevronRight, Bell, Images, Shield, FileText, ShieldCheck,
   LogOut, PencilLine, FileBarChart2, Inbox, Check, ClipboardList,
-  MessageCircle, UserPlus, UserCheck, Lock
+  MessageCircle, UserPlus, UserCheck, Lock, Settings2
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import { APP_VERSION } from '../../services/update.js'
@@ -30,6 +30,7 @@ const LS_ADMIN_GATE = 'profile:admin-gate'
 const items = ref([])
 const loading = ref(false)
 const showAuth = ref(false)
+const showMore = ref(false)
 const showTeamSheet = ref(false)
 const teamInput = ref(localStorage.getItem(LS_TEAM) || '')
 const teamName = ref(localStorage.getItem(LS_TEAM) || '')
@@ -77,18 +78,9 @@ const statusBadge = (s) => {
 }
 
 const isAdmin = computed(() => sessionStorage.getItem(LS_ADMIN_GATE) === '1')
-const roleLabel = computed(() => {
-  if (!auth.isAuthed) return '访客'
-  return isAdmin.value ? '版主' : '普通成员'
-})
-const roleCls = computed(() => {
-  if (!auth.isAuthed) return 'role-guest'
-  return isAdmin.value ? 'role-mod' : 'role-normal'
-})
-const nickname = computed(() => (auth.isAuthed ? (auth.user?.email || '萤火队员') : '未登录'))
 
-/* 身份认证状态：个人中心是用户唯一必然会来的地方，认证状态必须一眼可见，
-   否则用户不知道为什么发帖被拦。 */
+/* 身份认证状态：个人中心是用户唯一必然会来的地方，认证状态必须一眼可见。
+   v1.7.0 起认证不再是发帖门票，所以文案从「解锁发帖」改成「免人工审核」。 */
 const verifyStatus = computed(() => auth.profile?.verifyStatus || 'none')
 const verifyLabel = computed(
   () => ({ verified: '已认证', pending: '审核中', rejected: '未通过' }[verifyStatus.value] || '未认证')
@@ -96,14 +88,56 @@ const verifyLabel = computed(
 const verifyClass = computed(() => `v-${verifyStatus.value}`)
 const verifySub = computed(() => {
   if (!auth.isAuthed) return '登录后可认证在校身份'
-  if (verifyStatus.value === 'verified') return `${auth.profile?.school || '在校学生'} · 可发帖、建队、发需求`
+  if (verifyStatus.value === 'verified') return `${auth.profile?.school || '在校学生'} · 发帖免人工审核`
   if (verifyStatus.value === 'pending') return '材料已提交，通常 1 个工作日出结果'
   if (verifyStatus.value === 'rejected') return '上次未通过，补充材料后可重新提交'
-  return '花一分钟核验在校身份，解锁发帖与建队'
+  return '现在也能发帖，认证后免人工审核，队友也更信你'
 })
+
+/* 头像旁那枚小标签：优先说「身份」，而不是「普通成员」这种无信息量的词。
+   全站 16/17 的用户都是「普通成员」，把这四个字挂在名字旁边等于没说。 */
+const roleLabel = computed(() => {
+  if (!auth.isAuthed) return '访客'
+  if (isAdmin.value) return '版主'
+  if (verifyStatus.value === 'verified') return '已认证'
+  if (verifyStatus.value === 'pending') return '认证中'
+  return '未认证'
+})
+const roleCls = computed(() => {
+  if (!auth.isAuthed) return 'role-guest'
+  if (isAdmin.value) return 'role-mod'
+  if (verifyStatus.value === 'verified') return 'role-ok'
+  if (verifyStatus.value === 'pending') return 'role-wait'
+  return 'role-normal'
+})
+/* 昵称展示优先级：资料里的 nickname → 邮箱前缀 → 兜底。
+   曾经这里硬编码成 auth.user.email，导致用户改完昵称回到个人页看到的还是
+   一长串邮箱地址（audit1793668323890@sx-test.local），反馈成「改不了昵称」。
+   个人中心是用户确认「我改成功了没」的唯一地方，必须以 profiles 为准。 */
+const nickname = computed(() => {
+  if (!auth.isAuthed) return '未登录'
+  const n = String(auth.profile?.nickname || '').trim()
+  if (n) return n
+  const prefix = String(auth.user?.email || '').split('@')[0]
+  return prefix || '萤火队员'
+})
+
+/* 身份认证状态（定义已上移到 roleLabel 之前，避免 TDZ） */
+
+/* 头像占位字母：取昵称首字（中文取第一个汉字，比邮箱首字母 A 有意义得多） */
 const avatarLetter = computed(() => {
+  const n = String(auth.profile?.nickname || '').trim()
+  if (n) return [...n][0]
   const e = auth.user?.email || ''
   return e ? e.trim()[0].toUpperCase() : ''
+})
+
+/* 昵称下面那行：学校 · 身份 · 团队名。
+   以前只显示「团队名」或什么都不显示，用户看不出这是谁、哪个学校的。 */
+const schoolLine = computed(() => {
+  const p = auth.profile || {}
+  const parts = [p.school, p.identity, teamName.value].map((x) => String(x || '').trim()).filter(Boolean)
+  return parts.length ? parts.join(' · ') : '还没填学校，点右上角补一下'
 })
 
 const postsCount = computed(() => items.value.filter((i) => i.kind === 'post').length)
@@ -224,10 +258,10 @@ function go(path) {
         <div class="id-main">
           <div class="name-line">
             <h1 class="nickname">{{ nickname }}</h1>
-            <span class="role-badge" :class="roleCls">{{ roleLabel }}</span>
+            <span class="role-badge" :class="roleCls" @click="auth.isAuthed && go('/verify')">{{ roleLabel }}</span>
           </div>
-          <p v-if="teamName" class="team-line">{{ teamName }}</p>
-          <p v-else-if="!auth.isAuthed" class="team-line dim">登录后可发帖、建队</p>
+          <p v-if="auth.isAuthed" class="team-line">{{ schoolLine }}</p>
+          <p v-else class="team-line dim">登录后可发帖、建队</p>
         </div>
         <button v-if="!auth.isAuthed" class="btn login-btn" @click="openAuth">登录 / 注册</button>
         <button v-else class="btn edit-btn" @click="go('/profile/edit')">编辑资料</button>
@@ -287,7 +321,8 @@ function go(path) {
     <!-- 我的内容 -->
     <div class="block-title">我的内容</div>
     <div class="entries">
-      <div class="entry-card verify-entry" @click="go('/verify')">
+      <!-- 认证：已认证就不再占一行，顶部徽章已经说清楚了 -->
+      <div v-if="auth.isAuthed && verifyStatus !== 'verified'" class="entry-card verify-entry" @click="go('/verify')">
         <div class="entry-main">
           <b>
             身份认证
@@ -306,17 +341,10 @@ function go(path) {
       </div>
       <div class="entry-card" @click="go('/profile/my-posts')">
         <div class="entry-main">
-          <b>我的帖子</b>
+          <b>我的帖子与档案</b>
           <span class="entry-sub">
-            {{ postsCount }} 篇 · {{ pendingCount }} 待审 · {{ publishedCount }} 已发
+            {{ postsCount }} 篇帖子 · {{ pracCount }} 份档案 · {{ pendingCount }} 条待审
           </span>
-        </div>
-        <ChevronRight :size="18" class="entry-arrow" />
-      </div>
-      <div class="entry-card" @click="go('/profile/my-posts')">
-        <div class="entry-main">
-          <b>我的实践档案</b>
-          <span class="entry-sub">{{ pracCount }} 份档案，记录走访与成果</span>
         </div>
         <ChevronRight :size="18" class="entry-arrow" />
       </div>
@@ -413,27 +441,37 @@ function go(path) {
         <span class="menu-value">邮箱 + 密码登录，不用收邮件</span>
         <ChevronRight :size="18" class="menu-arrow" />
       </div>
-      <div class="menu-row" @click="go('/privacy')">
-        <Shield :size="19" class="menu-icon" />
-        <span class="menu-text">隐私政策</span>
-        <ChevronRight :size="18" class="menu-arrow" />
+
+      <!-- 隐私、协议、版号这些一年点不到一次的东西收进折叠，
+           否则设置区有 10 行，用户要滑两屏才能摸到「退出登录」。 -->
+      <div class="menu-row more-row" @click="showMore = !showMore">
+        <Settings2 :size="19" class="menu-icon" />
+        <span class="menu-text">更多设置</span>
+        <ChevronRight :size="18" class="menu-arrow" :class="{ open: showMore }" />
       </div>
-      <!-- 版本号常驻可见：用户能自己确认装的是哪一版，比"关于我们"里藏三层强 -->
-      <div class="menu-row version-row">
-        <FileText :size="19" class="menu-icon" />
-        <span class="menu-text">当前版本</span>
-        <span class="menu-value">v{{ APP_VERSION }}</span>
-      </div>
-      <div class="menu-row" @click="go('/agreement')">
-        <FileText :size="19" class="menu-icon" />
-        <span class="menu-text">用户协议</span>
-        <ChevronRight :size="18" class="menu-arrow" />
-      </div>
-      <div v-if="isAdmin" class="menu-row" @click="go('/profile/admin')">
-        <ShieldCheck :size="19" class="menu-icon" />
-        <span class="menu-text">管理后台</span>
-        <ChevronRight :size="18" class="menu-arrow" />
-      </div>
+      <template v-if="showMore">
+        <div class="menu-row" @click="go('/privacy')">
+          <Shield :size="19" class="menu-icon" />
+          <span class="menu-text">隐私政策</span>
+          <ChevronRight :size="18" class="menu-arrow" />
+        </div>
+        <div class="menu-row" @click="go('/agreement')">
+          <FileText :size="19" class="menu-icon" />
+          <span class="menu-text">用户协议</span>
+          <ChevronRight :size="18" class="menu-arrow" />
+        </div>
+        <div v-if="isAdmin" class="menu-row" @click="go('/profile/admin')">
+          <ShieldCheck :size="19" class="menu-icon" />
+          <span class="menu-text">管理后台</span>
+          <ChevronRight :size="18" class="menu-arrow" />
+        </div>
+        <!-- 版本号常驻可见：用户能自己确认装的是哪一版，比"关于我们"里藏三层强 -->
+        <div class="menu-row version-row">
+          <FileText :size="19" class="menu-icon" />
+          <span class="menu-text">当前版本</span>
+          <span class="menu-value">v{{ APP_VERSION }}</span>
+        </div>
+      </template>
       <div v-if="auth.isAuthed" class="menu-row logout" @click="onLogout">
         <LogOut :size="19" class="menu-icon" />
         <span class="menu-text">退出登录</span>
@@ -526,7 +564,9 @@ function go(path) {
 .nickname { font-size: 21px; margin: 0; line-height: 1.3; }
 .role-badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; }
 .role-mod { color: #fff; background: var(--c-red); }
-.role-normal { color: var(--c-green); background: rgba(46, 90, 67, 0.1); }
+.role-ok { color: var(--c-green); background: rgba(46, 107, 79, 0.12); }
+.role-wait { color: #8A6212; background: rgba(180, 130, 40, 0.14); }
+.role-normal { color: var(--c-text-soft); background: rgba(107, 107, 107, 0.1); cursor: pointer; }
 .role-guest { color: var(--c-text-soft); background: rgba(107, 107, 107, 0.12); }
 .team-line { font-size: 13px; color: var(--c-text-soft); margin: 4px 0 0; }
 .team-line.dim { color: var(--c-text-soft); }
@@ -667,7 +707,8 @@ function go(path) {
 .menu-icon { color: var(--c-text-soft); flex-shrink: 0; }
 .menu-text { flex: 1; font-size: 15px; }
 .menu-value { font-size: 12px; color: var(--c-text-soft); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-arrow { color: var(--c-line); }
+.menu-arrow { color: var(--c-line); transition: transform .2s var(--ease-standard, ease); }
+.menu-arrow.open { transform: rotate(90deg); }
 .menu-row.disabled { cursor: default; opacity: 0.55; }
 .soon { font-size: 12px; color: var(--c-gold); }
 .logout .menu-text { color: var(--c-red); }

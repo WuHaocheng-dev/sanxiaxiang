@@ -44,16 +44,26 @@ const redirect = computed(() => {
   return r.startsWith('/') && !r.startsWith('//') ? r : '/profile'
 })
 
+/**
+ * 注册触发器给的默认昵称形如「同学_d9fd42」。
+ * 以前这里会把它原样预填进输入框，用户顺手点「下一步」，
+ * 于是全站都是「同学_xxxx」——他本人再也没机会改，也记不住自己叫什么。
+ * 识别出这种默认值就直接留空，让这一步真的在问「怎么称呼你」。
+ */
+const DEFAULT_NICK = /^同学[_-][0-9a-z]{3,}$/i
+
 const canNext = computed(() => {
   if (step.value === 0) return nickname.value.trim().length >= 2
-  if (step.value === 1) return school.value.trim().length >= 4
+  // 学校名短到 2 个字也是真实存在的（北大、复旦、川大），门槛设在 2 而不是 4
+  if (step.value === 1) return school.value.trim().length >= 2
   return true
 })
 
 onMounted(() => {
   const p = auth.profile
   if (p) {
-    nickname.value = p.nickname || ''
+    const n = String(p.nickname || '').trim()
+    nickname.value = DEFAULT_NICK.test(n) ? '' : n
     school.value = p.school || ''
     identity.value = p.identity || ''
     tags.value = p.tags || []

@@ -13,13 +13,30 @@ cleanupOutdatedCaches()
  * 必须在此手动 registerRoute）
  * ============================================================ */
 
-// ① Supabase API：NetworkFirst，3 秒超时回落缓存（弱网/断网读旧数据）
+// ① Supabase API：只缓存 GET 读请求，且不做「超时回落」。
+//
+//    曾经的写法是 NetworkFirst + networkTimeoutSeconds: 3。3 秒一到就返回缓存，
+//    而国内到 supabase 的往返经常超过 3 秒 —— 于是用户改完昵称、发完帖子刷新，
+//    看到的还是 3 分钟前的旧数据，反馈成「保存没反应」「发帖不能用」。
+//    现在：网络请求失败（真断网）才回落缓存，慢就慢一点，绝不用旧数据冒充新数据。
+//    写请求（POST/PATCH/PUT/DELETE）完全不进缓存。
+//
+//    注意匹配范围：生产网页走同源 /sb 反代，hostname 不是 supabase.co，
+//    只按 hostname 判断会整条规则失效，必须同时认路径前缀。
+const isSupabaseGet = ({ request, url }) =>
+  request.method === 'GET' &&
+  !url.pathname.includes('/auth/v1/') &&
+  !url.pathname.includes('/realtime/') &&
+  (url.hostname === 'supabase.co' ||
+    url.hostname.endsWith('.supabase.co') ||
+    url.pathname.startsWith('/sb/'))
+
 registerRoute(
-  ({ url }) => url.hostname === 'supabase.co' || url.hostname.endsWith('.supabase.co'),
+  isSupabaseGet,
   new NetworkFirst({
     cacheName: 'supabase-api',
-    networkTimeoutSeconds: 3,
-    plugins: [new ExpirationPlugin({ maxEntries: 64, maxAgeSeconds: 60 * 5 })]
+    // 不设 networkTimeoutSeconds：宁可等，也不要拿旧数据糊弄用户
+    plugins: [new ExpirationPlugin({ maxEntries: 64, maxAgeSeconds: 60 })]
   })
 )
 
@@ -48,10 +65,11 @@ registerRoute(
   })
 )
 
-// ④ 导航请求（HTML）：NetworkFirst，断网且无缓存时回落品牌兜底页 offline.html
+// ④ 导航请求（HTML）：同样是 NetworkFirst，但不在超时时回落。
+//    旧写法 3 秒回落会让弱网用户拿到上一版 index.html，而它引用的 chunk
+//    在发版后已经 404 —— 表现是打开就白屏。宁可多转两秒，也不给旧壳。
 const navStrategy = new NetworkFirst({
   cacheName: 'nav-html',
-  networkTimeoutSeconds: 3,
   plugins: [new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: 60 * 60 * 24 })]
 })
 navStrategy.setCatchHandler(async () => {

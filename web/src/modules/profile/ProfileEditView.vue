@@ -2,44 +2,79 @@
 /**
  * 编辑资料（昵称 / 头像 / 学校 / 年级 / 身份 / 简介）
  *
- * 之前没有这个页面，用户只能被动接受注册时生成的「同学_3da5e8」，
- * 于是反馈成「不能改名字、不能换头像」。这里把两件事一次补齐：
- *   ① 昵称、学校等文本字段直接写 profiles（列级授权已放开 nickname）
- *   ② 头像走 Storage：压缩到 512px 再传 media/avatars/<uid>/，只存 URL 到库
- * 保存失败必须显性报错：以前的实现把异常吞掉，用户点完保存以为成功了。
+ * 这个页面承担了用户最直接的「我是谁」诉求，之前有三个问题：
+ *   ① 保存按钮排在表单末尾，手机上一屏看不完，实测落在 844px 视口之外，
+ *      旁边只有一个悬浮的红圆钮 —— 用户以为「没有保存按钮」。
+ *   ② 昵称预填成注册时生成的「同学_d9fd42」，用户不知道那是可以改的。
+ *   ③ 保存后立刻 router.back()，用户还没看到那句「已保存」就跳走了，
+ *      回到个人页又因为展示层读的是邮箱，看起来像「改了没用」。
+ *
+ * 现在的做法：
+ *   - 底部固定保存栏，任何时候都能点到，并且显示未保存状态
+ *   - 整块头像可点，不用去找「更换头像」这四个字
+ *   - 保存成功后留在本页，明确显示「已保存」，回到个人页由用户自己决定
  */
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, Camera, AlertTriangle, Check, Trash2 } from 'lucide-vue-next'
+import { ArrowLeft, Camera, AlertTriangle, Check, Trash2, Loader2 } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth.js'
-import { supabase } from '../../services/internal.js'
+import { supabase, isRemoteMode } from '../../services/internal.js'
 import { compressImage } from '../../utils/media.js'
 import bus from '../../utils/bus.js'
 
 const router = useRouter()
 const auth = useAuthStore()
 
-const form = ref({ nickname: '', school: '', grade: '', identity: '', bio: '', avatar_url: '' })
+const EMPTY = { nickname: '', school: '', grade: '', identity: '', bio: '', avatar_url: '' }
+const form = ref({ ...EMPTY })
+const snapshot = ref({ ...EMPTY })   // 用于判断「有没有改动」
 const IDENTITIES = ['本科生', '研究生', '指导教师', '团队负责人', '社会人士', '其他']
+
 const saving = ref(false)
 const uploading = ref(false)
 const error = ref('')
-const okMsg = ref('')
+const saved = ref(false)
+
+const DEFAULT_NICK = /^同学[_-][0-9a-z]{3,}$/i
 
 const avatarPreview = computed(() => form.value.avatar_url || '')
-const letter = computed(() => (form.value.nickname || '同').slice(0, 1))
+const letter = computed(() => {
+  const n = String(form.value.nickname || '').trim()
+  return n ? [...n][0] : '同'
+})
+
+const dirty = computed(() =>
+  Object.keys(EMPTY).some((k) => String(form.value[k] || '') !== String(snapshot.value[k] || ''))
+)
+
+/* 资料完整度：昵称 + 学校 + 身份 + 头像 + 简介，五项。
+   不是打卡游戏，是告诉用户「还差什么别人才更容易找到你」。 */
+const completeness = computed(() => {
+  const checks = [
+    Boolean(String(form.value.nickname).trim()),
+    Boolean(String(form.value.school).trim()),
+    Boolean(form.value.identity),
+    Boolean(form.value.avatar_url),
+    String(form.value.bio).trim().length >= 10
+  ]
+  return { done: checks.filter(Boolean).length, total: checks.length }
+})
 
 onMounted(async () => {
   if (!auth.profile) await auth.fetchProfile().catch(() => null)
   const p = auth.profile || {}
-  form.value = {
-    nickname: p.nickname || '',
+  const rawNick = String(p.nickname || '').trim()
+  const filled = {
+    // 默认昵称不预填：让它看起来像「待填写」，而不是「已经填好了」
+    nickname: DEFAULT_NICK.test(rawNick) ? '' : rawNick,
     school: p.school || '',
     grade: p.grade || '',
     identity: p.identity || '',
     bio: p.bio || '',
     avatar_url: p.avatar_url || ''
   }
+  form.value = { ...filled }
+  snapshot.value = { ...filled }
 })
 
 async function pickAvatar(e) {
@@ -47,10 +82,11 @@ async function pickAvatar(e) {
   e.target.value = ''
   if (!file) return
   error.value = ''
+  saved.value = false
   uploading.value = true
   try {
     const { blob } = await compressImage(file, { maxEdge: 512, quality: 0.85 })
-    if (!supabase) {
+    if (!isRemoteMode || !supabase) {
       // 演示模式：本地预览即可
       form.value.avatar_url = URL.createObjectURL(blob)
       return
@@ -63,7 +99,6 @@ async function pickAvatar(e) {
       .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true })
     if (upErr) throw upErr
     const { data } = supabase.storage.from('media').getPublicUrl(path)
-    // 同源改写：直连 supabase.co 在国内会被 RST
     const { rewriteRemoteUrl } = await import('../../services/internal.js')
     form.value.avatar_url = rewriteRemoteUrl(data.publicUrl)
   } catch (e2) {
@@ -75,24 +110,31 @@ async function pickAvatar(e) {
 
 async function save() {
   error.value = ''
-  okMsg.value = ''
-  if (String(form.value.nickname).trim().length < 2) {
+  saved.value = false
+  const nick = String(form.value.nickname).trim()
+  if (nick.length < 2) {
     error.value = '昵称至少 2 个字'
+    return
+  }
+  if (nick.length > 20) {
+    error.value = '昵称最多 20 个字'
     return
   }
   saving.value = true
   try {
     await auth.updateProfile({
-      nickname: form.value.nickname,
+      nickname: nick,
       school: form.value.school,
       grade: form.value.grade,
       identity: form.value.identity,
       bio: form.value.bio,
       avatar_url: form.value.avatar_url
     })
+    snapshot.value = { ...form.value, nickname: nick }
+    saved.value = true
     bus.emit('notify', '资料已保存')
-    okMsg.value = '已保存'
-    setTimeout(() => router.back(), 600)
+    // 不自动返回：让「已保存」这三个字真的被看见
+    setTimeout(() => { saved.value = false }, 4000)
   } catch (e) {
     error.value = e?.message || '保存失败，请稍后重试'
   } finally {
@@ -105,34 +147,46 @@ async function save() {
   <div class="container page narrow">
     <button class="back-link" @click="router.back()"><ArrowLeft :size="15" /> 返回</button>
     <h1 class="page-title">编辑资料</h1>
-    <p class="page-sub">昵称和头像会显示在你的帖子、队伍和档案里。</p>
+    <p class="page-sub">昵称和头像会出现在你的帖子、队伍和档案里，随时可改。</p>
 
     <p v-if="error" class="err-bar"><AlertTriangle :size="15" />{{ error }}</p>
-    <p v-if="okMsg" class="ok-bar"><Check :size="15" />{{ okMsg }}</p>
 
     <section class="card block">
-      <div class="avatar-row">
-        <div class="avatar">
-          <img v-if="avatarPreview" :src="avatarPreview" alt="头像" />
-          <span v-else>{{ letter }}</span>
+      <!-- 头像：整块可点，不用去找「更换头像」四个字 -->
+      <label class="avatar-row">
+        <span class="avatar" :class="{ loading: uploading }">
+          <img v-if="avatarPreview" :src="avatarPreview" alt="头像预览" />
+          <span v-else class="avatar-letter">{{ letter }}</span>
+          <span class="avatar-mask">
+            <Loader2 v-if="uploading" :size="18" class="spin" />
+            <Camera v-else :size="18" />
+          </span>
+        </span>
+        <span class="avatar-ops">
+          <span class="avatar-cta">{{ uploading ? '上传中…' : (avatarPreview ? '换一张头像' : '上传头像') }}</span>
+          <span class="avatar-tip">点这里选图，会自动压成方形</span>
+        </span>
+        <input type="file" accept="image/*" hidden @change="pickAvatar" />
+      </label>
+      <button v-if="avatarPreview" class="clear-btn" type="button" @click="form.avatar_url = ''">
+        <Trash2 :size="13" />移除头像
+      </button>
+
+      <!-- 完整度 -->
+      <div class="meter">
+        <div class="meter-head">
+          <span>资料完整度</span>
+          <b>{{ completeness.done }}/{{ completeness.total }}</b>
         </div>
-        <div class="avatar-ops">
-          <label class="upload-btn">
-            <Camera :size="15" />
-            {{ uploading ? '上传中…' : '更换头像' }}
-            <input type="file" accept="image/*" hidden @change="pickAvatar" />
-          </label>
-          <button v-if="avatarPreview" class="clear-btn" type="button" @click="form.avatar_url = ''">
-            <Trash2 :size="13" />移除
-          </button>
-          <p class="avatar-tip">建议正面清晰照或队徽，会自动裁成方形。</p>
+        <div class="meter-track">
+          <i :style="{ width: (completeness.done / completeness.total) * 100 + '%' }"></i>
         </div>
       </div>
 
       <label class="field">
         <span class="label">昵称 <i>*</i></span>
         <input v-model="form.nickname" maxlength="20" placeholder="例：静宁实践团·小林" />
-        <small class="hint">{{ form.nickname.length }}/20，可随时修改</small>
+        <small class="hint">{{ form.nickname.length }}/20 · 你的真名不会被要求填写</small>
       </label>
 
       <div class="row">
@@ -163,42 +217,76 @@ async function save() {
       <label class="field">
         <span class="label">一句话介绍</span>
         <textarea v-model="form.bio" rows="3" maxlength="200" placeholder="例：跑过 3 个省 7 个村，擅长访谈提纲和口述史整理"></textarea>
-        <small class="hint">{{ form.bio.length }}/200</small>
+        <small class="hint">{{ form.bio.length }}/200 · 写满 10 个字更容易被队友选中</small>
       </label>
+    </section>
 
-      <button class="btn-submit" :disabled="saving || uploading" @click="save">
+    <!-- 底部固定保存栏：任何滚动位置都能点到 -->
+    <div class="save-bar">
+      <span class="save-state">
+        <template v-if="saved"><Check :size="14" /> 已保存</template>
+        <template v-else-if="dirty">有未保存的改动</template>
+        <template v-else>资料已是最新</template>
+      </span>
+      <button class="btn-submit" :disabled="saving || uploading || (!dirty && !saved)" @click="save">
         {{ saving ? '保存中…' : '保存' }}
       </button>
-    </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.page.narrow { max-width: 640px; }
+.page.narrow { max-width: 640px; padding-bottom: 96px; }
 .back-link {
   display: inline-flex; align-items: center; gap: 4px;
   background: none; border: 0; padding: 0 0 10px; cursor: pointer;
   color: var(--c-text-soft); font-size: 13px;
 }
 .block { padding: 20px 18px 24px; }
-.avatar-row { display: flex; gap: 16px; align-items: center; margin-bottom: 20px; }
+
+.avatar-row {
+  display: flex; gap: 16px; align-items: center; cursor: pointer;
+  border: 0; background: none; padding: 0; margin-bottom: 14px; width: 100%;
+}
 .avatar {
-  width: 72px; height: 72px; border-radius: 50%; flex-shrink: 0;
-  background: var(--c-red); color: #fff; display: grid; place-items: center;
-  font-size: 28px; overflow: hidden;
+  position: relative; width: 76px; height: 76px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--c-red), var(--c-gold));
+  color: #fff; display: grid; place-items: center;
+  font-size: 30px; overflow: hidden; font-family: var(--font-display, inherit);
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
-.avatar-ops { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.upload-btn {
-  display: inline-flex; align-items: center; gap: 5px;
-  border: 1px solid var(--c-line); border-radius: 999px; padding: 8px 14px;
-  font-size: 13px; cursor: pointer; background: var(--c-card);
+.avatar-letter { font-weight: 600; }
+.avatar-mask {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: rgba(0, 0, 0, .38); color: #fff; opacity: 0; transition: opacity .18s;
 }
+.avatar-row:hover .avatar-mask, .avatar.loading .avatar-mask { opacity: 1; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.avatar-ops { display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.avatar-cta {
+  font-size: 14px; font-weight: 600; color: var(--c-text);
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--c-line);
+}
+.avatar-tip { font-size: 12px; color: var(--c-text-mute); }
 .clear-btn {
-  display: inline-flex; align-items: center; gap: 3px;
+  display: inline-flex; align-items: center; gap: 3px; margin: -4px 0 12px;
   border: 0; background: none; color: var(--c-text-mute); font-size: 12.5px; cursor: pointer;
 }
-.avatar-tip { flex-basis: 100%; font-size: 12px; color: var(--c-text-mute); margin: 0; }
+
+.meter { margin: 6px 0 18px; }
+.meter-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 12.5px; color: var(--c-text-soft); margin-bottom: 6px;
+}
+.meter-head b { color: var(--c-text); font-size: 13px; }
+.meter-track { height: 5px; background: var(--c-line); border-radius: 999px; overflow: hidden; }
+.meter-track i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--c-gold), var(--c-red));
+  transition: width .35s var(--ease-standard, ease);
+}
+
 .field { display: block; margin-bottom: 14px; }
 .label { display: block; font-size: 13px; color: var(--c-text-soft); margin-bottom: 6px; }
 .label i { color: var(--c-red); font-style: normal; }
@@ -215,16 +303,33 @@ input:focus, textarea:focus { outline: none; border-color: var(--c-red); }
   padding: 7px 13px; font-size: 13px; color: var(--c-text-soft); cursor: pointer;
 }
 .chip.on { border-color: var(--c-red); color: var(--c-red); background: var(--c-red-soft); }
-.err-bar, .ok-bar {
+.err-bar {
   display: flex; align-items: center; gap: 6px; border-radius: 10px;
   padding: 10px 12px; font-size: 13px; margin: 0 0 12px;
+  background: var(--c-red-soft); color: var(--c-red);
 }
-.err-bar { background: var(--c-red-soft); color: var(--c-red); }
-.ok-bar { background: rgba(46, 107, 79, .1); color: var(--c-green); }
+
+.save-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--c-bg) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--c-line);
+}
+.save-state {
+  flex: 1; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12.5px; color: var(--c-text-mute);
+}
+.save-state svg { color: var(--c-green); }
 .btn-submit {
-  width: 100%; border: 0; border-radius: 12px; padding: 13px;
+  flex: none; min-width: 132px; border: 0; border-radius: 12px; padding: 13px 18px;
   background: var(--c-red); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
 }
-.btn-submit:disabled { opacity: .6; cursor: default; }
+.btn-submit:disabled { opacity: .45; cursor: default; }
+
+@media (min-width: 700px) {
+  .save-bar { position: sticky; bottom: 12px; border-radius: 14px; border: 1px solid var(--c-line); margin-top: 4px; }
+}
 @media (max-width: 560px) { .row { grid-template-columns: 1fr; gap: 0; } }
 </style>

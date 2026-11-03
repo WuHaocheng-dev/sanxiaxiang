@@ -12,13 +12,17 @@ export default {
       path: '/profile',
       name: 'profile',
       component: () => import('./ProfileView.vue'),
-      meta: { title: '个人中心' }
+      // noFab：个人中心自己有「编辑资料」「我的队伍」这类主操作，
+      // 全局发布钮悬在这里只会压住认证入口，且与 tabbar 抢同一块拇指区
+      meta: { title: '个人中心', noFab: true }
     },
     {
       path: '/profile/edit',
       name: 'profile-edit',
       component: () => import('./ProfileEditView.vue'),
-      meta: { title: '编辑资料', requiresAuth: true }
+      // hideFab：这个页面底部有固定的「保存」栏，悬浮发布按钮会压在它上面
+      // （实测保存按钮落在 844px 视口下沿外，周围只剩那个红圆钮可点）。
+      meta: { title: '编辑资料', requiresAuth: true, hideFab: true }
     },
     {
       path: '/profile/report',

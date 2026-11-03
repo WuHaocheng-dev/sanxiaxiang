@@ -596,13 +596,27 @@ export default {
   },
 
   /** 活动日历列表 */
-  getEvents() {    return remoteOrLocal(
-      () => supabase.from('events').select('*').order('date', { ascending: true }),
+  async getEvents() {
+    // 表里的时间列叫 event_date，旧代码 order('date') 会直接被 PostgREST 判 400
+    // （column events.date does not exist），然后静默降级成本地示例数据 ——
+    // 表现是日历永远只有那几条假活动。
+    const rows = await remoteOrLocal(
+      () => supabase.from('events').select('*').order('event_date', { ascending: true }),
       () => {
-        const rows = getData('events', [])
-        return Array.isArray(rows) && rows.length ? rows : DEMO_EVENTS
+        const local = getData('events', [])
+        return Array.isArray(local) && local.length ? local : DEMO_EVENTS
       }
     )
+    return (Array.isArray(rows) ? rows : []).map((r) => ({
+      id: r.id,
+      title: r.title || '',
+      type: r.type || r.event_type || '',
+      // 远端是 timestamptz，前端只按天分组，取前 10 位就够
+      date: r.date || String(r.event_date || '').slice(0, 10),
+      location: r.location || '',
+      organizer: r.organizer || '',
+      desc: r.desc || r.description || ''
+    }))
   },
 
   /** 当前所处季节（按本地月份推断） */

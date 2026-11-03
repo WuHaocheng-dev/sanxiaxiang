@@ -124,7 +124,11 @@ router.beforeEach(async (to, from) => {
   nav?.start()
   nav?.setDirection(calcDirection(from, to))
 
-  const needAuth = to.meta?.requiresAuth || AUTH_REQUIRED.some((p) => to.path.startsWith(p))
+  const isReviewerPath = REVIEWER_REQUIRED.some((p) => to.path.startsWith(p))
+  // 注意：审核台必须也算「需要登录」，否则下面的 canReview 判断永远执行不到——
+  // 早期版本里 /profile/admin 的 meta 没有 requiresAuth，于是请求在这里就直接
+  // return true 放行了，任何人手敲地址都能看到管理后台。这是权限链路上的断裂点。
+  const needAuth = to.meta?.requiresAuth || isReviewerPath || AUTH_REQUIRED.some((p) => to.path.startsWith(p))
   if (!needAuth) return true
 
   let auth = null
@@ -134,7 +138,7 @@ router.beforeEach(async (to, from) => {
   if (!auth.isAuthed) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
-  if (REVIEWER_REQUIRED.some((p) => to.path.startsWith(p)) && !auth.canReview) {
+  if (isReviewerPath && !auth.canReview) {
     return { path: '/', query: { denied: to.path } }
   }
   return true

@@ -118,6 +118,11 @@ export async function remoteOrLocal(remoteCall, localFallback) {
       //    此前直接对数组解构 { data, error }，得到 undefined —— 远端明明查到了数据，
       //    列表却是空的；而库连接失败时反而走本地兜底「看起来正常」，把 bug 藏了半个月。
       if (Array.isArray(res)) return res
+      // ③ 已经映射好的单个对象（getForumPost / getTeamDetail 这类详情接口）。
+      //    它们返回的是 { id, title, ... }，解构 data/error 会双双得到 undefined，
+      //    于是「帖子明明在库里，详情页却永远显示未找到」。判据是：既不是数组，
+      //    也不带 data/error 这两个键，就当成业务对象直接透传。
+      if (res && typeof res === 'object' && !('data' in res) && !('error' in res)) return res
       const { data, error } = res || {}
       if (error) throw error
       return data

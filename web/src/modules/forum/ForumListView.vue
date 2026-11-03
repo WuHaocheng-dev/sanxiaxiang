@@ -5,7 +5,7 @@
  * 下拉刷新为本站自实现（触摸驱动），只在触摸设备上挂监听。
  */
 import { ref, onMounted, onUnmounted } from 'vue'
-import { Bell, Pin, MessageCircle, Flame } from 'lucide-vue-next'
+import { Bell, Pin, MessageCircle, Flame, BadgeCheck } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import Skeleton from '../../components/Skeleton.vue'
 import OfflineBanner from './components/OfflineBanner.vue'
@@ -159,7 +159,15 @@ onUnmounted(() => { touching = false })
         <h2 class="title">{{ p.title }}</h2>
         <p class="excerpt">{{ (p.content || '').slice(0, 72) }}</p>
         <div class="foot">
-          <span class="author">{{ p.author }}</span>
+          <span class="byline">
+            <span class="avatar-mini">
+              <img v-if="p.authorAvatar" :src="p.authorAvatar" alt="" />
+              <i v-else>{{ [...(p.authorName || p.author || '乡')][0] }}</i>
+            </span>
+            <span class="author">{{ p.authorName || p.author }}</span>
+            <BadgeCheck v-if="p.authorVerified" :size="13" class="vfy" title="已完成校园认证" />
+            <span v-else-if="p.authorName" class="unvfy" title="未完成校园认证，内容由其本人负责">未认证</span>
+          </span>
           <span class="dot-sep">·</span>
           <span>{{ p.date }}</span>
           <span class="dot-sep">·</span>
@@ -290,6 +298,20 @@ onUnmounted(() => { touching = false })
 }
 .foot { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 12px; color: var(--c-text-soft); }
 .foot .ic { display: inline-flex; align-items: center; gap: 3px; }
+/* 作者署名：小头像 + 昵称 + 认证状态。三样凑齐，读者才知道这是谁说的 */
+.byline { display: inline-flex; align-items: center; gap: 5px; }
+.avatar-mini {
+  width: 19px; height: 19px; border-radius: 50%; overflow: hidden; flex: none;
+  display: grid; place-items: center; background: linear-gradient(135deg, var(--c-red), var(--c-gold));
+  color: #fff; font-size: 10px; font-style: normal;
+}
+.avatar-mini img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-mini i { font-style: normal; font-weight: 600; }
+.vfy { color: var(--c-green); flex: none; }
+.unvfy {
+  font-size: 10.5px; color: var(--c-text-mute); border: 1px solid var(--c-line);
+  border-radius: 4px; padding: 0 4px; line-height: 1.5;
+}
 .dot-sep { opacity: 0.5; }
 .b-pin { display: inline-flex; align-items: center; gap: 3px; }
 

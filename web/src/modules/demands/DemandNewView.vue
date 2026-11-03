@@ -152,12 +152,12 @@ function validate() {
 
 async function submit() {
   submitError.value = ''
-  // 数据库层 demands 的 RLS 同样要求 is_verified()；先给可读提示再拦
-  if (!auth.isVerified) {
-    submitError.value =
-      auth.profile?.verifyStatus === 'pending'
-        ? '认证审核中，通过后就能发布需求；填好的内容还在本页'
-        : '需要先完成校园认证才能发布需求，填好的内容还在本页'
+  // v1.7.0：需求发布同样只要「登录 + 有昵称」。需求本来就带核实流程
+  // （verify_status=pending → 值班同学电话核实），不需要再用认证挡一道。
+  if (!auth.canPost) {
+    submitError.value = auth.profileIncomplete
+      ? '先花 10 秒填个昵称，就能发布需求'
+      : '需要先登录才能发布需求，填好的内容还在本页'
     return
   }
   if (!validate()) {
@@ -207,9 +207,10 @@ const typeInfo = (v) => typeMeta(v)
     </router-link>
 
     <VerifyBanner
-      v-if="!auth.isVerified"
+      v-if="auth.isAuthed && !auth.isVerified"
       action="发布需求"
       :pending="auth.profile?.verifyStatus === 'pending'"
+      :need-profile="!auth.canPost"
     />
 
     <!-- 成功态：明确告诉发布方「下一步会发生什么」，而不是只说"已提交" -->

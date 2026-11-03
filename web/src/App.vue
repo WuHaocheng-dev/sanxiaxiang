@@ -76,9 +76,13 @@ const auth = useAuthStore()
 // 两个红按钮叠在同一处拇指热区，用户必点错。
 const pageRoute = useRoute()
 const hideFab = computed(() => Boolean(pageRoute.meta?.hideFab))
+// noFab：只收起发布凸起钮，保留顶部栏与底部 tabbar。
+// 个人中心这类页面既不需要"发一条"，又必须留着 tabbar —— 而 hideFab 会把两者一起藏掉，
+// 于是那个红圆钮常常压在「身份认证」这行字上（实测遮住了一半文案）。
+const noFab = computed(() => Boolean(pageRoute.meta?.noFab))
 // bare 路由（如 /intake 小队录入页）是发给外部小队的工具页：
 // 站内导航和发布钮只会挡住表单、误导点击，整条隐藏
-const bareChrome = computed(() => Boolean(pageRoute.meta?.bare) || Boolean(pageRoute.meta?.hideFab))
+const bareChrome = computed(() => Boolean(pageRoute.meta?.bare) || hideFab.value)
 const onlineCount = computed(() => nav.online || 0)
 const unread = computed(() => nav.unread || 0)
 
@@ -328,7 +332,7 @@ async function applyUpdate() {
     </nav>
 
     <!-- 移动端凸起发布钮：三下乡内容 90% 是照片，入口必须在拇指热区 -->
-    <button v-if="!bareChrome" class="fab-publish" aria-label="发布内容" @click="onFabTap">
+    <button v-if="!bareChrome && !noFab" class="fab-publish" aria-label="发布内容" @click="onFabTap">
       <Plus :size="26" />
     </button>
 

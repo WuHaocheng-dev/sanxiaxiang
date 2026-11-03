@@ -20,7 +20,7 @@ const auth = useAuthStore()
 const mode = ref('login') // 'login' | 'register' | 'reset'
 const email = ref('')
 const password = ref('')
-const showPw = ref(false)   // 注册默认明文（少一次「再输一遍」），登录默认密文
+const showPw = ref(false)   // 一律密文：教室里、宿舍里输密码，旁人一眼就能记住
 const captchaInput = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -286,7 +286,7 @@ function switchMode(m) {
   mode.value = m
   error.value = ''
   notice.value = ''
-  showPw.value = m === 'register'
+  showPw.value = false
   refreshCaptcha()
 }
 watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })

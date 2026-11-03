@@ -10,6 +10,7 @@
  *    （先审后发，管理后台由另一模块 agent 读取 localStorage 待审队列）。
  */
 import { supabase, getData, remoteOrLocal } from '../internal.js'
+import { maskName } from '../../utils/privacy.js'
 
 const LS = {
   runtimePosts: 'forum:runtime:posts',      // 运行时新帖数组
@@ -29,8 +30,11 @@ export const SENSITIVE_WORDS = ['代刷', '作弊', '色情', '暴力', '违规�
  * RLS 只管行不管列：published 帖对所有人可读，select('*') 会把投稿人手机号/微信
  * 暴露给任何打开 DevTools 的访客。此处与 schema.sql 列级权限双重收紧。
  */
+// 带作者信息：帖子卡片上要能看见「谁发的、哪个学校的、认证了没」。
+// 之前只查帖子自己的列，卡片上只有团队名，读者无从判断可信度。
 const PUBLIC_POST_COLUMNS =
-  'id,title,content,topic,team_name,images,media,likes_count,is_pinned,status,created_at,updated_at'
+  'id,title,content,topic,team_name,images,media,likes_count,is_pinned,status,created_at,updated_at,author_id,' +
+  'author:profiles!posts_author_id_fkey(nickname,avatar_url,verify_status,school)'
 
 function readJSON(key, fallback) {
   try {
@@ -81,11 +85,21 @@ function normStatus(s) {
 
 /** 远端 posts 行 → 域层帖子对象（字段映射与默认值兑底） */
 function mapPostFromRemote(row = {}) {
+  // 嵌套 select 在部分旧库/缺外键时可能返回对象或数组，统一取第一条
+  const prof = Array.isArray(row.author) ? row.author[0] : row.author
+  // 早期注册默认把 QQ 号 / 手机号当昵称，公开列表里直接露出会真的被加好友。
+  // 这里做展示层脱敏：只影响显示，用户改完昵称立刻恢复正常。
+  const shownName = maskName(prof?.nickname || '')
   return {
     id: row.id,
     title: row.title,
     content: row.content,
-    author: row.team_name || '匿名团队',
+    author: row.team_name || shownName || '匿名团队',
+    authorId: row.author_id || '',
+    authorName: shownName,
+    authorAvatar: prof?.avatar_url || '',
+    authorSchool: prof?.school || '',
+    authorVerified: prof?.verify_status === 'verified',
     contact: row.contact || '',
     date: String(row.created_at || '').slice(0, 10),
     topic: row.topic || '其他',
@@ -156,12 +170,23 @@ export default {
   getForumPosts({ topic = '', status = '', sort = 'new', limit = 0, before = '' } = {}) {
     return remoteOrLocal(
       async () => {
+        // 只查 published 会让「未认证用户发的待审帖」从列表里凭空消失，
+        // 用户明明看到了发布成功，回头却找不到自己的帖子 —— 体感就是「发帖没用」。
+        // 所以额外并入当前用户自己的待审帖，并让渲染层打上「待审」标记。
+        let uid = ''
+        try {
+          const { data: sess } = await supabase.auth.getSession()
+          uid = sess?.session?.user?.id || ''
+        } catch { /* 未登录按游客处理 */ }
+
         let q = supabase
           .from('posts')
           .select(PUBLIC_POST_COLUMNS)
           .eq('category', 'forum')
-          .eq('status', 'published')
           .order('created_at', { ascending: false })
+        q = uid
+          ? q.or(`status.eq.published,and(status.eq.pending,author_id.eq.${uid})`)
+          : q.eq('status', 'published')
         if (before) q = q.lt('created_at', before)
         if (limit > 0) q = q.limit(limit)
         const { data, error } = await q
@@ -259,6 +284,13 @@ export default {
       const { data: userData } = await supabase.auth.getUser()
       const uid = userData?.user?.id
       if (!uid) throw new Error('请先登录再发帖（邮箱魔法链接，无需注册）')
+
+      // 发布即上线（v1.7.0）。
+      // 旧实现一律写 pending 等人工审核，而全站只有 1 个管理员 ——
+      // 结果每个人发完帖都石沉大海，反馈成「发帖功能不能用」。
+      // 现在改为「先发后审」：内容立即出现在社区，卡片上标出作者是否已认证，
+      // 违规内容靠敏感词前置拦截 + 举报下架 + 每日额度兜底。
+      // 认证用户照旧直发，只是多一枚徽章。
       const row = {
         title: String(payload.title || '').trim(),
         content: String(payload.content || ''),
@@ -269,7 +301,7 @@ export default {
         images: Array.isArray(payload.images) ? payload.images.filter(Boolean).slice(0, 9) : [],
         media: Array.isArray(payload.media) ? payload.media.filter((m) => m && m.src).slice(0, 9) : [],
         author_id: uid,
-        status: 'pending'
+        status: 'published'
       }
       // 离线队列重放幂等：仅当 idempotencyKey 是合法 uuid 才带上
       //（列类型 uuid，非 uuid 字符串会整单报错；缺列时由 DB 默认 gen_random_uuid() 兜底）
@@ -500,6 +532,26 @@ export default {
     }
     await delay(120)
     return readJSON(LS.notifications, [])
+  },
+
+  /** 单条标记已读：进通知中心不再一键清空红点，用户看哪条标哪条 */
+  async markOneRead(id) {
+    if (!id) return
+    if (supabase) {
+      const { data: userData } = await supabase.auth.getUser()
+      const uid = userData?.user?.id
+      if (uid) {
+        const { error } = await supabase
+          .from('notifications')
+          .update({ read_at: new Date().toISOString() })
+          .eq('id', id)
+          .eq('user_id', uid)
+        if (!error) return
+        console.warn('[forum] 单条已读失败：', error.message)
+      }
+    }
+    const list = readJSON(LS.notifications, []).map((n) => (String(n.id) === String(id) ? { ...n, read: true } : n))
+    writeJSON(LS.notifications, list)
   },
 
   /** 全部标记已读 */

@@ -23,15 +23,55 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     isAuthed: (s) => Boolean(s.user),
     /**
-     * 写操作权限：是否通过校园认证。
+     * 是否通过校园认证。
      * 演示模式放行，否则本地无 profile 时整个站会变成只读。
      */
     isVerified: (s) => (isRemoteMode ? s.profile?.verifyStatus === 'verified' : true),
+
+    /**
+     * 发帖 / 发需求的准入：登录 + 填了昵称。
+     * v1.7.0 起认证不再是硬门票 —— 内容本身有审核与举报兜底，
+     * 把「认证」当成「准入证」只会让 16/17 的普通用户一篇都发不出来。
+     */
+    canPost: (s) => {
+      if (!s.user) return false
+      if (!isRemoteMode) return true
+      return Boolean(String(s.profile?.nickname || '').trim())
+    },
+
+    /**
+     * 建队的准入：认证 或 资料完整（昵称 + 学校）。
+     * 建队影响面更大（占学校名、对外招募），门槛比发帖高一点点。
+     */
+    canCreateTeam: (s) => {
+      if (!s.user) return false
+      if (!isRemoteMode) return true
+      if (s.profile?.verifyStatus === 'verified') return true
+      return Boolean(
+        String(s.profile?.nickname || '').trim() && String(s.profile?.school || '').trim()
+      )
+    },
+
+    /** 资料是否还没填完整（引导去 onboarding / 编辑资料） */
+    profileIncomplete: (s) => {
+      if (!s.user) return false
+      if (!isRemoteMode) return false
+      return !String(s.profile?.nickname || '').trim() || !String(s.profile?.school || '').trim()
+    },
     /** 审核权限：远端看 profiles.role；演示模式放行（演示数据无风险） */
     canReview: (s) => (isRemoteMode ? ['moderator', 'admin'].includes(s.profile?.role) : true),
     isAdmin: (s) => (isRemoteMode ? s.profile?.role === 'admin' : true),
-    /** 首次注册需补全资料（无昵称/学校即视为未 onboarding） */
-    needsOnboarding: (s) => Boolean(s.user) && !s.profile?.nickname,
+    /**
+     * 首次注册需补全资料。
+     * 注意：注册触发器会给一个「同学_d9fd42」式的占位昵称，所以不能只看 nickname 是否为空
+     * —— 那会让所有新用户跳过引导，顶着一串乱码名字用一整个学期。
+     */
+    needsOnboarding: (s) => {
+      if (!s.user) return false
+      const n = String(s.profile?.nickname || '').trim()
+      if (!n) return true
+      return /^同学[_-][0-9a-z]{3,}$/i.test(n)
+    },
     displayName: (s) => s.profile?.nickname || s.user?.email?.split('@')[0] || '同学',
     schoolLabel: (s) => s.profile?.school || '未填写学校'
   },
@@ -82,17 +122,22 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /**
-     * 读取当前用户的 profiles 行（远端）。容错：表不存在/RLS 拒绝一律降级为 null，
+     * 读取 profiles 行（远端）。容错：表不存在/RLS 拒绝一律降级为 null，
      * 不让「我的」页因为资料表缺失而白屏。
+     *
+     * @param {string} [uid] 显式指定用户 id。登录流程要靠它「先取资料、再置 user」，
+     *   否则 isAuthed 先变成 true 而 profile 仍是 null，路由守卫会把老用户当成新用户
+     *   塞进引导页重填一遍昵称。
      */
-    async fetchProfile() {
+    async fetchProfile(uid = '') {
       if (!isRemoteMode) return this.profile
-      if (!this.user?.id) return null
+      const id = uid || this.user?.id
+      if (!id) return null
       try {
         const { data, error } = await supabase
           .from('profiles')
           .select('id, username, nickname, avatar_url, school, grade, identity, tags, bio, role, verify_status, verify_level')
-          .eq('id', this.user.id)
+          .eq('id', id)
           .maybeSingle()
         if (error) throw error
         this.profile = data
@@ -133,10 +178,13 @@ export const useAuthStore = defineStore('auth', {
         avatar_url: patch.avatar_url ?? this.profile?.avatar_url ?? '',
         bio: String(patch.bio ?? this.profile?.bio ?? '').trim().slice(0, 200)
       }
-      this.profile = next
-      try { localStorage.setItem(LS_PROFILE, JSON.stringify(next)) } catch { /* 忽略 */ }
+
       // 未登录也能先填（提交前会被路由守卫拦去登录），不要在这里抛错
-      if (!isRemoteMode || !this.user?.id) return next
+      if (!isRemoteMode || !this.user?.id) {
+        this.profile = next
+        try { localStorage.setItem(LS_PROFILE, JSON.stringify(next)) } catch { /* 忽略 */ }
+        return next
+      }
 
       // 只写白名单列：profiles 做了列级授权，多带一列（role/updated_at）会整单 403。
       const row = {
@@ -149,19 +197,30 @@ export const useAuthStore = defineStore('auth', {
         bio: next.bio,
         avatar_url: next.avatar_url
       }
-      const { error } = await supabase.from('profiles').update(row).eq('id', this.user.id)
+      // .select('id') 是关键：supabase-js 在 UPDATE 命中 0 行时既不改数据也不报错，
+      // 只返回空数组。旧实现据此当成功，把 this.profile 改成新值、给用户弹「已保存」，
+      // 刷新后打回原形 —— 这是「改不了昵称」最隐蔽的一层。
+      const { data, error } = await supabase
+        .from('profiles')
+        .update(row)
+        .eq('id', this.user.id)
+        .select('id')
+
       if (error) {
-        // 行不存在（触发器没跑）：退回插入
-        if (error.code === 'PGRST116' || error.code === 'PGRST202') {
-          const { error: insErr } = await supabase
-            .from('profiles')
-            .insert({ id: this.user.id, ...row })
-          if (insErr) throw insErr
-        } else {
-          // 以前这里吞掉异常 → 用户点了保存没反应，以为「改不了名字」
-          throw new Error(error.message || '保存失败，请稍后重试')
-        }
+        throw new Error(error.message || '保存失败，请稍后重试')
       }
+
+      if (!data?.length) {
+        // 行不存在（注册触发器没跑成功）：补插一行，插完再算成功
+        const { error: insErr } = await supabase
+          .from('profiles')
+          .insert({ id: this.user.id, ...row })
+        if (insErr) throw new Error(insErr.message || '资料保存失败，请稍后重试')
+      }
+
+      // 写库确认成功之后才更新内存状态，避免 UI 与数据库不一致
+      this.profile = next
+      try { localStorage.setItem(LS_PROFILE, JSON.stringify(next)) } catch { /* 忽略 */ }
       return next
     },
 
@@ -191,8 +250,9 @@ export const useAuthStore = defineStore('auth', {
       }
       // autoconfirm 开启时 signUp 直接返回 session
       if (data?.session?.user) {
+        // 先取资料再置 user：顺序反了会让路由守卫把新用户误判成"资料为空"
+        await this.fetchProfile(data.session.user.id)
         this.user = { id: data.session.user.id, email: data.session.user.email }
-        await this.fetchProfile()
         return { ok: true }
       }
       // 理论上走不到（autoconfirm 关闭确认邮件），兜底提示
@@ -216,8 +276,8 @@ export const useAuthStore = defineStore('auth', {
         throw error
       }
       if (data?.session?.user) {
+        await this.fetchProfile(data.session.user.id)
         this.user = { id: data.session.user.id, email: data.session.user.email }
-        await this.fetchProfile()
         return { ok: true }
       }
       throw new Error('登录失败，请稍后重试')
@@ -303,9 +363,9 @@ export const useAuthStore = defineStore('auth', {
       for (const type of ['email', 'signup']) {
         const { data, error } = await supabase.auth.verifyOtp({ email, token: clean, type })
         if (!error && data?.session) {
-          this.user = { id: data.session.user.id, email: data.session.user.email }
           this.linkSentTo = ''
-          await this.fetchProfile()
+          await this.fetchProfile(data.session.user.id)
+          this.user = { id: data.session.user.id, email: data.session.user.email }
           return { ok: true }
         }
         if (error) lastError = error
@@ -326,8 +386,8 @@ export const useAuthStore = defineStore('auth', {
       const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' })
       if (error) throw new Error(/expired/i.test(error.message || '') ? '二维码已过期，请刷新后重试' : (error.message || '登录失败'))
       if (data?.session?.user) {
+        await this.fetchProfile(data.session.user.id)
         this.user = { id: data.session.user.id, email: data.session.user.email }
-        await this.fetchProfile()
         return { ok: true }
       }
       throw new Error('登录失败，请稍后重试')

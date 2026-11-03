@@ -92,12 +92,11 @@ function validate() {
 
 async function submit() {
   submitError.value = ''
-  // 数据库层 teams 的 RLS 也要求 is_verified()；这里先给可读的提示
-  if (!auth.isVerified) {
-    submitError.value =
-      auth.profile?.verifyStatus === 'pending'
-        ? '认证审核中，通过后就能建队；填好的内容还在本页'
-        : '需要先完成校园认证才能建队，填好的内容还在本页'
+  // v1.7.0：建队门槛改为「认证 或 资料完整」。数据库层同步放宽到 can_write('team')，
+  // 这里只负责在资料不全时把人引到补全页，而不是甩一句「需要实名认证」。
+  if (!auth.canCreateTeam) {
+    submitError.value = '填好昵称和学校就能建队，内容还在本页'
+    router.push({ path: '/onboarding', query: { redirect: '/teams/new' } })
     return
   }
   if (!validate()) return
@@ -137,9 +136,10 @@ async function submit() {
     <p class="page-sub">建完你就是队长。把队伍链接发给同学，他们点进来就能加入。</p>
 
     <VerifyBanner
-      v-if="!auth.isVerified"
+      v-if="auth.isAuthed && !auth.isVerified"
       action="建队"
       :pending="auth.profile?.verifyStatus === 'pending'"
+      :need-profile="!auth.canCreateTeam"
     />
 
     <p v-if="submitError" class="err-bar"><AlertTriangle :size="15" />{{ submitError }}</p>

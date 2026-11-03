@@ -5,7 +5,7 @@
  */
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Pin, Eye, ThumbsUp, Star, UserPlus, UserCheck, Flag, Share2, CornerDownRight, ChevronDown, X } from 'lucide-vue-next'
+import { Pin, Eye, ThumbsUp, Star, UserPlus, UserCheck, Flag, Share2, CornerDownRight, ChevronDown, X, BadgeCheck } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import * as rec from '../../services/domains/recommend.js'
 import bus from '../../utils/bus.js'
@@ -269,7 +269,7 @@ async function onFollow() {
   if (!post.value) return
   const r = await api.toggleFollow(post.value.author)
   followed.value = r.followed
-  bus.emit('notify', r.followed ? `已关注团队 ${post.value.author}` : '已取消关注')
+  bus.emit('notify', r.followed ? `已关注 ${post.value.authorName || post.value.author}` : '已取消关注')
 }
 async function submitReport() {
   if (!post.value) return
@@ -301,10 +301,23 @@ async function submitReport() {
           <span class="b b-topic">{{ post.topic }}</span>
         </div>
         <h1 class="title">{{ post.title }}</h1>
-        <div class="meta">
-          <span class="author">{{ post.author }}</span>
-          <span>{{ post.date }}</span>
-          <span class="ic"><Eye :size="13" :stroke-width="1.5" />{{ post.views }}</span>
+        <div class="byline">
+          <span class="by-avatar">
+            <img v-if="post.authorAvatar" :src="post.authorAvatar" alt="" />
+            <i v-else>{{ [...(post.authorName || post.author || '乡')][0] }}</i>
+          </span>
+          <span class="by-main">
+            <span class="by-name">
+              {{ post.authorName || post.author }}
+              <BadgeCheck v-if="post.authorVerified" :size="14" class="vfy" />
+              <em v-else-if="post.authorName" class="unvfy">未认证</em>
+            </span>
+            <span class="by-sub">
+              <template v-if="post.authorSchool">{{ post.authorSchool }} · </template>
+              <template v-if="post.authorName">{{ post.date }} · </template>
+              <span class="ic"><Eye :size="12" :stroke-width="1.5" />{{ post.views }}</span>
+            </span>
+          </span>
         </div>
         <div class="content body">
           <template v-for="(b, i) in renderBody(post.content)" :key="i">
@@ -338,7 +351,7 @@ async function submitReport() {
           <button class="act" :class="{ on: followed }" @click="onFollow">
             <UserCheck v-if="followed" :size="16" :stroke-width="1.5" />
             <UserPlus v-else :size="16" :stroke-width="1.5" />
-            {{ followed ? '已关注' : '关注团队' }}
+            {{ followed ? '已关注' : '关注作者' }}
           </button>
           <button class="act" @click="onShare">
             <Share2 :size="16" :stroke-width="1.5" />分享
@@ -475,6 +488,31 @@ async function submitReport() {
 .meta .ic { display: inline-flex; align-items: center; gap: 3px; }
 .b-pin { display: inline-flex; align-items: center; gap: 3px; }
 .author { color: var(--c-green); font-weight: 600; }
+
+/* 作者署名块：头像 + 昵称 + 认证状态 + 学校/时间，替代原来只有一串名字的一行 */
+.byline { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.by-avatar {
+  width: 38px; height: 38px; border-radius: 50%; flex: none; overflow: hidden;
+  display: grid; place-items: center; color: #fff; font-size: 16px; font-weight: 600;
+  background: linear-gradient(135deg, var(--c-red), var(--c-gold));
+}
+.by-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.by-avatar i { font-style: normal; }
+.by-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.by-name {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 14px; font-weight: 600; color: var(--c-text);
+}
+.vfy { color: var(--c-green); flex: none; }
+.unvfy {
+  font-size: 10.5px; font-weight: 400; color: var(--c-text-mute);
+  border: 1px solid var(--c-line); border-radius: 4px; padding: 0 4px; font-style: normal;
+}
+.by-sub {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; color: var(--c-text-mute);
+}
+.by-sub .ic { display: inline-flex; align-items: center; gap: 3px; }
 .content { margin-top: 14px; font-size: 15px; }
 .content p { margin: 0 0 10px; }
 

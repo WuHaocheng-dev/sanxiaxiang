@@ -323,13 +323,15 @@ async function submit() {
     error.value = '请先登录：输入邮箱即可，无需注册密码'
     return
   }
-  // 数据库层也有闸门（posts 的 RLS 要求 is_verified），这里先给出人话提示，
-  // 否则用户会看到一条 "new row violates row-level security policy" 的天书。
-  if (!auth.isVerified) {
-    error.value =
-      auth.profile?.verifyStatus === 'pending'
-        ? '认证审核中，通过后就能发布；内容已自动存草稿'
-        : '需要先完成校园认证才能发帖，内容已自动存草稿'
+  // v1.7.0：认证不再是发帖门票。真正的防线是「内容审核 + 举报 + 日限额」。
+  // 这里只拦两件真拦得住的事：没登录、没填名字。其余交给提交后的分流。
+  if (!auth.canPost) {
+    error.value = auth.profileIncomplete
+      ? '先花 10 秒填个昵称，就能发帖了'
+      : '需要先登录才能发帖，内容已自动存草稿'
+    if (auth.profileIncomplete) {
+      router.push({ path: '/onboarding', query: { redirect: '/forum/new' } })
+    }
     return
   }
   const t = title.value.trim()
@@ -428,15 +430,15 @@ onUnmounted(() => {
     <div v-if="done" class="card success-card">
       <div class="success-icon"><CheckCircle2 :size="44" :stroke-width="1.6" /></div>
       <h1 class="success-title">
-        {{ doneOffline ? '已离线排队，联网后自动提交' : '已提交，等待审核' }}
+        {{ doneOffline ? '已离线排队，联网后自动提交' : '已发布，去社区看看吧' }}
       </h1>
       <p class="success-note">
-        实行「先审后发」：志愿者审核通过后会在社区展示，预计 24 小时内完成。
-        审核进度与结果可在「我的投稿」中随时查看。
+        帖子已经出现在交流社区。违规内容会在接到举报后下架；
+        完成校园认证后，你的名字旁会多一枚徽章，队友更容易信任你。
       </p>
       <div class="success-actions">
-        <router-link to="/profile/my-posts" class="btn">查看我的投稿</router-link>
-        <router-link to="/forum" class="btn btn-ghost">返回社区</router-link>
+        <router-link to="/forum" class="btn">回社区看看</router-link>
+        <router-link to="/profile/my-posts" class="btn btn-ghost">我的投稿</router-link>
         <button class="btn btn-ghost" @click="resetForm">再发一篇</button>
       </div>
     </div>
@@ -446,7 +448,7 @@ onUnmounted(() => {
       <h1 class="page-title">发布帖子</h1>
 
       <p class="notice">
-        无需注册：输入邮箱收「魔法链接」即完成登录。新帖将进入「待审核」，审核通过后公开展示。
+        登录后即可发布，帖子会立刻出现在社区。违规内容会被下架，请写真实经历。
       </p>
 
       <!-- 登录区：未登录展示登录面板 -->
@@ -462,6 +464,7 @@ onUnmounted(() => {
         v-if="auth.isAuthed && !auth.isVerified"
         action="发帖"
         :pending="auth.profile?.verifyStatus === 'pending'"
+        :need-profile="!auth.canPost"
       />
 
       <div class="card form">
