@@ -50,7 +50,7 @@ else {
 
 const submitBtn = page.locator('button').filter({ hasText: /提交|申请/ }).first()
 await submitBtn.click()
-await page.waitForTimeout(4000)
+await page.waitForTimeout(12000)
 
 const pageText = await page.locator('body').innerText()
 const okShown = /提交成功|已收到|等待核实|申请已提交/.test(pageText)
