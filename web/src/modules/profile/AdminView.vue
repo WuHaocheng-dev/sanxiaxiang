@@ -116,6 +116,39 @@ async function reviewMentor(row, approve) {
 const MENTOR_ROLES = { advisor: '指导教师', youth: '校/院团委', func: '职能部门' }
 const mentorRole = (r) => MENTOR_ROLES[r] || r || '未填'
 
+/* ---- 线上错误日志 ----
+   用户不会主动说「我这边白屏了」，他们只会不再来。
+   这张表是唯一能主动发现线上故障的地方，所以放在审核台最显眼的一层。 */
+const showErrLogs = ref(false)
+const errRows = ref([])
+const errLoading = ref(false)
+const errError = ref('')
+const errExpanded = ref('')
+
+async function toggleErrLogs() {
+  showErrLogs.value = !showErrLogs.value
+  if (showErrLogs.value && !errRows.value.length) await loadErrLogs()
+}
+
+async function loadErrLogs() {
+  errLoading.value = true
+  errError.value = ''
+  try {
+    errRows.value = await api.listErrorLogs(80)
+  } catch (e) {
+    errError.value = e?.message || '读取失败'
+  } finally {
+    errLoading.value = false
+  }
+}
+
+function errTime(t) {
+  if (!t) return ''
+  const d = new Date(t)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
 async function rotateIntake(row) {
   if (!confirm(`重置「${row.name}」的录入链接？旧链接会立刻失效，已经发出去的群消息需要重发。`)) return
   intakeBusy.value = row.teamId
@@ -402,6 +435,40 @@ async function batchApprove() {
         </div>
       </section>
 
+      <!-- 线上错误日志：用户不会说「我白屏了」，这里是我们唯一能主动发现故障的地方 -->
+      <section class="intake-box">
+        <button class="intake-toggle" @click="toggleErrLogs">
+          <span class="intake-title">线上错误日志</span>
+          <span class="intake-sub">前端异常自动上报；用户不吭声的时候，这里能看出他们卡在哪一步</span>
+          <span class="intake-chev" :class="{ on: showErrLogs }">›</span>
+        </button>
+
+        <div v-if="showErrLogs" class="intake-body">
+          <p v-if="errLoading" class="intake-state">读取中…</p>
+          <p v-else-if="errError" class="intake-state err">{{ errError }}</p>
+          <div v-for="row in errRows" :key="row.id" class="intake-row err-row">
+            <div class="ir-main">
+              <b>
+                <span class="err-level" :class="row.level">{{ row.level === 'promise' ? '异步' : '异常' }}</span>
+                {{ row.message }}
+              </b>
+              <small>
+                <template v-if="row.path">{{ row.path }}</template>
+                <template v-if="row.version"> · v{{ row.version }}</template>
+                <template v-if="row.at"> · {{ errTime(row.at) }}</template>
+              </small>
+              <small v-if="row.stack && errExpanded !== row.id" class="err-more" @click="errExpanded = row.id">
+                点击查看调用栈
+              </small>
+              <pre v-else-if="row.stack" class="err-stack" @click="errExpanded = ''">{{ row.stack }}</pre>
+            </div>
+          </div>
+          <p v-if="!errLoading && !errError && !errRows.length" class="intake-state">
+            最近没有前端报错。
+          </p>
+        </div>
+      </section>
+
       <!-- 顶栏：搜索 + 状态筛选 + 类型筛选 + 批量 -->
       <div class="toolbar">
         <input v-model="keyword" class="search-input" type="search" placeholder="搜索标题 / 正文…" />
@@ -670,6 +737,21 @@ async function batchApprove() {
   font-weight: 400;
 }
 .btn.sm { padding: 4px 10px; font-size: 12px; min-height: 30px; }
+
+/* 错误日志 */
+.err-row b { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.err-level {
+  font-size: 11px; padding: 1px 6px; border-radius: 999px;
+  background: var(--c-fill); color: var(--c-text-soft); font-weight: 500; flex-shrink: 0;
+}
+.err-level.error { background: rgba(200, 16, 46, 0.1); color: var(--c-red); }
+.err-more { color: var(--c-red); cursor: pointer; }
+.err-stack {
+  margin: 6px 0 0; padding: 8px 10px; border-radius: 8px;
+  background: var(--c-fill); color: var(--c-text-soft);
+  font-size: 11px; line-height: 1.5; white-space: pre-wrap;
+  word-break: break-all; max-height: 180px; overflow: auto; cursor: pointer;
+}
 .row-actions { display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
 .approve-btn, .reject-btn { min-height: 44px; padding: 8px 18px; }
 .approve-btn:disabled, .reject-btn:disabled { opacity: 0.5; cursor: not-allowed; }

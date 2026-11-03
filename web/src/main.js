@@ -12,8 +12,14 @@ import GlobalOverlays from './components/ui/GlobalOverlays.vue'
 import { startRealtime, stopRealtime } from './composables/useRealtime.js'
 import { vReveal } from './directives/reveal.js'
 import { setupAppBack } from './utils/appBack.js'
+import { installErrorReporter } from './services/errorReporter.js'
 
 // PWA 注册与更新提示由 App.vue 统一处理（onNeedRefresh → toast → 用户确认后 skipWaiting）
+
+/* 错误上报要在一切业务代码之前装好：
+   挂载阶段崩了、路由懒加载失败、Promise 没人 catch，都得能记下来。
+   在此之前线上是完全「哑」的 —— 用户白屏，我们不知道。 */
+installErrorReporter()
 
 const pinia = createPinia()
 const app = createApp(App).use(pinia).use(router)
@@ -52,6 +58,39 @@ window.addEventListener('error', (e) => {
     if (orig) el.src = orig
   }).catch(() => {})
 }, true)
+
+/* ---------------- Service Worker 注册 ----------------
+   此前靠 vite-plugin-pwa 的 virtual:pwa-register 间接注册，但 injectManifest
+   策略下它被 tree-shake 掉了 —— 产物里一处 serviceWorker.register 都没有，
+   Service Worker 从来没注册成功过。后果是三样东西全是空壳：
+     离线缓存（offline.html 永远不会被自动使用）
+     Background Sync 离线写队列（sync 事件没有接收方）
+     新版本提示（永远检测不到 updatefound）
+   这里显式注册，注册失败也不影响任何业务功能。 */
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then((reg) => {
+        // 已经有新版本在等着 → 立刻通知页面弹提示
+        if (reg.waiting) {
+          window.dispatchEvent(new CustomEvent('sx:sw-update'))
+        }
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing
+          if (!nw) return
+          nw.addEventListener('statechange', () => {
+            // 已安装且此前有 controller，说明是「更新」而非「首次安装」
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              window.dispatchEvent(new CustomEvent('sx:sw-update'))
+            }
+          })
+        })
+      })
+      .catch((e) => {
+        console.warn('[pwa] Service Worker 注册失败：', e)
+      })
+  })
+}
 
 /**
  * 全局浮层：路由进度条 / 实时「有新内容」气泡 / 在线人数徽标。

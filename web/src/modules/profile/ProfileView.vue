@@ -11,12 +11,13 @@ import { useRouter } from 'vue-router'
 import {
   User, ChevronRight, Bell, Images, Shield, FileText, ShieldCheck,
   LogOut, PencilLine, FileBarChart2, Inbox, Check, ClipboardList,
-  MessageCircle, UserPlus, UserCheck, Lock, Settings2
+  MessageCircle, UserPlus, UserCheck, Lock, Settings2, Trash2
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import { APP_VERSION } from '../../services/update.js'
 import { isRemoteMode } from '../../services/internal.js'
 import { useAuthStore } from '../../stores/auth.js'
+import bus from '../../utils/bus.js'
 import AuthPanel from '../../components/AuthPanel.vue'
 
 const router = useRouter()
@@ -232,6 +233,45 @@ async function onLogout() {
   await auth.signOut()
   items.value = []
   router.push('/')
+}
+
+/* 注销账号。
+   隐私政策里写了「注销后删除账号与全部个人数据」，那就必须有一个真能点到的入口，
+   否则这句话是空头承诺。这里做两道确认：
+     ① 打开说明面板，把「会删什么、不能恢复」讲清楚；
+     ② 手输「注销」两个字才能点红色按钮。
+   单靠一次 confirm() 误触率太高，而账号删掉没有撤销。 */
+const showDeleteSheet = ref(false)
+const delInput = ref('')
+const delErr = ref('')
+const delBusy = ref(false)
+
+function openDelete() {
+  delInput.value = ''
+  delErr.value = ''
+  showDeleteSheet.value = true
+}
+
+async function confirmDelete() {
+  delErr.value = ''
+  if (delInput.value.trim() !== '注销') {
+    delErr.value = '请完整输入「注销」两个字'
+    return
+  }
+  delBusy.value = true
+  try {
+    await api.deleteAccount()
+    showDeleteSheet.value = false
+    // 账号已经删了，signOut 失败也无所谓，本地状态清干净就行
+    await auth.signOut().catch(() => {})
+    items.value = []
+    await router.replace('/')
+    bus.emit('notify', '账号已注销，相关数据已删除')
+  } catch (e) {
+    delErr.value = e?.message || '注销失败，请稍后重试'
+  } finally {
+    delBusy.value = false
+  }
 }
 function go(path) {
   router.push(path)
@@ -471,6 +511,13 @@ function go(path) {
           <span class="menu-text">当前版本</span>
           <span class="menu-value">v{{ APP_VERSION }}</span>
         </div>
+        <!-- 注销：隐私政策承诺了「注销即删除」，入口必须在用户能翻到的地方。
+             放在折叠区最后一行，与「退出登录」拉开距离，避免手滑点错。 -->
+        <div v-if="auth.isAuthed" class="menu-row danger-row" @click="openDelete">
+          <Trash2 :size="19" class="menu-icon" />
+          <span class="menu-text">注销账号</span>
+          <ChevronRight :size="18" class="menu-arrow" />
+        </div>
       </template>
       <div v-if="auth.isAuthed" class="menu-row logout" @click="onLogout">
         <LogOut :size="19" class="menu-icon" />
@@ -494,6 +541,33 @@ function go(path) {
         <h3 class="sheet-title">编辑团队名</h3>
         <input v-model="teamInput" class="sheet-input" placeholder="如：静宁苹果产业调研团" maxlength="30" />
         <button class="btn login-btn" @click="saveTeam">保存</button>
+      </div>
+    </div>
+
+    <!-- 注销确认 sheet：把后果写清楚，再要用户手输「注销」 -->
+    <div v-if="showDeleteSheet" class="mask" @click.self="showDeleteSheet = false">
+      <div class="sheet">
+        <div class="sheet-grabber"></div>
+        <h3 class="sheet-title del-title"><Trash2 :size="17" /> 注销账号</h3>
+        <div class="del-body">
+          <p>注销后，下面这些内容会被<b>永久删除，无法恢复</b>：</p>
+          <ul>
+            <li>个人资料：昵称、学校、年级、头像、简介</li>
+            <li>你发过的帖子、回复、点赞与收藏</li>
+            <li>你创建的队伍，以及你在各队里的成员记录</li>
+            <li>实践档案、私信记录、认证申请</li>
+          </ul>
+          <p class="del-note">只是想暂时离开？用「退出登录」就够了，数据会保留。</p>
+        </div>
+        <label class="del-field">
+          <span>确认请手输「注销」两个字</span>
+          <input v-model="delInput" placeholder="注销" maxlength="4" />
+        </label>
+        <p v-if="delErr" class="del-err">{{ delErr }}</p>
+        <button class="btn del-btn" :disabled="delBusy" @click="confirmDelete">
+          {{ delBusy ? '正在删除…' : '永久删除我的账号' }}
+        </button>
+        <button class="btn ghost-btn" :disabled="delBusy" @click="showDeleteSheet = false">取消</button>
       </div>
     </div>
 
@@ -712,6 +786,39 @@ function go(path) {
 .menu-row.disabled { cursor: default; opacity: 0.55; }
 .soon { font-size: 12px; color: var(--c-gold); }
 .logout .menu-text { color: var(--c-red); }
+
+/* 注销：比退出登录更"重"，所以整行都染红，并加一条分隔线 */
+.danger-row { border-top: 1px solid var(--c-line); margin-top: 4px; }
+.danger-row .menu-text,
+.danger-row .menu-icon { color: var(--c-red); }
+
+/* 注销确认面板 */
+.del-title { display: flex; align-items: center; gap: 6px; color: var(--c-red); }
+.del-body { font-size: 13px; line-height: 1.7; color: var(--c-text-soft); }
+.del-body p { margin: 0 0 8px; }
+.del-body b { color: var(--c-text); }
+.del-body ul { margin: 0 0 10px; padding-left: 18px; }
+.del-body li { margin-bottom: 3px; }
+.del-note {
+  background: var(--c-fill); border-radius: 8px; padding: 8px 10px;
+  font-size: 12.5px; margin: 0;
+}
+.del-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.del-field span { color: var(--c-text-soft); }
+.del-field input {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--c-line);
+  border-radius: 10px; background: var(--c-card); color: var(--c-text); font-size: 15px;
+}
+.del-err { color: var(--c-red); font-size: 13px; margin: 0; }
+.del-btn {
+  min-height: 46px; border: 0; border-radius: 10px; cursor: pointer;
+  background: var(--c-red); color: #fff; font-size: 15px; font-weight: 500;
+}
+.del-btn:disabled { opacity: 0.6; cursor: default; }
+.ghost-btn {
+  min-height: 44px; border: 1px solid var(--c-line); border-radius: 10px;
+  background: transparent; color: var(--c-text-soft); font-size: 14px; cursor: pointer;
+}
 
 /* 弹窗 */
 .mask {

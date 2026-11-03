@@ -2,7 +2,6 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import router, { modules } from './router'
-import { registerSW } from 'virtual:pwa-register'
 // 离线队列全局常驻：挂载 online/offline 监听并暴露 window.__offlineTest 供测试
 import './utils/offline.js'
 import BrandLogo from './components/BrandLogo.vue'
@@ -179,19 +178,22 @@ function goPublish(path) {
 }
 
 // PWA 更新：检测到新版本弹 toast，用户确认后再 skipWaiting + 刷新
+//
+// SW 的注册与更新检测放在 main.js（那里才拿得到 registration 对象）。
+// 这里只负责把「新版本可用」这个信号变成一个用户看得懂的提示。
 const updateAvailable = ref(false)
-let updateSW = () => {}
 onMounted(() => {
   // 桌面安装版与安卓包各自有原生更新通道，这里必须让位：
   // 否则同一台设备会同时弹「刷新页面」和「重启更新」两个提示，用户不知道该点哪个。
   if (isDesktopApp || isAndroidApp) return
-  updateSW = registerSW({
-    onNeedRefresh() { updateAvailable.value = true },
-    onOfflineReady() {}
-  })
+  window.addEventListener('sx:sw-update', () => { updateAvailable.value = true })
 })
 async function applyUpdate() {
-  await updateSW(true)
+  // 让等待中的新 SW 接管当前页；失败也照常 reload（最坏情况是这次没更新上）
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration()
+    reg?.waiting?.postMessage({ type: 'SKIP_WAITING' })
+  } catch { /* 忽略 */ }
   window.location.reload()
 }
 </script>

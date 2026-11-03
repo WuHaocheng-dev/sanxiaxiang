@@ -16,7 +16,7 @@
  * 审计：通过/驳回动作一律写入 audit_logs（本地为 localStorage 'profile:audit-logs'），
  *      记录操作人、动作、对象、时间、驳回理由。
  */
-import { getData, supabase } from '../internal.js'
+import { getData, supabase, isRemoteMode } from '../internal.js'
 
 const LS_PROFILE = 'profile:me'
 const LS_MYPOSTS = 'profile:myposts'
@@ -597,5 +597,51 @@ export default {
       contact: p.contact
     }))
     return [...runtime, ...pracs]
+  },
+
+  /**
+   * 注销账号：删除登录账号与全部个人数据。
+   *
+   * 为什么走 RPC 而不是前端连删：
+   *   anon key 没有删 auth.users 的权限，而 service_role 密钥不能下发到浏览器。
+   *   delete_my_account() 是 SECURITY DEFINER 函数，以库 owner 身份执行，
+   *   内部用 auth.uid() 取当前用户 —— 不接受任何参数，调用者只能删自己。
+   *
+   * 隐私政策承诺「注销后删除全部个人数据」，这个函数就是那句承诺的落地。
+   * 失败必须显性抛出，不能让用户以为注销了而数据还在。
+   */
+  async deleteAccount() {
+    if (!isRemoteMode) throw new Error('当前是离线演示环境，没有可注销的账号')
+    const { data, error } = await supabase.rpc('delete_my_account')
+    if (error) throw new Error(error.message || '注销失败，请稍后重试')
+    return data || { ok: true }
+  },
+
+  /**
+   * 运营端：错误日志列表（RLS 只放行 moderator / admin）。
+   *
+   * 此前线上白屏、提交失败，运营端完全无从知晓 —— 只能等用户开口。
+   * 这张表就是那份「用户没说出口的抱怨」。
+   */
+  async listErrorLogs(limit = 50) {
+    if (!isRemoteMode || !supabase) return []
+    const { data, error } = await supabase.from('error_logs')
+      .select('id, level, message, stack, path, ua, app_version, created_at')
+      .order('created_at', { ascending: false })
+      .limit(Math.min(Number(limit) || 50, 200))
+    if (error) {
+      console.warn('[errorLogs] 读取失败：', error.message)
+      return []
+    }
+    return (data || []).map((r) => ({
+      id: r.id,
+      level: r.level,
+      message: r.message,
+      stack: r.stack || '',
+      path: r.path || '',
+      ua: r.ua || '',
+      version: r.app_version || '',
+      at: r.created_at
+    }))
   }
 }
