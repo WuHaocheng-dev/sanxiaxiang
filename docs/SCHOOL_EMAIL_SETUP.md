@@ -24,51 +24,63 @@
 
 ## 二、为什么现在还用不了
 
-发信必须有发件人域名。`pages.dev` 不是我们的域名，不能拿来发信。
-Resend / 腾讯企业邮 / 阿里云邮件推送 / SendGrid **都要求验证一个你能改 DNS 的域名**。
+发信需要一个**能发出去的信箱**。有两种拿到它的方式，成本差很多：
 
-所以开通这件事有两个前置条件：
+| 方式 | 需要域名吗 | 代价 | 送达率 |
+|---|---|---|---|
+| Resend + 自有域名 | 要（几十块/年） | 配 2 条 DNS 记录 | 高，发件人显示成 `no-reply@你的域名` |
+| **SendGrid 单发件人验证** | **不要** | 只验证一个已有邮箱（QQ 邮箱也行） | 一般，发件人显示成个人邮箱，更容易进垃圾箱 |
 
-- [ ] 一个域名（几十块/年，`.com` / `.cn` 都行）
-- [ ] 一个发信服务账号（Resend 免费 100 封/天，够用很久）
+所以「没有域名」不是死路：**先走 SendGrid 也能开**，等以后买了域名再换成 Resend。
 
-> 顺带解决另一件事：绑上自有域名后，国内访问也不会再卡在
+> 顺带一提：绑上自有域名还能解决另一件事——国内访问不会再卡在
 > `sanxiaxiang-team.pages.dev` 上（实测首字节 2.8s–29s）。
 
 ## 三、开通步骤（约 10 分钟）
 
-### 方案 A：Resend（推荐，最省事）
+### 方案 A：SendGrid（不需要域名，最快能开）
+
+1. 注册 <https://sendgrid.com>（免费 100 封/天）
+2. Settings → Sender Authentication → **Single Sender Verification**，
+   填一个你常用的邮箱（QQ / 163 都行），收信点确认
+3. 创建 API Key（`SG.` 开头，权限选 Mail Send 就够）
+4. 在仓库根目录 `.env.cf` 追加两行：
+
+```ini
+FUNC_SENDGRID_API_KEY=SG.你的key
+FUNC_MAIL_FROM=你刚验证的那个邮箱
+```
+
+### 方案 B：Resend（有域名时用这个，送达率更好）
 
 1. 注册 <https://resend.com>，添加你的域名，按提示在 DNS 加两条记录（SPF / DKIM）
 2. 创建一个 API Key（`re_` 开头）
-3. 在仓库根目录 `.env.cf` 追加两行：
+3. `.env.cf` 追加：
 
 ```ini
 FUNC_RESEND_API_KEY=re_你的key
 FUNC_MAIL_FROM=no-reply@你的域名
 ```
 
-4. 重新部署一次：
-
-```bash
-node scripts/deploy-cf.mjs --pages-only
-```
-
-脚本第 7 步会把 `FUNC_XXX` 自动写成线上环境变量 `XXX`（这是既有机制，不用手工配）。
-
-### 方案 B：自建中转
+### 方案 C：自建中转
 
 如果你已经有一台能发 SMTP 的机器（或用了别的邮件 API），把它包成一个 HTTP 接口：
 
 - 请求：`POST`，JSON `{ to, subject, text, html }`
 - 成功返回 2xx 即可
 
-然后配置：
-
 ```ini
 FUNC_MAIL_WEBHOOK_URL=https://你的中转地址/send
 FUNC_MAIL_WEBHOOK_TOKEN=可选的口令
 ```
+
+### 最后一步（三个方案都一样）
+
+```bash
+node scripts/deploy-cf.mjs --pages-only
+```
+
+脚本第 7 步会把 `FUNC_XXX` 自动写成线上环境变量 `XXX`（既有机制，不用手工配）。
 
 ## 四、开通后怎么确认
 

@@ -14,7 +14,8 @@
 //
 // 环境变量（缺任意一项时返回 mail-not-configured，前端降级到人工认证）：
 //   SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY      已有
-//   RESEND_API_KEY + MAIL_FROM                    走 Resend（海外，免费 100 封/天）
+//   RESEND_API_KEY + MAIL_FROM                    走 Resend（需要自有域名，送达率最好）
+//   SENDGRID_API_KEY + MAIL_FROM                  走 SendGrid（只需验证一个发件邮箱，不用域名）
 //   MAIL_WEBHOOK_URL (+ MAIL_WEBHOOK_TOKEN)       走自建中转，body={to,subject,text,html}
 //   RL_KV                                         已有，用于 IP 限流
 //
@@ -30,7 +31,11 @@ export async function onRequest(context) {
   if (request.method === 'GET') {
     return json({
       ok: true,
-      configured: Boolean((env.RESEND_API_KEY && env.MAIL_FROM) || env.MAIL_WEBHOOK_URL)
+      configured: Boolean(
+        (env.RESEND_API_KEY && env.MAIL_FROM) ||
+        (env.SENDGRID_API_KEY && env.MAIL_FROM) ||
+        env.MAIL_WEBHOOK_URL
+      )
     })
   }
 
@@ -185,6 +190,42 @@ async function sendMail(env, to, code) {
       return { ok: true }
     } catch (e) {
       console.error('[school-email] resend error', String(e).slice(0, 160))
+      return { ok: false, reason: 'mail-failed' }
+    }
+  }
+
+  if (env.SENDGRID_API_KEY) {
+    // SendGrid 允许用「Single Sender Verification」验证一个普通邮箱地址（如 QQ 邮箱）
+    // 而不需要自有域名——这是没有域名时唯一能走通的通道。
+    // 代价：发件人显示成个人邮箱，进垃圾箱的概率比自有域名高，所以邮件正文里
+    // 特意写了「翻一下垃圾邮件」。
+    if (!env.MAIL_FROM) return { ok: false, reason: 'mail-not-configured' }
+    try {
+      const r = await fetch('https://api.sendgrid.com/v3/mail/send', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${env.SENDGRID_API_KEY}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          personalizations: [{ to: [{ email: to }] }],
+          from: { email: env.MAIL_FROM, name: '乡土青行' },
+          subject,
+          content: [
+            { type: 'text/plain', value: text },
+            { type: 'text/html', value: html }
+          ]
+        })
+      })
+      // SendGrid 成功返回 202 且 body 为空，不能按 JSON 解析
+      if (!r.ok) {
+        const t = await r.text().catch(() => '')
+        console.error('[school-email] sendgrid failed', r.status, t.slice(0, 200))
+        return { ok: false, reason: 'mail-failed' }
+      }
+      return { ok: true }
+    } catch (e) {
+      console.error('[school-email] sendgrid error', String(e).slice(0, 160))
       return { ok: false, reason: 'mail-failed' }
     }
   }
