@@ -32,19 +32,34 @@ const totalUnread = computed(() => threads.value.reduce((s, t) => s + (t.unread 
 
 async function load(keepActive = true) {
   loading.value = true
-  threads.value = await api.listThreads()
-  // ?team=队伍名：从队伍空间「私信队长」跳进来，直接定位/建会话
-  if (!keepActive && route.query.team) {
-    const th = await api.openThread(String(route.query.team))
-    if (th) {
-      activeId.value = th.id
-      if (!threads.value.some((t) => t.id === th.id)) threads.value.push(th)
+  try {
+    threads.value = await api.listThreads()
+    // ?team=队伍名：从队伍空间「私信队长」跳进来，直接定位/建会话
+    if (!keepActive && route.query.team) {
+      try {
+        const th = await api.openThread(String(route.query.team))
+        if (th) {
+          activeId.value = th.id
+          if (!threads.value.some((t) => t.id === th.id)) threads.value.push(th)
+        }
+      } catch (e) {
+        // 队伍没有创建人、对方就是自己、网络失败——都要说清楚是哪一种，
+        // 否则用户看到的是一个空白会话页，以为私信坏了
+        console.warn('[dm] openThread 失败：', e?.message || e)
+        bus.emit('notify', e?.message || '打不开这个会话，请稍后再试')
+      }
     }
+    if (!activeId.value && threads.value.length && window.innerWidth >= 900) {
+      activeId.value = threads.value[0].id
+    }
+  } catch (e) {
+    // 没有这层兜底时，listThreads 一抛错 loading 就永远是 true，
+    // 页面停在骨架屏上，看起来像「私信页坏了」。
+    console.warn('[dm] 加载会话失败：', e?.message || e)
+    bus.emit('notify', '会话加载失败，请刷新重试')
+  } finally {
+    loading.value = false
   }
-  if (!activeId.value && threads.value.length && window.innerWidth >= 900) {
-    activeId.value = threads.value[0].id
-  }
-  loading.value = false
   if (activeId.value) enter(activeId.value, { silent: true })
 }
 
@@ -72,13 +87,33 @@ async function send() {
     router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
-  const th = await api.sendMessage(active.value.id, text)
+  // 乐观更新：先把气泡放上去，再等服务器确认。
+  // 这条链路要经过 pages.dev 反代，弱网下单次往返能到十几秒；
+  // 不这么做的话，用户点完发送盯着「还没有消息」十几秒，会以为坏了而重复点击。
+  const target = active.value
+  const optimistic = {
+    sender: 'me',
+    text,
+    at: new Date().toISOString(),
+    pending: true
+  }
+  target.messages.push(optimistic)
+  target.lastText = text.slice(0, 40)
+  target.lastAt = optimistic.at
+  draft.value = ''
+  nextTick(() => {
+    if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
+  })
+
+  const th = await api.sendMessage(target.id, text).catch((e) => {
+    // 失败不要静默：把这条标红，让用户能看见哪条没出去
+    optimistic.pending = false
+    optimistic.failed = true
+    bus.emit('notify', e?.message || '发送失败，请检查网络后重试')
+    return null
+  })
   if (th) {
-    Object.assign(active.value, th)
-    draft.value = ''
-    nextTick(() => {
-      if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
-    })
+    Object.assign(target, th)
   }
 }
 
@@ -145,7 +180,7 @@ onMounted(() => { load(false); publishUnread() })
             v-for="(m, i) in active.messages"
             :key="i"
             class="bubble-row"
-            :class="{ mine: m.sender === 'me' }"
+            :class="{ mine: m.sender === 'me', pending: m.pending, failed: m.failed }"
           >
             <span class="bubble">{{ m.text }}</span>
             <time class="bubble-time">{{ timeOf(m.at) }}</time>
@@ -231,6 +266,14 @@ onMounted(() => { load(false); publishUnread() })
 .mine .bubble { background: var(--c-green); border-color: var(--c-green); color: #fff; border-bottom-right-radius: 4px; }
 .bubble-row:not(.mine) .bubble { border-bottom-left-radius: 4px; }
 .bubble-time { font-size: 11px; color: var(--c-text-soft); margin-top: 2px; }
+
+/* 还没收到服务器确认：半透明，别让人以为已经送达 */
+.bubble-row.pending .bubble { opacity: .55; }
+.bubble-row.pending .bubble-time { opacity: .45; }
+
+/* 发送失败：标红，用户能看见哪条没出去 */
+.bubble-row.failed .bubble { background: var(--c-red-soft); color: var(--c-red); }
+.bubble-row.failed .bubble-time { color: var(--c-red); opacity: .8; }
 .chat-foot { display: flex; gap: 8px; padding: 10px 0 4px; }
 .chat-input {
   flex: 1; border: 1px solid var(--c-line); border-radius: 10px;

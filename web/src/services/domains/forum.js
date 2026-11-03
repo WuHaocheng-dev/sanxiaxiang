@@ -9,7 +9,7 @@
  *  - MVP 无账号体系：发帖 = 团队名称（必填）+ 可选联系方式，所有新帖一律 status=pending
  *    （先审后发，管理后台由另一模块 agent 读取 localStorage 待审队列）。
  */
-import { supabase, getData, remoteOrLocal } from '../internal.js'
+import { supabase, getData, remoteOrLocal, isRemoteMode } from '../internal.js'
 import { maskName } from '../../utils/privacy.js'
 
 const LS = {
@@ -408,7 +408,39 @@ export default {
   },
 
   /** 点赞切换；赞他人帖 → 通知作者 */
+  /**
+   * 点赞切换。
+   *
+   * 2026-11-03 修：此前这里**只有本地 localStorage 分支**，远端模式下点了赞
+   * 只写进自己浏览器，换设备/清缓存就没了，likes 表因此长期是 0 行——
+   * 不是用户不点，是点了没落库。
+   * posts.likes_count 由 trg_likes_sync 触发器回写，通知由 trg_notify_on_like 发，
+   * 这里只管 likes 表的增删，然后读回真实计数。
+   */
   async toggleLike(postId) {
+    if (isRemoteMode) {
+      const { data: u } = await supabase.auth.getUser()
+      const uid = u?.user?.id
+      if (!uid) throw new Error('登录后才能点赞')
+      const pid = Number(postId)
+      if (!Number.isFinite(pid)) throw new Error('帖子标识异常，刷新后重试')
+
+      const { data: exist, error: qErr } = await supabase
+        .from('likes').select('id').eq('user_id', uid).eq('post_id', pid).maybeSingle()
+      if (qErr) throw qErr
+
+      if (exist) {
+        const { error } = await supabase.from('likes').delete().eq('id', exist.id)
+        if (error) throw error
+      } else {
+        const { error } = await supabase.from('likes').insert({ user_id: uid, post_id: pid })
+        if (error) throw error
+      }
+
+      const { data: row } = await supabase.from('posts').select('likes_count').eq('id', pid).maybeSingle()
+      return { id: String(postId), liked: !exist, likes: Number(row?.likes_count) || 0 }
+    }
+
     await delay()
     const pid = String(postId)
     const me = getMe()
@@ -436,8 +468,36 @@ export default {
     return { id: pid, liked, likes: reacts[pid].likes }
   },
 
-  /** 收藏切换 */
+  /**
+   * 收藏切换。
+   *
+   * 同 toggleLike：之前只有本地分支，收藏永远进不了 favorites 表。
+   * favorites 的 RLS 只让本人读自己那几行（防止被推断出谁收藏了什么），
+   * 所以拿不到全站收藏总数，collects 返回 null，页面据此不显示数字——
+   * 显示一个恒为 0 的数字比不显示更误导。
+   */
   async toggleCollect(postId) {
+    if (isRemoteMode) {
+      const { data: u } = await supabase.auth.getUser()
+      const uid = u?.user?.id
+      if (!uid) throw new Error('登录后才能收藏')
+      const pid = Number(postId)
+      if (!Number.isFinite(pid)) throw new Error('帖子标识异常，刷新后重试')
+
+      const { data: exist, error: qErr } = await supabase
+        .from('favorites').select('id').eq('user_id', uid).eq('post_id', pid).maybeSingle()
+      if (qErr) throw qErr
+
+      if (exist) {
+        const { error } = await supabase.from('favorites').delete().eq('id', exist.id)
+        if (error) throw error
+      } else {
+        const { error } = await supabase.from('favorites').insert({ user_id: uid, post_id: pid })
+        if (error) throw error
+      }
+      return { id: String(postId), collected: !exist, collects: null }
+    }
+
     await delay()
     const pid = String(postId)
     const me = getMe()
@@ -459,22 +519,45 @@ export default {
     return { id: pid, collected, collects: reacts[pid].collects }
   },
 
-  /** 关注作者切换 */
-  async toggleFollow(author) {
-    await delay()
-    const me = getMe()
-    const idx = me.followedAuthors.indexOf(author)
-    let followed
-    if (idx >= 0) {
-      me.followedAuthors.splice(idx, 1)
-      followed = false
-    } else {
-      me.followedAuthors.push(author)
-      followed = true
+  /**
+   * 详情页打开时取「我对这篇帖子的动作状态」。
+   * 远端模式下不查这一步，刷新后点赞/收藏按钮会回到未选中——
+   * 用户会以为自己刚才的操作没生效，于是再点一次，反而取消掉了。
+   */
+  async getPostReactions(postId) {
+    const pid = Number(postId)
+    if (isRemoteMode && Number.isFinite(pid)) {
+      const { data: u } = await supabase.auth.getUser()
+      const uid = u?.user?.id
+      if (!uid) return { liked: false, collected: false, likes: 0, collects: null }
+      const [like, fav, row] = await Promise.all([
+        supabase.from('likes').select('id').eq('user_id', uid).eq('post_id', pid).maybeSingle(),
+        supabase.from('favorites').select('id').eq('user_id', uid).eq('post_id', pid).maybeSingle(),
+        supabase.from('posts').select('likes_count').eq('id', pid).maybeSingle()
+      ])
+      return {
+        liked: Boolean(like?.data),
+        collected: Boolean(fav?.data),
+        likes: Number(row?.data?.likes_count) || 0,
+        collects: null
+      }
     }
-    writeJSON(LS.me, me)
-    return { author, followed }
+    const me = getMe()
+    const reacts = reactMap()
+    const r = reacts[String(postId)] || { likes: 0, collects: 0 }
+    return {
+      liked: me.likedIds.includes(String(postId)),
+      collected: me.collectedIds.includes(String(postId)),
+      likes: r.likes,
+      collects: r.collects
+    }
   },
+
+  // 关注作者不在这里实现。
+  // 原先 forum 和 social 各有一份 toggleFollow，api.js 用 Object.assign 合并时
+  // 按文件名顺序后写覆盖，social 版把这份顶掉了，而两者返回字段不同
+  // （{followed} vs {following}）——页面读 r.followed 永远 undefined。
+  // 现在只保留 social.js 一份，以它为唯一事实来源。
 
   /** 举报：远端写入 reports 表（管理员后台可见）；本地演示仅生成受理通知 */
   async reportPost(postId, reason = '') {

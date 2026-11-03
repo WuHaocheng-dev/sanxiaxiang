@@ -33,6 +33,18 @@ async function load(id) {
   notFound.value = !post.value
   // 兴趣画像埋点：仅记录粗粒度标签（主题/地区），本地存储，可一键清除
   if (post.value) {
+    // 恢复「我对这篇帖子的动作状态」。
+    // 不恢复的话刷新后点赞/收藏按钮会回到未选中，用户以为自己刚才没点上，
+    // 于是再点一次——反而把已有的赞取消了。
+    try {
+      const r = await api.getPostReactions(post.value.id)
+      liked.value = Boolean(r.liked)
+      collected.value = Boolean(r.collected)
+      if (Number.isFinite(Number(r.likes))) post.value.likes = Number(r.likes)
+      if (r.collects !== null && r.collects !== undefined) post.value.collects = r.collects
+      followed.value = await api.isFollowing(post.value.author)
+    } catch { /* 状态恢复失败不影响阅读 */ }
+
     try {
       rec.learn('view', {
         theme: post.value.topic || post.value.theme,
@@ -252,24 +264,39 @@ async function sendReply() {
 
 async function onLike() {
   if (!post.value) return
-  const r = await api.toggleLike(post.value.id)
-  liked.value = r.liked
-  post.value.likes = r.likes
-  if (r.liked) {
-    try { rec.learn('like', { theme: post.value.topic || post.value.theme }) } catch { /* 忽略 */ }
+  try {
+    const r = await api.toggleLike(post.value.id)
+    liked.value = r.liked
+    post.value.likes = r.likes
+    if (r.liked) {
+      try { rec.learn('like', { theme: post.value.topic || post.value.theme }) } catch { /* 忽略 */ }
+    }
+  } catch (e) {
+    // 未登录 / 网络失败时此前是未处理的 Promise 拒绝：点了完全没反应
+    bus.emit('notify', e?.message || '点赞失败，请稍后重试')
   }
 }
 async function onCollect() {
   if (!post.value) return
-  const r = await api.toggleCollect(post.value.id)
-  collected.value = r.collected
-  post.value.collects = r.collects
+  try {
+    const r = await api.toggleCollect(post.value.id)
+    collected.value = r.collected
+    post.value.collects = r.collects
+    bus.emit('notify', r.collected ? '已加入收藏' : '已取消收藏')
+  } catch (e) {
+    bus.emit('notify', e?.message || '收藏失败，请稍后重试')
+  }
 }
 async function onFollow() {
   if (!post.value) return
-  const r = await api.toggleFollow(post.value.author)
-  followed.value = r.followed
-  bus.emit('notify', r.followed ? `已关注 ${post.value.authorName || post.value.author}` : '已取消关注')
+  try {
+    // social.toggleFollow 返回 { following }，不是 { followed }
+    const r = await api.toggleFollow(post.value.author)
+    followed.value = r.following
+    bus.emit('notify', r.following ? `已关注 ${post.value.authorName || post.value.author}` : '已取消关注')
+  } catch (e) {
+    bus.emit('notify', e?.message || '关注失败，请稍后重试')
+  }
 }
 async function submitReport() {
   if (!post.value) return
@@ -345,8 +372,8 @@ async function submitReport() {
           <button class="act" :class="{ on: liked }" @click="onLike">
             <ThumbsUp :size="16" :stroke-width="1.5" />{{ post.likes || 0 }}
           </button>
-          <button class="act" :class="{ on: collected }" @click="onCollect">
-            <Star :size="16" :stroke-width="1.5" />{{ post.collects || 0 }}
+          <button class="act" :class="{ on: collected }" @click="onCollect" :title="collected ? '已收藏' : '收藏'">
+            <Star :size="16" :stroke-width="1.5" /><span v-if="post.collects">{{ post.collects }}</span>
           </button>
           <button class="act" :class="{ on: followed }" @click="onFollow">
             <UserCheck v-if="followed" :size="16" :stroke-width="1.5" />

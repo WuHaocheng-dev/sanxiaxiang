@@ -368,17 +368,9 @@ export default {
 
   /** 审核队列：远端 .eq('status','pending')；本地读 localStorage 暂存 */
   /** 行政区划数据（省-市-县三级数组）；文件缺失返回 null，页面据此回退为文本输入 */
-  getRegions() {
-    return remoteOrLocal(
-      () => supabase.from('regions').select('*'),
-      () => {
-        const d = getData('regions', null)
-        if (!d) return null
-        return Array.isArray(d) ? d : d.regions || null
-      }
-    )
-  },
-
+  // getRegions 已移到 domains/regions.js 统一实现（那里多了 order('code') 和更全的本地兜底）。
+  // 这里原先也有一份，api.js 用 Object.assign 合并时按文件名顺序后写覆盖，
+  // regions.js 一直顶掉这份——留着只会让后来人误以为改这里生效。
   createPractice
 }
 

@@ -90,16 +90,43 @@ watch([form, agreed], () => {
   }, 800)
 }, { deep: true })
 
+/**
+ * 草稿里有没有值得恢复的东西。
+ * 空草稿绝不能覆盖：用户填一屏，回来被一个空对象冲掉，比不恢复更糟。
+ */
+function draftHasContent(d) {
+  if (!d?.form) return false
+  const textKeys = ['title', 'brief', 'org', 'contactName', 'proofValue',
+    'province', 'city', 'county', 'town', 'situation', 'expect', 'notes']
+  if (textKeys.some((k) => String(d.form[k] || '').trim())) return true
+  if (Array.isArray(d.form.types) && d.form.types.length) return true
+  return Boolean(d.form.startDate)
+}
+
+/** 草稿里的「城市用文本框」意图。区划晚到时不能把它冲掉。 */
+let draftCityIsText = null
+let draftApplied = false
+
 async function restoreDraft() {
+  if (draftApplied) return
+  draftApplied = true
   const d = await loadDraft(DRAFT_KEY)
-  if (!d?.form) return
+  if (!draftHasContent(d)) return
+  // 保险：如果用户已经在填了（区划接口慢、恢复晚到），以用户输入为准
+  if (String(form.value.title || '').trim() || String(form.value.org || '').trim()) return
   Object.assign(form.value, d.form)
   agreed.value = Boolean(d.agreed)
-  cityIsText.value = Boolean(d.cityIsText) || cityOptions.value.length === 0
-  if (form.value.title || form.value.org) bus.emit('notify', '已恢复上次未提交的草稿')
+  draftCityIsText = Boolean(d.cityIsText)
+  cityIsText.value = draftCityIsText
+  bus.emit('notify', '已恢复上次未提交的草稿')
 }
 
 onMounted(async () => {
+  // 必须先恢复草稿、再拉区划。
+  // 反过来会有一个只在弱网出现的坏情况：区划接口转几秒，用户已经填了半屏，
+  // 草稿这时候才回来，Object.assign 把用户刚填的内容整屏覆盖，
+  // 提交时报「标题至少 4 个字」——用户认定是系统把他的字吃了。
+  await restoreDraft()
   try {
     const rows = await api.getRegions()
     const { groupRegions } = await import('../practices/regions.js')
@@ -107,10 +134,13 @@ onMounted(async () => {
     if (g.provinces.length) {
       regions.value = g
       regionsReady.value = true
+      // 区划到位后重新判断城市该用下拉还是手填；草稿里明确要手填的保持不变
+      cityIsText.value = draftCityIsText === null
+        ? cityOptions.value.length === 0
+        : draftCityIsText
     }
   } catch { /* 区划拿不到就退化成纯文本输入，不影响发布 */ }
   if (!regionsReady.value) cityIsText.value = true
-  await restoreDraft()
 })
 onUnmounted(() => clearTimeout(draftTimer))
 
