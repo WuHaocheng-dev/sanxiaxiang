@@ -11,6 +11,7 @@ const PASS = process.argv[3]
 // 需要真实 id 的动态路由，从线上库取一条
 const ROUTES = [
   '/', '/practices', '/practices/new', '/practices/map',
+  '/guide',
   '/articles', '/forum', '/forum/new',
   '/teams', '/teams/new', '/teams/mine', '/teams/calendar',
   '/demands', '/demands/new', '/demands/mine',

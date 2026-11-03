@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { NotebookText, MapPin, Users, MessagesSquare, X, GraduationCap, ArrowRight } from 'lucide-vue-next'
+import { NotebookText, MapPin, Users, MessagesSquare, X, GraduationCap, ArrowRight, Compass } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import Skeleton from '../../components/Skeleton.vue'
 import NearbySection from '../../components/ui/NearbySection.vue'
@@ -71,6 +71,8 @@ onMounted(async () => {
 // 四个入口对应平台的四条真实动线，顺序就是学生下乡的实际顺序：
 // 先看别人怎么做（档案）→ 找到要去的地方（需求）→ 凑齐人（组队）→ 遇到问题发帖（社区）
 // 原先第一格叫"实践档案"却指向 /articles（实践动态），名字和落点对不上。
+// 「立项指南」不放这里：内容列只有 668px，五格会挤成 3+2，改在下面单独一条引导，
+// 位置也更对——它是"还没立项的人"该看到的第一个东西。
 const quickEntries = ref([
   { title: '实践档案', desc: '别人怎么做成的，可复用', path: '/practices', icon: NotebookText },
   { title: '乡约计划', desc: '村里约队伍，需求墙上见', path: '/demands', icon: MapPin },
@@ -124,6 +126,23 @@ const quickEntries = ref([
          放在统计条之后：stats-bar 有 -32px 负边距贴着 Hero，插在前面会被压住 -->
     <section class="container section">
       <NearbySection />
+    </section>
+
+    <!-- 还没立项的人该看到的第一条：一条横幅，比塞进快捷入口第五格更显眼 -->
+    <section class="container section" style="margin-top: 26px">
+      <router-link to="/guide" class="start-strip">
+        <span class="ss-ic"><Compass :size="18" /></span>
+        <span class="ss-main">
+          <b>第一次参加？先看立项指南</b>
+          <i class="ss-sub">
+            <span>几月该做什么</span>
+            <span>六个选题方向</span>
+            <span>申报书八问</span>
+            <span>硬指标清单</span>
+          </i>
+        </span>
+        <ArrowRight :size="16" class="ss-arrow" />
+      </router-link>
     </section>
 
     <!-- 快捷入口：移动端横向滑动卡片流 -->
@@ -473,6 +492,29 @@ const quickEntries = ref([
 .entry-title { font-size: 15px; font-weight: 600; color: var(--c-text); letter-spacing: -0.01em; }
 .entry-desc { font-size: 12.5px; color: var(--ink-4); margin-top: 3px; line-height: 1.5; }
 
+/* 立项指南引导条：一条就能放下的事，不占一整格卡片 */
+.start-strip {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; border-radius: var(--r-md, 12px);
+  background: linear-gradient(100deg, rgba(200, 16, 46, .06), rgba(180, 130, 40, .05));
+  border: 1px solid var(--c-line);
+  color: var(--c-text);
+}
+.start-strip:hover { text-decoration: none; border-color: rgba(200, 16, 46, .35); }
+.ss-ic {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+  border-radius: 10px; background: var(--c-card); color: var(--c-red);
+  border: 1px solid var(--c-line);
+}
+.ss-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ss-main b { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
+/* 四个词用间距分组，不用「·」：窄屏换行时行首挂一个点很难看 */
+.ss-sub {
+  display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 1px;
+  font-style: normal; font-size: 12.5px; color: var(--ink-3); line-height: 1.5;
+}
+.ss-arrow { flex: none; color: var(--c-red); }
+
 .article-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .article-card { color: var(--c-text); display: block; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
 .article-card:hover {
@@ -499,8 +541,12 @@ const quickEntries = ref([
 @media (min-width: 768px) {
   .hero { padding-top: 92px; }
   .article-grid { grid-template-columns: repeat(3, 1fr); }
-  .entry-rail { flex-wrap: wrap; overflow: visible; }
-  .entry-card { flex: 1 1 160px; }
+  /* 内容列只有 ~668px，四格 flex 会掉成 3+1；改成 2×2 才对齐 */
+  .entry-rail {
+    display: grid; grid-template-columns: 1fr 1fr;
+    overflow: visible; gap: 12px; padding-bottom: 0;
+  }
+  .entry-card { flex: none; }
 }
 
 @media (max-width: 520px) {
