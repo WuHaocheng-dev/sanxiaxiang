@@ -244,9 +244,15 @@ export const useAuthStore = defineStore('auth', {
       }
 
       // 只写白名单列：profiles 做了列级授权，多带一列（role/updated_at）会整单 403。
+      //
+      // 不写 username：profiles_username_key 是唯一约束，而 nickname 是「显示名」——
+      // 全国叫「张伟」的学生成千上万，把显示名塞进唯一列的结果是：
+      // 第二个取同名的人整单 update 失败，学校、简介、头像一个都存不进去
+      // （duplicate key value violates unique constraint "profiles_username_key"）。
+      // username 由注册触发器用 同学_<uid前6位> 生成，天然唯一，此后不再改动；
+      // 它只在 nickname 为空时兜底展示，不作为用户标识。
       const row = {
         nickname: next.nickname,
-        username: next.nickname,
         school: next.school,
         grade: next.grade,
         identity: next.identity,
@@ -268,10 +274,15 @@ export const useAuthStore = defineStore('auth', {
       }
 
       if (!data?.length) {
-        // 行不存在（注册触发器没跑成功）：补插一行，插完再算成功
+        // 行不存在（注册触发器没跑成功）：补插一行，插完再算成功。
+        // username 是 NOT NULL 且唯一，这里用 uid 后缀保证一定不与任何人撞。
         const { error: insErr } = await supabase
           .from('profiles')
-          .insert({ id: this.user.id, ...row })
+          .insert({
+            id: this.user.id,
+            ...row,
+            username: `${row.nickname || '同学'}_${String(this.user.id).replace(/-/g, '').slice(0, 6)}`
+          })
         if (insErr) throw new Error(insErr.message || '资料保存失败，请稍后重试')
       }
 

@@ -129,18 +129,25 @@ function behaviorWeights() {
 /* ---------------- 定位 ---------------- */
 
 /**
- * 请求定位 → 换算省级代码（最近质心近似）。
+ * 请求定位 → 换算省级代码。
  *
  * 三级降级，任何一步失败都不报错、只往下走：
  *   ① GPS / 系统定位（navigator.geolocation）—— 最准，但国内桌面浏览器依赖 Google 服务，经常直接超时
  *   ② 边缘粗定位（/api/geo，Cloudflare 按请求来源换算到省）—— 覆盖 ① 失败的全部场景
  *   ③ 返回 null，由调用方引导「手动选省」
  * 无论哪一级，最终只保留省份，不存经纬度。
+ *
+ * 手动优先：用户自己选过的省一律不再被自动定位覆盖（测评反馈「给我定位到上海了」——
+ * 运营商出口 IP 常落在上海/北京，网络判定天生会漂，用户的选择比它可信）。
+ * 只有显式 force:true（用户点了「重新定位」）才重新问一次。
  */
-export async function requestGeo(timeoutMs = 6000) {
+export async function requestGeo(timeoutMs = 6000, opt = {}) {
+  const force = opt?.force === true
+  const cur = getGeo()
+  if (!force && cur?.source === 'manual') return cur
   const gps = await gpsOnce(timeoutMs)
   if (gps) return gps
-  const net = await networkGeo()
+  const net = await networkGeo(force)
   if (net) return net
   return null
 }
@@ -192,7 +199,9 @@ function gpsOnce(timeoutMs = 6000) {
  * ② 边缘粗定位：只问「我这个省」，请求体不带任何参数，服务端不落 IP。
  * 失败（离线 / 本地 dev / 境外）静默返回 null。
  */
-async function networkGeo() {
+async function networkGeo(force = false) {
+  // 用户手动选过就不再用网络判定覆盖（见 requestGeo 的说明）
+  if (!force && getGeo()?.source === 'manual') return null
   try {
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), 4000)

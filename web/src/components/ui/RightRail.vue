@@ -130,7 +130,12 @@ onUnmounted(() => offOnline?.())
     <section class="rail-card">
       <h3 class="rail-title">
         <span><MapPin :size="13" style="vertical-align: -2px" /> 你附近</span>
-        <span v-if="near" class="more">{{ near.provinceName }}</span>
+        <span v-if="near" class="more">
+          {{ near.provinceName }}
+          <!-- 判错省时能改：定位漂到别的省（运营商出口 IP 常见）时，
+                没有这个按钮用户就只能一直看错的地方 -->
+          <button class="more-btn" @click="forgetGeo">切换地区</button>
+        </span>
       </h3>
 
       <div v-if="!near" class="rail-geo">

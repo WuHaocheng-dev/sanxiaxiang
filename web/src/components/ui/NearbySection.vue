@@ -47,9 +47,9 @@ onMounted(async () => {
 
 const near = computed(() => rec.nearby(items.value, { limit: 4 }))
 
-async function askGeo() {
+async function askGeo(force = false) {
   asking.value = true
-  const g = await rec.requestGeo(3000)
+  const g = await rec.requestGeo(3000, { force })
   asking.value = false
   if (g) {
     geo.value = g
@@ -89,10 +89,31 @@ function seeAll() {
         你附近正在发生
         <span v-if="geo" class="nearby-src">{{ geo.source === 'gps' ? 'GPS 定位' : geo.source === 'network' ? '网络定位' : '手动选择' }}</span>
       </h3>
-      <button v-if="near" class="nearby-more" @click="seeAll">
-        查看全部 <ChevronRight :size="13" />
-      </button>
+      <!-- 判错省的人必须有自救入口：运营商出口 IP 常落在上海/北京，
+           网络判定天生会漂，「改一下」永远挂在标题栏，不藏进空状态里。 -->
+      <div class="head-ops">
+        <button v-if="geo" class="op-link" @click="showPicker = !showPicker">
+          {{ showPicker ? '收起' : '不是这里？改一下' }}
+        </button>
+        <button v-if="geo && geo.source !== 'manual'" class="op-link dim" :disabled="asking" @click="askGeo(true)">
+          {{ asking ? '定位中…' : '重新定位' }}
+        </button>
+        <button v-if="near" class="nearby-more" @click="seeAll">
+          查看全部 <ChevronRight :size="13" />
+        </button>
+      </div>
     </header>
+
+    <!-- 改省份：定位成功/失败任何时候都能打开，选中即写入并置顶展示 -->
+    <div v-if="geo && showPicker" class="province-picker">
+      <button
+        v-for="p in provinces"
+        :key="p"
+        class="province-chip"
+        :class="{ on: p === geo.provinceName }"
+        @click="pickProvince(p)"
+      >{{ p }}</button>
+    </div>
 
     <!-- 未授权：引导开启或手动选省 -->
     <div v-if="!geo" class="nearby-guide">
@@ -151,6 +172,15 @@ function seeAll() {
   display: inline-flex; align-items: center; gap: 2px;
   font-size: 12px; color: var(--c-red); background: none; border: none; cursor: pointer;
 }
+/* 标题右侧的操作区：改省份 / 重新定位 / 查看全部，窄屏自动换行不挤成一团 */
+.head-ops { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.op-link {
+  font-size: 11.5px; color: var(--c-text-soft); background: none; border: 0;
+  cursor: pointer; padding: 0; white-space: nowrap;
+}
+.op-link:hover { color: var(--c-red); }
+.op-link.dim { color: var(--c-text-mute); }
+.op-link:disabled { opacity: .6; cursor: default; }
 
 .nearby-guide .guide-text { font-size: 13px; color: var(--c-text-soft); margin: 0 0 10px; line-height: 1.6; }
 .guide-actions { display: flex; gap: 10px; margin-bottom: 4px; }
@@ -174,6 +204,7 @@ function seeAll() {
   border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
 }
 .province-chip:hover { border-color: var(--c-red); color: var(--c-red); }
+.province-chip.on { border-color: var(--c-red); background: var(--c-red-soft); color: var(--c-red); font-weight: 600; }
 
 .nearby-rail {
   display: flex; gap: 10px; overflow-x: auto;
