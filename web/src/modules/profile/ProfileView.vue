@@ -6,12 +6,12 @@
  *  - 我的内容：两个入口卡片 + 内嵌投稿列表（状态筛选 chips）
  *  - 功能菜单：成熟设置页样式（icon + 标题 + 右箭头）
  */
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   User, ChevronRight, Bell, Images, Shield, FileText, ShieldCheck,
   LogOut, PencilLine, FileBarChart2, Inbox, Check, ClipboardList,
-  MessageCircle, UserPlus, UserCheck, Lock, Settings2, Trash2
+  MessageCircle, UserPlus, UserCheck, Lock, Settings2, Trash2, Mail
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import { APP_VERSION } from '../../services/update.js'
@@ -19,6 +19,10 @@ import { isRemoteMode } from '../../services/internal.js'
 import { useAuthStore } from '../../stores/auth.js'
 import bus from '../../utils/bus.js'
 import AuthPanel from '../../components/AuthPanel.vue'
+import {
+  checkSchoolEmailConfig, isSchoolEmailFormat,
+  sendSchoolEmailCode, confirmSchoolEmailCode, mySchoolEmail
+} from '../../services/domains/schoolEmail.js'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -94,6 +98,71 @@ const verifySub = computed(() => {
   if (verifyStatus.value === 'rejected') return '上次未通过，补充材料后可重新提交'
   return '现在也能发帖，认证后免人工审核，队友也更信你'
 })
+
+/* 学校邮箱认证（自动通道）：填 *.edu.cn 邮箱 → 收码 → 回填即认证。
+   后端 + Pages Function 早已就绪（见 FEATURE-STATUS 第三节），这里是此前缺失的前端入口。
+   邮件服务（Resend/SendGrid/自建 webhook）没配时 configured=false，入口自动隐藏，用户仍走人工认证。 */
+const seOpen = ref(false)
+const seConfigured = ref(false)
+const seVerified = ref(null) // my_school_email 返回值：{ email, masked, domain, school, verified_at }
+const seEmail = ref('')
+const seCode = ref('')
+const seState = ref('idle') // idle | sending | sent | confirming | done | error
+const seMsg = ref('')
+const seMasked = ref('')
+const seCooldown = ref(0)
+let seTimer = null
+
+async function loadSchoolEmail() {
+  if (!auth.isAuthed) return
+  seConfigured.value = await checkSchoolEmailConfig().catch(() => false)
+  if (seConfigured.value) seVerified.value = await mySchoolEmail().catch(() => null)
+}
+
+function startSeCooldown() {
+  seCooldown.value = 60
+  seTimer = setInterval(() => {
+    seCooldown.value -= 1
+    if (seCooldown.value <= 0) clearInterval(seTimer)
+  }, 1000)
+}
+onBeforeUnmount(() => seTimer && clearInterval(seTimer))
+
+async function sendSeCode() {
+  seMsg.value = ''
+  if (!isSchoolEmailFormat(seEmail.value)) {
+    seMsg.value = '请填写以 .edu.cn 结尾的学校邮箱'
+    return
+  }
+  seState.value = 'sending'
+  try {
+    const r = await sendSchoolEmailCode(seEmail.value)
+    seMasked.value = r.masked
+    seState.value = 'sent'
+    startSeCooldown()
+  } catch (e) {
+    seMsg.value = e?.message || '发送失败，请稍后重试'
+    seState.value = 'error'
+  }
+}
+
+async function confirmSe() {
+  seMsg.value = ''
+  if (!/^\d{6}$/.test(seCode.value.trim())) {
+    seMsg.value = '请输入 6 位验证码'
+    return
+  }
+  seState.value = 'confirming'
+  try {
+    await confirmSchoolEmailCode(seEmail.value, seCode.value)
+    seVerified.value = await mySchoolEmail().catch(() => null)
+    await auth.fetchProfile() // 刷新 verifyStatus → 'verified'
+    seState.value = 'done'
+  } catch (e) {
+    seMsg.value = e?.message || '验证失败，请重试'
+    seState.value = 'error'
+  }
+}
 
 /* 头像旁那枚小标签：优先说「身份」，而不是「普通成员」这种无信息量的词。
    全站 16/17 的用户都是「普通成员」，把这四个字挂在名字旁边等于没说。 */
@@ -201,6 +270,7 @@ onMounted(async () => {
   await loadItems()
   milestones.value = await api.getMilestones().catch(() => [])
   loadSocial()
+  loadSchoolEmail()
   if (auth.isAuthed) {
     api.getMyTeams()
       .then((g) => {
@@ -371,6 +441,52 @@ function go(path) {
           <span class="entry-sub">{{ verifySub }}</span>
         </div>
         <ChevronRight :size="18" class="entry-arrow" />
+      </div>
+      <!-- 学校邮箱认证（自动通道）：邮件服务配好后露出；已认证则直接显示，无需展开 -->
+      <div
+        v-if="auth.isAuthed && seConfigured"
+        class="entry-card se-entry"
+        :class="{ 'is-verified': seVerified }"
+        @click="!seVerified && (seOpen = !seOpen)"
+      >
+        <div class="entry-main">
+          <b>
+            学校邮箱认证
+            <span v-if="seVerified" class="vbadge v-verified">已验证</span>
+          </b>
+          <span class="entry-sub">
+            <template v-if="seVerified">{{ seVerified.masked }}<template v-if="seVerified.school"> · {{ seVerified.school }}</template></template>
+            <template v-else>填学校邮箱，收个码就认证，队友更信你</template>
+          </span>
+        </div>
+        <ChevronRight v-if="!seVerified" :size="18" class="entry-arrow" :class="{ flip: seOpen }" />
+      </div>
+      <!-- 学校邮箱认证：内嵌表单（未认证且已展开时显示） -->
+      <div v-if="auth.isAuthed && seConfigured && !seVerified && seOpen" class="card se-panel">
+        <template v-if="seState !== 'sent' && seState !== 'confirming'">
+          <label class="se-fld">
+            <Mail :size="16" class="se-ic" />
+            <input v-model="seEmail" class="se-input" type="email" inputmode="email"
+              placeholder="学校邮箱，如 name@xxx.edu.cn" @keyup.enter="sendSeCode" />
+          </label>
+          <button class="btn se-btn" :disabled="seState === 'sending'" @click="sendSeCode">
+            {{ seState === 'sending' ? '发送中…' : '发送验证码' }}
+          </button>
+        </template>
+        <template v-else>
+          <p class="se-hint">验证码已发送至 <b>{{ seMasked }}</b>，15 分钟内有效（也看看垃圾邮件）。</p>
+          <input v-model="seCode" class="se-input se-code" type="text" inputmode="numeric"
+            maxlength="6" placeholder="6 位验证码" @keyup.enter="confirmSe" />
+          <div class="se-actions">
+            <button class="btn se-btn" :disabled="seState === 'confirming'" @click="confirmSe">
+              {{ seState === 'confirming' ? '验证中…' : '验证并认证' }}
+            </button>
+            <button class="link-btn" :disabled="seCooldown > 0 || seState === 'sending'" @click="sendSeCode">
+              {{ seCooldown > 0 ? `${seCooldown}s 后重发` : '重新发送' }}
+            </button>
+          </div>
+        </template>
+        <p v-if="seMsg" class="se-msg">{{ seMsg }}</p>
       </div>
       <div class="entry-card" @click="go('/teams/mine')">
         <div class="entry-main">
@@ -738,6 +854,25 @@ function go(path) {
 .vbadge.v-pending { background: rgba(180, 130, 40, .14); color: #8A6212; }
 .vbadge.v-rejected, .vbadge.v-none { background: var(--c-red-soft); color: var(--c-red); }
 .verify-entry { border-color: rgba(46, 90, 67, .22); }
+.se-entry { cursor: pointer; }
+.se-entry .entry-arrow.flip { transform: rotate(90deg); }
+.se-entry.is-verified { cursor: default; }
+.se-panel { display: flex; flex-direction: column; gap: 10px; }
+.se-fld { position: relative; display: block; }
+.se-ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--c-text-mute); pointer-events: none; }
+.se-input {
+  width: 100%; min-height: 46px; padding: 0 12px; font-size: 15px;
+  border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-bg); box-sizing: border-box;
+}
+.se-fld .se-input { padding-left: 36px; }
+.se-code { letter-spacing: 0.3em; text-align: center; font-weight: 600; font-size: 18px; }
+.se-btn { width: 100%; min-height: 46px; }
+.se-actions { display: flex; align-items: center; gap: 10px; }
+.se-actions .se-btn { flex: 1; }
+.se-hint { font-size: 13px; color: var(--c-text-soft); line-height: 1.7; margin: 0; }
+.se-hint b { color: var(--c-text); }
+.se-msg { font-size: 13px; color: var(--c-red); margin: 0; }
+.se-ok { font-size: 13px; color: var(--c-green, #2E6B4F); margin: 0; }
 
 .entry-card {
   background: var(--c-card); border-radius: 12px; padding: 16px;

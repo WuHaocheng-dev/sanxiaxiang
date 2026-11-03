@@ -40,14 +40,19 @@
 | `reports` | 举报 | `audit-*.mjs` |
 | `demand_claims` / `demand_contacts` | 需求认领与联系 | 同上 |
 
-## 三、服务端已实现，但前端没有入口（未启用的半成品）
+## 三、服务端已实现，前端也已接上（默认隐藏，配好即启用）
 
-这两个是**功能完整、只是没接上**，不是没做完。将来要做，直接接前端即可，后端不用动。
+这两个能力**后端 + 前端都已就绪**，但入口是「配置驱动」的：对应服务没配时前端自动隐藏，
+用户仍走人工认证 / 邮箱密码，不会报错。配好后零改代码即启用。
 
-| 能力 | 已就绪的东西 | 缺什么 |
+| 能力 | 已就绪的东西 | 激活需要（都不要改代码） |
 |---|---|---|
-| 学校邮箱认证 | `create_school_email_code` / `confirm_school_email_code` / `my_school_email` / `is_school_email` 四个 RPC + `functions/api/school-email.js` | 前端零入口（`src/` 里搜不到 `school_email`） |
-| 微信登录 | `functions/api/wxlogin.js` + `wx_login_tickets` 表 | 前端零入口；还需要 AppID/Secret 与开放平台资质 |
+| 学校邮箱认证 | 4 个 RPC + `functions/api/school-email.js` + 个人中心内嵌表单（`schoolEmail.js` + `ProfileView`） | ① 邮件服务环境变量（Resend / SendGrid / `MAIL_WEBHOOK_URL` 其一）<br>② 可选：`school_email_domains` 填学校域名→校名映射（不填也不影响放行，只影响展示） |
+| 微信扫码登录 | `functions/api/wxlogin.js` + `wx_login_tickets` 表 + `AuthPanel` 扫码 UI + `signInWithTokenHash` | ① CF 环境变量 `WX_APPID` / `WX_SECRET` / `WX_BRIDGE_SECRET`<br>② 一个**已发布**的个人主体小程序（免企业执照、免 300 元认证），其 `cloudfunctions/wxlogin` 调本函数 `action=confirm` |
+
+> 注意：个人主体小程序走的是「扫码确认器」路线（网页生成 ticket+小程序码，小程序点确认），
+> **不需要**微信开放平台的网站应用资质，合规且零成本。校园邮箱验证同理是自动通道，
+> 与人工审核并存，用户二选一即可。
 
 ## 四、纯预留表（前后端都无引用）
 
