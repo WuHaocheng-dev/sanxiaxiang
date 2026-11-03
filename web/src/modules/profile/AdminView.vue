@@ -74,6 +74,48 @@ async function copyIntake(row) {
   }
 }
 
+/* ---- 导师入驻申请（师者同行老师端）----
+   这一块单独做，不塞进上面的帖子/档案队列：
+   核实的是「教工身份」，不是内容合规，处置方式也不同（要打电话核实再开通角色）。 */
+const showMentor = ref(false)
+const mentorRows = ref([])
+const mentorLoading = ref(false)
+const mentorError = ref('')
+const mentorBusy = ref('')
+
+async function toggleMentor() {
+  showMentor.value = !showMentor.value
+  if (showMentor.value && !mentorRows.value.length) await loadMentor()
+}
+
+async function loadMentor() {
+  mentorLoading.value = true
+  mentorError.value = ''
+  try {
+    mentorRows.value = await api.listApplications('pending')
+  } catch (e) {
+    mentorError.value = e?.message || '读取失败'
+  } finally {
+    mentorLoading.value = false
+  }
+}
+
+async function reviewMentor(row, approve) {
+  const tip = approve
+    ? `通过「${row.name}」（${row.school}）的入驻申请？请确认已经电话核实过教工身份。`
+    : `驳回「${row.name}」的申请？`
+  if (!confirm(tip)) return
+  mentorBusy.value = row.id
+  const res = await api.reviewApplication(row.id, approve)
+  mentorBusy.value = ''
+  if (!res.ok) { bus.emit('notify', res.message || '操作失败'); return }
+  mentorRows.value = mentorRows.value.filter((x) => x.id !== row.id)
+  bus.emit('notify', approve ? '已通过，可通知老师登录使用' : '已驳回')
+}
+
+const MENTOR_ROLES = { advisor: '指导教师', youth: '校/院团委', func: '职能部门' }
+const mentorRole = (r) => MENTOR_ROLES[r] || r || '未填'
+
 async function rotateIntake(row) {
   if (!confirm(`重置「${row.name}」的录入链接？旧链接会立刻失效，已经发出去的群消息需要重发。`)) return
   intakeBusy.value = row.teamId
@@ -326,6 +368,36 @@ async function batchApprove() {
           </div>
           <p v-if="!intakeLoading && !intakeError && !intakeRows.length" class="intake-state">
             还没有队伍，先去「组队大厅」建一支，或让队伍负责人登记。
+          </p>
+        </div>
+      </section>
+
+      <!-- 导师入驻申请：核实教工身份，通过后由运营开通指导教师视角 -->
+      <section class="intake-box">
+        <button class="intake-toggle" @click="toggleMentor">
+          <span class="intake-title">导师入驻申请</span>
+          <span class="intake-sub">师者同行老师端；先电话核实身份，再开通指导教师视角</span>
+          <span class="intake-chev" :class="{ on: showMentor }">›</span>
+        </button>
+
+        <div v-if="showMentor" class="intake-body">
+          <p v-if="mentorLoading" class="intake-state">读取中…</p>
+          <p v-else-if="mentorError" class="intake-state err">{{ mentorError }}</p>
+          <div v-for="row in mentorRows" :key="row.id" class="intake-row mentor-row">
+            <div class="ir-main">
+              <b>{{ row.name }}<span class="role-tag">{{ mentorRole(row.role) }}</span></b>
+              <small>{{ row.school }}<template v-if="row.title"> · {{ row.title }}</template></small>
+              <small>{{ row.phone }}<template v-if="row.email"> · {{ row.email }}</template></small>
+              <small v-if="row.teamsText">带队/意向：{{ row.teamsText }}</small>
+              <small v-if="row.note">诉求：{{ row.note }}</small>
+            </div>
+            <div class="ir-acts">
+              <button class="btn btn-ghost sm" :disabled="mentorBusy === row.id" @click="reviewMentor(row, false)">驳回</button>
+              <button class="btn primary sm" :disabled="mentorBusy === row.id" @click="reviewMentor(row, true)">通过</button>
+            </div>
+          </div>
+          <p v-if="!mentorLoading && !mentorError && !mentorRows.length" class="intake-state">
+            暂无待核实的入驻申请。
           </p>
         </div>
       </section>
@@ -583,6 +655,18 @@ async function batchApprove() {
   border-radius: 999px;
   background: var(--c-fill);
   color: var(--c-text-soft);
+  font-weight: 400;
+}
+/* 导师申请：内容比录入链接多两行，允许换行堆叠 */
+.mentor-row { align-items: flex-start; }
+.mentor-row .ir-main small { line-height: 1.7; }
+.role-tag {
+  font-size: 11px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--c-brand-weak, var(--c-fill));
+  color: var(--c-brand, var(--c-text-soft));
   font-weight: 400;
 }
 .btn.sm { padding: 4px 10px; font-size: 12px; min-height: 30px; }

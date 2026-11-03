@@ -11,7 +11,7 @@
  *   - 订阅失败一律静默降级并 console.warn，绝不让实时异常影响主流程
  *   - 页面可见性变化时重推 presence，避免用户挂着页面不动造成在线数虚高
  */
-import { supabase, isRemoteMode, SUPABASE_URL } from '../services/internal.js'
+import { supabase, isRemoteMode, PROXY_URL } from '../services/internal.js'
 import { useNavStore } from '../stores/nav.js'
 import bus from '../utils/bus.js'
 
@@ -20,12 +20,14 @@ let channels = []
 let pollTimer = null
 
 /**
- * 是否走同源反代（/sb）。
+ * 是否存在同源反代。
  * Cloudflare Pages Functions 不支持 WebSocket 升级，走反代时 ws 握手会 500；
- * 而国内直连 supabase.co 的 wss 又被 SNI 阻断。两条路都不通，
- * 所以反代模式下改用「定时轮询」，功能等价、代价是延迟一个轮询周期。
+ * 而国内直连 supabase.co 的 wss 又常被 SNI 阻断。两条路都不稳，
+ * 所以只要站点带了反代（生产网页），实时层就直接用「定时轮询」，功能等价。
+ * 注意：这里判的是「有没有反代」，不是「当前 API 走不走反代」——
+ * 哪怕 API 直连更快，ws 那条链路依旧不可靠。
  */
-const VIA_PROXY = /\/sb$/.test(SUPABASE_URL || '')
+const VIA_PROXY = Boolean(PROXY_URL)
 const POLL_MS = 90_000
 
 /** 每个标签页一个稳定身份（仅用于 presence 计数，不落库、不关联账号） */

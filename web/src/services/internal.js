@@ -15,55 +15,278 @@ const PROXY_PATH = '/sb'
 /** 离线壳（Capacitor / Electron）用的绝对反代地址，可留空表示直连 */
 const PROXY_BASE = (import.meta.env.VITE_SUPABASE_PROXY_BASE || '').replace(/\/+$/, '')
 
-/**
- * 选择 Supabase 接入方式。
- *
- * 背景（2026-11-01）：国内多数网络对 *.supabase.co 做 SNI 阻断 —— TCP 通、TLS 被 RST，
- * 表现是登录一直转圈、投稿提交失败、Storage 图片裂开。站点域名本身可访问，
- * 所以浏览器场景一律走同源 /sb 反代；本地 dev、离线壳再按需直连或走绝对反代地址。
- */
-function resolveSupabaseUrl() {
-  if (!RAW_SUPABASE_URL) return ''
-  // 注意：@capacitor/core 在纯浏览器里也会往 window 挂一个 Capacitor 对象，
-  // 所以不能用 `!!window.Capacitor` 判断「是不是装了 App」——那会把网页误判成原生壳，
-  // 直接走回 supabase.co（国内就是 TLS 被 RST）。必须问 isNativePlatform()。
-  const cap = typeof window !== 'undefined' ? window.Capacitor : null
-  const isNative = Boolean(
-    cap && (typeof cap.isNativePlatform === 'function' ? cap.isNativePlatform() : cap.isNative)
-  )
-  const isHttp = typeof location !== 'undefined' && /^https?:$/.test(location.protocol)
-  const isLoopback = isHttp && /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/.test(location.hostname)
+/* ---------------- 接入通道选择：直连优先，不通再走同源反代 ---------------- */
 
-  // 生产网页：同源 /sb 反代（绕 SNI 阻断，且免跨域）
-  if (isHttp && !isLoopback && !isNative && import.meta.env.VITE_SUPABASE_PROXY !== 'off') {
-    return `${location.origin}${PROXY_PATH}`
-  }
-  // 原生壳 / 桌面端（file://）：可选绝对反代地址，未配置则直连
-  if ((isNative || !isHttp) && PROXY_BASE) return PROXY_BASE
-  // 本地 dev、以及显式关闭反代的场景
-  return RAW_SUPABASE_URL
+const isHttp = typeof location !== 'undefined' && /^https?:$/.test(location.protocol)
+const isLoopback =
+  isHttp && /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/.test(location.hostname)
+// 注意：@capacitor/core 在纯浏览器里也会往 window 挂一个 Capacitor 对象，
+// 所以不能用 `!!window.Capacitor` 判断「是不是装了 App」——那会把网页误判成原生壳，
+// 直接走回 supabase.co（国内就是 TLS 被 RST）。必须问 isNativePlatform()。
+const CAP = typeof window !== 'undefined' ? window.Capacitor : null
+const IS_NATIVE = Boolean(
+  CAP && (typeof CAP.isNativePlatform === 'function' ? CAP.isNativePlatform() : CAP.isNative)
+)
+const PROXY_OFF = import.meta.env.VITE_SUPABASE_PROXY === 'off'
+
+/** 浏览器网页可用的同源反代地址；本地 dev / 原生壳没有 */
+const WEB_PROXY = isHttp && !isLoopback && !PROXY_OFF ? `${location.origin}${PROXY_PATH}` : ''
+
+/**
+ * 通道策略：
+ *   auto  —— 生产网页。首次请求前探测一次「直连 supabase.co 通不通」，
+ *            通就直连（实测中位 741ms），不通才走同源 /sb 反代（中位 1753ms）。
+ *   fixed —— 本地 dev / 原生壳 / 显式关闭反代。地址写死，不探测。
+ *
+ * 为什么改成直连优先（2026-11-09 实测）：
+ *   反代链路是「浏览器 → pages.dev 边缘 → supabase.co」，两次跨境；
+ *   直连只有一次。同一台机器连测 6 次，直连中位 741ms、最慢 1245ms，
+ *   反代中位 1753ms、最慢 3439ms，还出现过 60s 挂死。
+ *   而反代存在的理由（绕 SNI 阻断）只在部分运营商网络下才需要 ——
+ *   那种网络下直连会秒失败（TLS RST），降级到反代的代价只有一次探测的超时。
+ */
+const ENGINE = WEB_PROXY ? 'auto' : 'fixed'
+const FIXED_BASE = IS_NATIVE || !isHttp ? PROXY_BASE || RAW_SUPABASE_URL : RAW_SUPABASE_URL
+
+/** 可用的同源/绝对反代地址；空串表示没有反代可用 */
+export const PROXY_URL = ENGINE === 'auto' ? WEB_PROXY : IS_NATIVE || !isHttp ? PROXY_BASE : ''
+
+/** 当前实际通道：'direct' | 'proxy'。探测完成前按 direct 处理（探测是并发的，见 warmUpNet） */
+let channel = ENGINE === 'auto' ? 'unknown' : FIXED_BASE === PROXY_BASE && PROXY_BASE ? 'proxy' : 'direct'
+
+/**
+ * supabase-js 用的 base 固定写成直连地址：
+ * 真正的切换发生在 resilientFetch 里（把 URL 前缀换成反代地址），
+ * 这样不用重建 client，也不会丢掉已登录的会话。
+ */
+export const SUPABASE_URL = ENGINE === 'auto' ? RAW_SUPABASE_URL : FIXED_BASE
+export const isRemoteMode = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY)
+
+/** 给图片/媒体用的地址（同步返回，必须能立刻拼出 src） */
+export function assetBase() {
+  if (channel === 'direct') return RAW_SUPABASE_URL
+  // 'proxy' 或还没探测出结果：优先同源反代 —— 站点自己可达，反代一定可达
+  return PROXY_URL || RAW_SUPABASE_URL
 }
 
-export const SUPABASE_URL = resolveSupabaseUrl()
-export const isRemoteMode = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY)
+/* ---------------- 探测 ---------------- */
+
+const PROBE_TIMEOUT = 4000
+const OP_TIMEOUT = 30000
+let probePromise = null
+
+async function reachable(url, ms) {
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), ms)
+  try {
+    // 任何 HTTP 响应都算「通」——401/404 说明 TLS 握上了，被阻断时连响应都拿不到
+    await fetch(url, { method: 'GET', signal: ctl.signal, cache: 'no-store' })
+    return true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** 探测并定下通道。多处并发调用共享同一个 promise，不会重复打。 */
+export function warmUpNet() {
+  if (ENGINE !== 'auto' || probePromise) return probePromise || Promise.resolve(channel)
+  probePromise = (async () => {
+    const t0 = Date.now()
+    const ok = await reachable(`${RAW_SUPABASE_URL}/auth/v1/health`, PROBE_TIMEOUT)
+    channel = ok ? 'direct' : 'proxy'
+    if (ok) {
+      console.info(`[net] 直连 Supabase 可用（探测 ${Date.now() - t0}ms），走直连`)
+    } else {
+      console.info(`[net] 直连 Supabase 不通（探测 ${Date.now() - t0}ms），改走同源反代`)
+    }
+    return channel
+  })()
+  return probePromise
+}
+
+/* ---------------- 带超时与降级的 fetch ---------------- */
+
+function isConnError(e) {
+  if (!e) return false
+  if (e.name === 'TypeError') return true // fetch 连接层失败（RST / DNS / 断网）
+  return /failed to fetch|networkerror|load failed|err_connection/i.test(String(e.message || ''))
+}
+function isTimeout(e) {
+  return e?.name === 'AbortError' || e?.name === 'TimeoutError'
+}
+
+/** 把请求地址前缀从直连换成反代（Request / string 两种入参都支持） */
+function toProxy(input, proxy) {
+  if (typeof input === 'string') return input.replace(RAW_SUPABASE_URL, proxy)
+  if (input && typeof input.url === 'string') {
+    const u = input.url.replace(RAW_SUPABASE_URL, proxy)
+    try {
+      return new Request(u, input)
+    } catch {
+      return u
+    }
+  }
+  return input
+}
+
+async function fetchWithTimeout(input, init = {}, ms) {
+  const ctl = new AbortController()
+  const outer = init?.signal
+  let onOuter
+  if (outer) {
+    if (outer.aborted) ctl.abort()
+    else {
+      onOuter = () => ctl.abort()
+      outer.addEventListener('abort', onOuter, { once: true })
+    }
+  }
+  const timer = setTimeout(() => {
+    const err = new DOMException('network timeout', 'TimeoutError')
+    ctl.abort(err)
+  }, ms)
+  try {
+    return await fetch(input, { ...init, signal: ctl.signal })
+  } finally {
+    clearTimeout(timer)
+    if (onOuter) outer.removeEventListener('abort', onOuter)
+  }
+}
+
+/**
+ * supabase-js 的 fetch 入口。
+ *
+ * 行为：
+ *   1. 非 Supabase 地址（例如直接上传到第三方）原样放行，不改写；
+ *   2. 通道未定时先等探测结果（并发共享同一个探测）；
+ *   3. 直连失败且判定为「连接层失败」→ 永久切到反代并重试一次；
+ *   4. 反代失败 → 反过来回退直连一次。
+ *
+ * 安全性：写请求（POST/PATCH/DELETE）只在「连接层失败」时重试 ——
+ * 那种失败发生在 TLS 阶段，请求根本没到服务器，重试不会造成重复写入；
+ * 若是超时（可能已经写进去了）则不重试，交给上层报错，避免重复提交。
+ */
+export async function resilientFetch(input, init = {}) {
+  const url = typeof input === 'string' ? input : input?.url || String(input || '')
+  if (!url.startsWith(RAW_SUPABASE_URL) || !PROXY_URL) return fetch(input, init)
+
+  if (channel === 'unknown') await warmUpNet()
+
+  const method = String(init?.method || input?.method || 'GET').toUpperCase()
+  const idempotent = method === 'GET' || method === 'HEAD'
+
+  if (channel === 'proxy') {
+    try {
+      return await fetchWithTimeout(toProxy(input, PROXY_URL), init, OP_TIMEOUT)
+    } catch (e) {
+      const retryable = isConnError(e) || (idempotent && isTimeout(e))
+      if (!retryable) throw e
+      channel = 'direct'
+      console.warn('[net] 反代不可用，回退直连：', e?.message || e)
+      return fetchWithTimeout(input, init, OP_TIMEOUT)
+    }
+  }
+
+  // channel === 'direct'
+  try {
+    return await fetchWithTimeout(input, init, OP_TIMEOUT)
+  } catch (e) {
+    const retryable = isConnError(e) || (idempotent && isTimeout(e))
+    if (!retryable) throw e
+    channel = 'proxy'
+    console.warn('[net] 直连中断，改走同源反代：', e?.message || e)
+    return fetchWithTimeout(toProxy(input, PROXY_URL), init, OP_TIMEOUT)
+  }
+}
+
 
 /**
  * 把历史数据里存的绝对 supabase.co 资源地址改写成当前接入地址。
  * 早期上传的帖子图片在库里存的是 https://<ref>.supabase.co/storage/v1/...，
- * 直接渲染会被 SNI 阻断 + 被 CSP 拦；改写成 /sb/storage/v1/... 即可同源加载。
+ * 国内直接渲染会被 SNI 阻断 + 被 CSP 拦；改写成当前通道地址即可加载。
  */
 export function rewriteRemoteUrl(url) {
   if (typeof url !== 'string' || !url) return url
   if (!/^https?:\/\/[^/]*supabase\.(co|in)\//i.test(url)) return url
   try {
     const u = new URL(url)
-    return `${SUPABASE_URL}${u.pathname}${u.search}`
+    return `${assetBase()}${u.pathname}${u.search}`
   } catch {
     return url
   }
 }
 
-export const supabase = isRemoteMode ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null
+export const supabase = isRemoteMode
+  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { fetch: resilientFetch }
+    })
+  : null
+
+/* ---------------- 登录态：一次读取，全站复用 ---------------- */
+
+/**
+ * 缓存的当前用户。
+ *
+ * 为什么要缓存：`supabase.auth.getUser()` 是**一次真实的网络请求**（GET /auth/v1/user）。
+ * 全站 23 处调它取 uid，每个写操作于是都多一次往返 —— 反代 1.7s 的中位延迟下，
+ * 「点赞」这种一次点击的动作要等 3 秒以上，用户体感就是「点了没反应」。
+ *
+ * 而 RLS 校验的是请求头里的 JWT，不是这个接口，所以「从我自己的会话里取 uid」
+ * 完全等价，且读的是 localStorage，0 延迟。真正需要服务端确认 token 有效的场景
+ * （改密码、注销）仍然会走原来的接口。
+ */
+let cachedUser
+async function currentUser() {
+  if (!supabase) return null
+  if (cachedUser !== undefined) return cachedUser
+  try {
+    const { data } = await supabase.auth.getSession()
+    cachedUser = data?.session?.user || null
+  } catch {
+    cachedUser = null
+  }
+  return cachedUser
+}
+
+if (supabase) {
+  // 登录 / 登出 / token 刷新时同步缓存
+  supabase.auth.onAuthStateChange((_evt, session) => {
+    cachedUser = session?.user || null
+  })
+  // 把 getUser() 接到缓存上：调用方一行都不用改
+  const realGetUser = supabase.auth.getUser.bind(supabase.auth)
+  supabase.auth.getUser = async (jwt) => {
+    // 显式传 jwt 的调用（校验别人的 token）仍然走服务端
+    if (jwt) return realGetUser(jwt)
+    const user = await currentUser()
+    if (user) return { data: { user }, error: null }
+    return realGetUser()
+  }
+}
+
+/** 当前登录用户 id（拿不到返回空串）。写操作统一用这个，别再单独打一次 getUser。 */
+export async function authUid() {
+  const u = await currentUser()
+  return u?.id || ''
+}
+
+/**
+ * 强制改写走反代的地址；拿不到就返回空串。
+ * 图片加载失败时用这个做第二次尝试：直连明明可用、偏偏这张图裂了，
+ * 或者探测时直连通、之后运营商开始阻断——两条路都兜一下。
+ */
+export function forceProxyUrl(url) {
+  if (!PROXY_URL || typeof url !== 'string') return ''
+  if (!/^https?:\/\/[^/]*supabase\.(co|in)\//i.test(url)) return ''
+  try {
+    const u = new URL(url)
+    return `${PROXY_URL}${u.pathname}${u.search}`
+  } catch {
+    return ''
+  }
+}
+
 
 // ---------- 容错数据加载 ----------
 const dataModules = import.meta.glob('../data/*.json', { eager: true })

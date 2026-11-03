@@ -88,7 +88,10 @@ function goHome() { location.href = '/' }
         <b>指导教师</b> 视角：查看学生队伍的实践动态、安全打卡与成果归档，
         评优材料一键导出。
       </p>
-      <p v-if="done.demo" class="demo-note">
+      <p v-if="done.pendingSync" class="demo-note">
+        <Info :size="14" /> 网络一直没连上，申请先存在这台设备里，<b>还没有送到平台</b>。请连上网络后再提交一次。
+      </p>
+      <p v-else-if="done.demo" class="demo-note">
         <Info :size="14" /> 当前为演示环境：申请暂存本机，接入正式审核后自动进入流程。
       </p>
       <button class="btn primary" @click="goHome">回到首页</button>

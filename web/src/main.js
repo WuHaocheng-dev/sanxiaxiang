@@ -23,12 +23,14 @@ app.directive('reveal', vReveal)
 // 安卓返回键：原生侧调用 window.__appBack()，由路由决定是否回退
 setupAppBack()
 
-// 安卓返回键：原生侧调用 window.__appBack()，由路由决定是否回退
-setupAppBack()
+/* 提前探测数据库走哪条通道（直连 / 同源反代）。
+   不 await：和 Vue 挂载并行跑，首屏数据请求到来时通常已经有结果，
+   避免第一个请求把探测时间算进用户等待。 */
+import('./services/internal.js').then((m) => m.warmUpNet?.()).catch(() => {})
 
 /* ---------------- 图片加载失败全局兜底 ----------------
    两级回退，每张图最多两次：
-   ① 历史数据里的绝对 supabase.co 地址 → 改写成同源 /sb 地址重试（绕 SNI 阻断 + CSP）；
+   ① 这张图正走直连 → 改成同源 /sb 反代重试（运营商中途开始 SNI 阻断时就靠这一步）；
    ② 分档图（g18-800w.webp 等）404 → 回落原图 g18.jpg。
    捕获阶段监听：img 的 error 事件不冒泡，必须用 capture 才接得住。 */
 window.addEventListener('error', (e) => {
@@ -39,9 +41,10 @@ window.addEventListener('error', (e) => {
   Promise.all([
     import('./services/internal.js'),
     import('./utils/image-variants.js')
-  ]).then(([{ rewriteRemoteUrl }, { variantToOriginal }]) => {
-    const proxied = rewriteRemoteUrl(cur)
-    if (proxied && proxied !== cur) {
+  ]).then(([{ forceProxyUrl }, { variantToOriginal }]) => {
+    // 已经在反代上（/sb/...）就别再套一层，直接走分档图回落
+    const proxied = /\/sb\//.test(cur) ? '' : forceProxyUrl(cur)
+    if (proxied) {
       el.src = proxied
       return
     }
