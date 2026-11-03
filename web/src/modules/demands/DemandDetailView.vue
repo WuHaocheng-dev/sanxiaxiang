@@ -12,11 +12,12 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeft, MapPin, CalendarDays, Users, Building2, Sparkles,
-  ShieldCheck, CheckCircle2, ChevronRight, X, Package, AlertTriangle, Inbox
+  ShieldCheck, CheckCircle2, ChevronRight, X, Package, AlertTriangle, Inbox, UserRound
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import bus from '../../utils/bus.js'
 import DomainIcon from '../../components/icons/DomainIcon.vue'
+import UserCard from '../../components/UserCard.vue'
 import { PenLine } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth.js'
 import {
@@ -37,6 +38,10 @@ const sheetOpen = ref(false)
 const submitting = ref(false)
 const form = ref({ teamName: '', plan: '', contact: '' })
 const formError = ref('')
+
+/* 发布人卡片：申请对接前先看看对方是谁（哪个村、认证过没有），
+   与论坛/队伍页同一套 UserCard，点「发布人」弹出。 */
+const ucOpen = ref(false)
 
 onMounted(async () => {
   prefs.value = api.getPrefs()
@@ -164,6 +169,10 @@ async function submit() {
               <ShieldCheck :size="12" />已核实
             </span>
             <span v-else-if="d.verifyStatus === 'pending'" class="hd-vf wait">待核实</span>
+            <!-- 发布人：点开看是谁、认证状态、所属队伍——对接前心里有底 -->
+            <button v-if="d.publisherId" class="hd-pub" type="button" @click="ucOpen = true">
+              <UserRound :size="12" />发布人<ChevronRight :size="11" />
+            </button>
           </div>
 
           <dl class="hd-meta">
@@ -350,6 +359,9 @@ async function submit() {
         <p class="sheet-note">这是双向选择：你提交后，发布方会看你的队伍情况和计划，双方都同意才算对接成功。</p>
       </div>
     </div>
+
+    <!-- 发布人用户卡片：与论坛/队伍页同一套（认证、队伍、换微信/QQ） -->
+    <UserCard v-model:open="ucOpen" :user-id="d?.publisherId || ''" />
   </div>
 </template>
 
@@ -391,6 +403,16 @@ async function submit() {
 }
 .hd-vf.ok { color: var(--c-green); background: rgba(46, 90, 67, 0.08); }
 .hd-vf.wait { color: #946B23; background: rgba(200, 135, 58, 0.12); }
+
+/* 发布人入口：低调的胶囊按钮，混在标签行里不抢戏，但想看的人一眼能找到 */
+.hd-pub {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 11.5px; line-height: 1.8; padding: 0 7px 0 8px;
+  border: 1px solid var(--c-line); border-radius: 999px;
+  background: var(--c-card); color: var(--ink-2); cursor: pointer;
+  font-family: inherit;
+}
+.hd-pub:hover { color: var(--c-green); border-color: rgba(46, 90, 67, 0.35); }
 
 /* 地点/时间/人数：地点独占一行（县+镇名长，挤成三分之一宽会折成两行），
    时间与人数并排。任何宽度下都不折得难看。 */

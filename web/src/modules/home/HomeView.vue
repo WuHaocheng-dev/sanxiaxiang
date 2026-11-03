@@ -97,10 +97,10 @@ const heroStyle =
 // 图标用自绘乡土线稿（fieldIcons.js），与底部导航同一套——脸面要成套。
 import { ArchiveBook, VillageBoard, TeamFlags, LetterPost } from '../../components/ui/fieldIcons.js'
 const quickEntries = ref([
-  { title: '实践档案', desc: '别人怎么做成的，路数都能搬', path: '/practices', icon: ArchiveBook },
+  { title: '实践档案', desc: '前人趟过的路，都留着脚印', path: '/practices', icon: ArchiveBook },
   { title: '乡约', desc: '村里发榜，等一支队伍来揭', path: '/demands', icon: VillageBoard },
-  { title: '组队大厅', desc: '人齐了，事就成了一半', path: '/teams', icon: TeamFlags },
-  { title: '交流社区', desc: '路上遇到的坑，都值得说', path: '/forum', icon: LetterPost }
+  { title: '组队大厅', desc: '同路人聚齐，荒地也成田', path: '/teams', icon: TeamFlags },
+  { title: '交流社区', desc: '跌过的跤，说与后来人听', path: '/forum', icon: LetterPost }
 ])
 </script>
 

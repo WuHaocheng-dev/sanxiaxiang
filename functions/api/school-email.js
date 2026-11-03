@@ -15,6 +15,7 @@
 // 环境变量（缺任意一项时返回 mail-not-configured，前端降级到人工认证）：
 //   SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY      已有
 //   RESEND_API_KEY + MAIL_FROM                    走 Resend（需要自有域名，送达率最好）
+//   BREVO_API_KEY + MAIL_FROM                     走 Brevo（免费 300 封/天，只需验证一个发件邮箱，不用域名）
 //   SENDGRID_API_KEY + MAIL_FROM                  走 SendGrid（只需验证一个发件邮箱，不用域名）
 //   MAIL_WEBHOOK_URL (+ MAIL_WEBHOOK_TOKEN)       走自建中转，body={to,subject,text,html}
 //   RL_KV                                         已有，用于 IP 限流
@@ -33,6 +34,7 @@ export async function onRequest(context) {
       ok: true,
       configured: Boolean(
         (env.RESEND_API_KEY && env.MAIL_FROM) ||
+        (env.BREVO_API_KEY && env.MAIL_FROM) ||
         (env.SENDGRID_API_KEY && env.MAIL_FROM) ||
         env.MAIL_WEBHOOK_URL
       )
@@ -143,8 +145,10 @@ async function getUser(env, request) {
 }
 
 /**
- * 发信。两种通道，任选其一配置即可：
+ * 发信。四个通道按优先级命中，配任意一个即可：
  *   RESEND_API_KEY → Resend HTTP API（需要已验证的发信域名）
+ *   BREVO_API_KEY  → Brevo HTTP API（只需验证一个发件邮箱，不用域名，免费 300 封/天）
+ *   SENDGRID_API_KEY → SendGrid HTTP API（Single Sender Verification，不用域名）
  *   MAIL_WEBHOOK_URL → 自建/中转服务，签名为 {to, subject, text, html}
  * 都没配就明确告诉前端「没开通」，不要吞掉错误让人以为发了。
  */
@@ -190,6 +194,38 @@ async function sendMail(env, to, code) {
       return { ok: true }
     } catch (e) {
       console.error('[school-email] resend error', String(e).slice(0, 160))
+      return { ok: false, reason: 'mail-failed' }
+    }
+  }
+
+  if (env.BREVO_API_KEY) {
+    // Brevo（原 Sendinblue）：免费档 300 封/天，只需在后台验证一个发件邮箱地址，
+    // 不要求自有域名——个人主体、pages.dev 子域就能走通，是当前最省事的通道。
+    if (!env.MAIL_FROM) return { ok: false, reason: 'mail-not-configured' }
+    try {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': env.BREVO_API_KEY,
+          'content-type': 'application/json',
+          accept: 'application/json'
+        },
+        body: JSON.stringify({
+          sender: { name: '乡土青行', email: env.MAIL_FROM },
+          to: [{ email: to }],
+          subject,
+          htmlContent: html,
+          textContent: text
+        })
+      })
+      if (!r.ok) {
+        const t = await r.text().catch(() => '')
+        console.error('[school-email] brevo failed', r.status, t.slice(0, 200))
+        return { ok: false, reason: 'mail-failed' }
+      }
+      return { ok: true }
+    } catch (e) {
+      console.error('[school-email] brevo error', String(e).slice(0, 160))
       return { ok: false, reason: 'mail-failed' }
     }
   }

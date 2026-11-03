@@ -194,6 +194,12 @@ const nickname = computed(() => {
   return prefix || '萤火队员'
 })
 
+/* 默认昵称（注册时生成的「同学_xxxx」）：还停在系统代号上的人，
+   大多不知道名字是可以改的——把「编辑资料」换成一句更直接的邀请，
+   改过之后自动还原成普通按钮，不再打扰。 */
+const DEFAULT_NICK = /^同学[_-][0-9a-z]{3,}$/i
+const isDefaultNick = computed(() => DEFAULT_NICK.test(String(auth.profile?.nickname || '').trim()))
+
 /* 身份认证状态（定义已上移到 roleLabel 之前，避免 TDZ） */
 
 /* 新手引导重播：引导组件常驻 App 根部，事件过去它自己会浮出 */
@@ -382,6 +388,7 @@ function go(path) {
           <p v-else class="team-line dim">登录后可发帖、建队</p>
         </div>
         <button v-if="!auth.isAuthed" class="btn login-btn" @click="openAuth">登录 / 注册</button>
+        <button v-else-if="isDefaultNick" class="btn edit-btn name-hint" @click="go('/profile/edit')">起个名字<i class="nh-dot"></i></button>
         <button v-else class="btn edit-btn" @click="go('/profile/edit')">编辑资料</button>
       </div>
     </div>
@@ -394,7 +401,7 @@ function go(path) {
     >
       <ShieldCheck :size="16" class="sg-ic" />
       <span v-if="auth.profile?.verifyStatus === 'pending'">学籍认证审核中，通过后即可发帖</span>
-      <span v-else>完成<b>学籍认证</b>后才能发帖（防止非学生冒充）。有学校邮箱 30 秒，或传学生证 1 天</span>
+      <span v-else>完成<b>学籍认证</b>后即可发帖，让同路的伙伴知道你的身份。有学校邮箱 30 秒，或传学生证 1 天</span>
       <ChevronRight :size="16" class="sg-arrow" />
     </div>
 
@@ -783,6 +790,16 @@ function go(path) {
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .edit-btn { flex-shrink: 0; font-size: 13px; padding: 7px 14px; border-radius: 999px; }
+/* 默认昵称引导：让按钮自己开口说「来起个名字」，比角落里放一行说明更容易被看见 */
+.name-hint {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--c-red); color: #fff; border-color: var(--c-red);
+}
+.nh-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: #fff;
+  animation: nh-blink 1.6s ease-in-out infinite;
+}
+@keyframes nh-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 .avatar-letter {
   font-size: 28px; font-weight: 700; color: var(--c-red);
 }
