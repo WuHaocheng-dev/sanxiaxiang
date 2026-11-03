@@ -1,7 +1,7 @@
 /* 自定义 Service Worker（vite-plugin-pwa injectManifest 模式） */
 import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching'
 import { registerRoute, NavigationRoute } from 'workbox-routing'
-import { NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies'
+import { NetworkFirst, StaleWhileRevalidate, CacheFirst } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 
 // 预缓存构建产物（由插件注入）
@@ -35,7 +35,20 @@ registerRoute(
   })
 )
 
-// ③ 导航请求（HTML）：NetworkFirst，断网且无缓存时回落品牌兜底页 offline.html
+// ③ 字体（/fonts/*.woff2）：CacheFirst
+//    标题用的思源宋体子集有 300KB。它不是构建产物（在 public 里），
+//    所以没被 __WB_MANIFEST 收进去；不单独缓存的话，每次冷启动都要重下。
+//    字体文件名带内容语义、内容不会变，CacheFirst + 一年过期是安全的。
+//    离线且没缓存时浏览器会回落到系统宋体，不影响可读性。
+registerRoute(
+  ({ request, url }) => request.destination === 'font' && url.pathname.startsWith('/fonts/'),
+  new CacheFirst({
+    cacheName: 'fonts',
+    plugins: [new ExpirationPlugin({ maxEntries: 4, maxAgeSeconds: 60 * 60 * 24 * 365 })]
+  })
+)
+
+// ④ 导航请求（HTML）：NetworkFirst，断网且无缓存时回落品牌兜底页 offline.html
 const navStrategy = new NetworkFirst({
   cacheName: 'nav-html',
   networkTimeoutSeconds: 3,

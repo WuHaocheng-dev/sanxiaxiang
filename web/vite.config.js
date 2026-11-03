@@ -38,15 +38,20 @@ export default defineConfig({
       filename: 'sw.js',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: '萤火·乡土青行——三下乡全国大学生实践交流平台',
-        short_name: '三下乡平台',
-        description: '三下乡全国大学生实践交流平台：公益定位，零成本试点',
+        /* 这两个字段决定「装到手机桌面后叫什么名字」——
+            之前 short_name 是「三下乡平台」、name 还带着「萤火·」，
+            用户装完看到的图标名和应用内的品牌名不一致，就是测评里
+            「软件名与进去的名字不符」的源头之一。short_name 上限 12 字，
+            「乡土青行」四个字在桌面上不会被截断。 */
+        name: '乡土青行 · 全国大学生三下乡实践交流平台',
+        short_name: '乡土青行',
+        description: '找队友、找项目、找往届做法。乡村需求与大学生实践队伍在这里对接，公益免费。',
         lang: 'zh-CN',
         start_url: '/',
         scope: '/',
         display: 'standalone',
         theme_color: '#C8102E',
-        background_color: '#FAF7F2',
+        background_color: '#F7F3EA',
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
