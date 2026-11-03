@@ -22,6 +22,9 @@ const androidVer = readAndroidVersion()
 // https://vitejs.dev/config/
 export default defineConfig({
   define: {
+    // 注意：versionName（android/app/build.gradle）优先于 package.json——
+    // 网页版展示的版本号以 gradle 为准，发版时两处都要改（或只改 gradle）。
+    // 只改 package.json 不会生效（2026-11-03 踩坑：1.16.0 曾因此静默失效）。
     __APP_VERSION__: JSON.stringify(androidVer.name || pkg.version),
     __APP_VERSION_CODE__: JSON.stringify(androidVer.code),
     __APP_BUILD__: JSON.stringify(
