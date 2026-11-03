@@ -28,7 +28,7 @@ const router = useRouter()
 const auth = useAuthStore()
 
 // 与首页共用同一张分档图，避免个人中心再拉一份原图
-const COVER = '/content/gallery/g10-800w.jpg'
+const COVER = '/content/gallery/hero-800w.jpg'
 const LS_TEAM = 'teamName'
 const LS_ADMIN_GATE = 'profile:admin-gate'
 

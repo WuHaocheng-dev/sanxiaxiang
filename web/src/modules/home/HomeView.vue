@@ -68,6 +68,20 @@ onMounted(async () => {
   countUp(counts.value)
 })
 
+// 四季低语：跟 DashboardView 同一套实践季划分。
+// 意境文案的作用是让首屏「像个人」，而不是一台数据机器——
+// 一年四季话不同，回到站里的人会察觉到时间在流动。
+const month = new Date().getMonth() + 1
+const WHISPERS = [
+  { from: 3, to: 5, line: '春天下种，先组队，先立题' },
+  { from: 6, to: 8, line: '盛夏，正是下乡的季节' },
+  { from: 9, to: 11, line: '秋收了，把田野的答案带回来' },
+  { from: 12, to: 2, line: '冬藏经验，开春再出发' }
+]
+const whisper = WHISPERS.find((w) =>
+  w.from <= w.to ? month >= w.from && month <= w.to : month >= w.from || month <= w.to
+)?.line
+
 // 四个入口对应平台的四条真实动线，顺序就是学生下乡的实际顺序：
 // 先看别人怎么做（档案）→ 找到要去的地方（需求）→ 凑齐人（组队）→ 遇到问题发帖（社区）
 // 原先第一格叫"实践档案"却指向 /articles（实践动态），名字和落点对不上。
@@ -94,7 +108,8 @@ const quickEntries = ref([
     <section class="hero">
       <div class="container hero-inner">
         <p class="hero-eyebrow">全国大学生三下乡实践交流平台</p>
-        <h1 class="hero-title">三下乡，<br />不用从零开始</h1>
+        <h1 class="hero-title">把走过的路，<br />变成后来人的地图</h1>
+        <p v-if="whisper" class="hero-whisper">{{ whisper }}</p>
         <p class="hero-slogan">
           找队友<i class="sep">·</i>找项目<i class="sep">·</i>找往届做法
         </p>
@@ -255,28 +270,30 @@ const quickEntries = ref([
   overflow: hidden;
   color: #fff;
   padding: 76px 0 0;
-  background: #2A1216; /* 图未加载时的兜底色，避免白块 */
+  background: #16241B; /* 图未加载时的兜底色，取画面的深绿基调，避免白块 */
   isolation: isolate;
 }
 /* 背景图单独一层，才能做极缓慢的「呼吸式推近」（Ken Burns）。
-   幅度 6%、周期 26 秒——慢到几乎察觉不到在动，但静止截图与动态观感差别很大。 */
+   幅度 6%、周期 26 秒——慢到几乎察觉不到在动，但静止截图与动态观感差别很大。
+   2026-11-03 换图为中立的乡土晨景（AI 生成、无人物无队伍标识）：
+   全国平台的首屏不该替任何一支队伍代言，包括发起团队自己。 */
 .hero::before {
   content: '';
   position: absolute;
   inset: -3%;
   z-index: -2;
-  /* 用 build/ 里的分档图而不是原图：手机拿 800w webp（≈105KB），
+  /* 用分档图而不是原图：手机拿 800w webp（≈66KB），
      桌面 2x 屏拿 1600w，比直出原图省一半流量，首屏 LCP 也更快。
      image-set 不认识的环境自然回退到上面那行 jpg。 */
-  background: url('/content/gallery/g10-1600w.jpg') center 42%/cover no-repeat;
+  background: url('/content/gallery/hero-1600w.jpg') center 58%/cover no-repeat;
   background-image: image-set(
-    url('/content/gallery/g10-800w.webp') 1x,
-    url('/content/gallery/g10-1600w.webp') 2x
+    url('/content/gallery/hero-800w.webp') 1x,
+    url('/content/gallery/hero-1600w.webp') 2x
   );
   animation: hero-drift 26s ease-in-out infinite alternate;
   will-change: transform;
-  /* 降饱和：原图红色过艳，压到接近胶片，和"乡土"两个字的调性才配 */
-  filter: saturate(0.78) contrast(1.02) brightness(1.04);
+  /* 降饱和压一点：让绿更沉、金更暖，和"乡土"两个字的调性才配 */
+  filter: saturate(0.82) contrast(1.03) brightness(1.02);
 }
 /* 单向暗角：文字那边更暗、右侧透出画面。比"红绿双色平涂"高级，
    因为保留照片本身的信息，而不是把它糊成一块红布。 */
@@ -286,8 +303,8 @@ const quickEntries = ref([
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(100deg, rgba(18, 12, 11, 0.86) 0%, rgba(22, 13, 15, 0.68) 48%, rgba(18, 26, 22, 0.34) 100%),
-    linear-gradient(180deg, rgba(18, 12, 11, 0.28) 0%, rgba(18, 12, 11, 0) 34%, rgba(18, 12, 11, 0.38) 100%);
+    linear-gradient(100deg, rgba(13, 18, 13, 0.84) 0%, rgba(14, 19, 14, 0.64) 48%, rgba(13, 20, 14, 0.3) 100%),
+    linear-gradient(180deg, rgba(13, 18, 13, 0.3) 0%, rgba(13, 18, 13, 0) 34%, rgba(13, 18, 13, 0.4) 100%);
 }
 @keyframes hero-drift {
   from { transform: scale(1) translate3d(0, 0, 0); }
@@ -335,6 +352,16 @@ const quickEntries = ref([
   /* 双行文本在照片上，纯白会发飘：加一层极轻的暖色投影把它压住 */
   text-shadow: 0 1px 3px rgba(18, 12, 11, 0.42), 0 8px 32px rgba(18, 12, 11, 0.5);
   animation: mx-fade-up 520ms var(--ease-decelerate) 70ms both;
+}
+/* 四季低语：一句随季节换的小字，宋体、微金、弱存在感——
+   它不解释功能，只负责让首屏有一点「人写的」气息 */
+.hero-whisper {
+  margin: -6px 0 14px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  color: rgba(240, 194, 123, 0.78);
+  animation: mx-fade-up 520ms var(--ease-decelerate) 100ms both;
 }
 .hero-slogan {
   margin: 0 0 30px;

@@ -28,8 +28,14 @@
     <meta name="application-name" content="乡土青行" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <!-- Hero 背景图优先加载（首屏大图，LCP 资源） -->
-    <link rel="preload" as="image" href="/content/gallery/g10.jpg" />
+    <!-- Hero 背景图优先加载（首屏大图，LCP 资源）。imagesrcset 对齐 CSS 里的 image-set：
+         手机 1x 拿 800w，桌面 2x 拿 1600w，别让预加载和实际请求各下一份 -->
+    <link
+      rel="preload"
+      as="image"
+      imagesrcset="/content/gallery/hero-800w.webp 1x, /content/gallery/hero-1600w.webp 2x"
+      imagesizes="100vw"
+    />
     <style>
       /* ==========================================================================
          开屏启动动画「点亮乡土」
