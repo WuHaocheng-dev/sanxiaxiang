@@ -152,12 +152,17 @@ function validate() {
 
 async function submit() {
   submitError.value = ''
-  // v1.7.0：需求发布同样只要「登录 + 有昵称」。需求本来就带核实流程
-  // （verify_status=pending → 值班同学电话核实），不需要再用认证挡一道。
-  if (!auth.canPost) {
-    submitError.value = auth.profileIncomplete
-      ? '先花 10 秒填个昵称，就能发布需求'
-      : '需要先登录才能发布需求，填好的内容还在本页'
+  // v1.9.0：发布需求与建队同档 —— 需求会挂到村/单位名下、会被队伍认领，
+  // 是「代表学校对外」的动作，必须先把学生身份证掉。发帖不受影响。
+  if (!auth.canPublishDemand) {
+    if (!auth.isAuthed) {
+      submitError.value = '需要先登录才能发布需求，填好的内容还在本页'
+    } else if (auth.profileIncomplete) {
+      submitError.value = '先花 10 秒补上昵称和学校'
+    } else {
+      submitError.value = '发布需求需要先完成认证：有学校邮箱 30 秒，没有就交学生证'
+      router.push({ path: '/verify', query: { redirect: '/demands/new' } })
+    }
     return
   }
   if (!validate()) {
@@ -210,7 +215,8 @@ const typeInfo = (v) => typeMeta(v)
       v-if="auth.isAuthed && !auth.isVerified"
       action="发布需求"
       :pending="auth.profile?.verifyStatus === 'pending'"
-      :need-profile="!auth.canPost"
+      :need-profile="auth.profileIncomplete"
+      required
     />
 
     <!-- 成功态：明确告诉发布方「下一步会发生什么」，而不是只说"已提交" -->
@@ -506,7 +512,7 @@ const typeInfo = (v) => typeMeta(v)
           发布免费。平台只做撮合，不代收任何费用、不介入双方约定。
         </p>
         <button class="btn submit-btn" :disabled="submitting" data-test="demand-submit" @click="submit">
-          {{ submitting ? '发布中…' : '发布需求' }}
+          {{ submitting ? '发布中…' : (auth.canPublishDemand ? '发布需求' : '去认证后发布') }}
         </button>
       </div>
     </template>

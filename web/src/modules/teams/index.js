@@ -32,7 +32,7 @@ export default {
       path: '/teams/new',
       name: 'team-create',
       component: () => import('./TeamCreateView.vue'),
-      meta: { title: '创建队伍', requiresAuth: true }
+      meta: { title: '创建队伍', requiresAuth: true, noFab: true }
     },
     {
       path: '/teams/:id',

@@ -90,6 +90,72 @@ export default {
   },
 
   /**
+   * 发送学校邮箱验证码。
+   *
+   * 为什么走 Pages Function 而不是直接调 RPC：
+   * 码的证明力来自「只有能登录该邮箱的人才收得到」，所以明文码不能经过前端。
+   * 服务端生成 → 库里只存 hash → 直接发信，前端全程看不到码。
+   *
+   * @returns {Promise<{ok:boolean, reason?:string, masked?:string, ttl?:number}>}
+   */
+  async sendSchoolEmailCode(email) {
+    const addr = String(email || '').trim().toLowerCase()
+    if (!isRemoteMode || !supabase) {
+      return { ok: false, reason: 'demo' }
+    }
+    const { data: sess } = await supabase.auth.getSession()
+    const token = sess?.session?.access_token
+    if (!token) return { ok: false, reason: 'auth' }
+
+    try {
+      const r = await fetch('/api/school-email', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ email: addr })
+      })
+      const data = await r.json().catch(() => null)
+      if (!data) return { ok: false, reason: 'server' }
+      return data
+    } catch {
+      return { ok: false, reason: 'network' }
+    }
+  },
+
+  /** 回填 6 位码；校验通过即自动认证，不需要人工审核 */
+  async confirmSchoolEmailCode(email, code) {
+    if (!isRemoteMode || !supabase) return { ok: false, reason: 'demo' }
+    const { data, error } = await supabase.rpc('confirm_school_email_code', {
+      p_email: String(email || '').trim().toLowerCase(),
+      p_code: String(code || '').trim()
+    })
+    if (error) return { ok: false, reason: 'server', message: error.message }
+    return data || { ok: false, reason: 'server' }
+  },
+
+  /** 邮箱验证通道是否已配置（决定页面显示「邮箱秒过」还是直接引导人工） */
+  async mailChannelReady() {
+    if (!isRemoteMode) return false
+    try {
+      const r = await fetch('/api/school-email')
+      const data = await r.json().catch(() => null)
+      return Boolean(data?.configured)
+    } catch {
+      return false
+    }
+  },
+
+  /** 已绑定的学校邮箱（打码返回，前端不拿完整地址） */
+  async mySchoolEmail() {
+    if (!isRemoteMode || !supabase) return {}
+    const { data, error } = await supabase.rpc('my_school_email')
+    if (error) return {}
+    return data || {}
+  },
+
+  /**
    * 上传学生证/校园卡照片到**私有桶**。
    * 路径第一段必须是自己的 uid —— 存储策略按这段做归属校验，
    * 也是 verify_submit 里拒绝他人路径的依据。

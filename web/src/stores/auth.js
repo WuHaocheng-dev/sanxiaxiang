@@ -40,16 +40,25 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /**
-     * 建队的准入：认证 或 资料完整（昵称 + 学校）。
-     * 建队影响面更大（占学校名、对外招募），门槛比发帖高一点点。
+     * 建队 / 发布需求的准入：必须已认证。
+     *
+     * 与 canPost 的区别是本轮刻意做出来的（v1.9.0）：
+     *   发帖 → 谁都能写，靠额度（未认证 3 条/天）和举报兜底，内容量大是好事；
+     *   建队/发需求 → 代表学校对外招募、约村委，影响面大，必须先把「你是这个学校的学生」证掉。
+     * 后端的 can_write('team'/'demand') 是同一套判定，前端这里只是提前把话说清楚，
+     * 免得用户填完一屏表单才被 RLS 拒掉。
      */
     canCreateTeam: (s) => {
       if (!s.user) return false
       if (!isRemoteMode) return true
-      if (s.profile?.verifyStatus === 'verified') return true
-      return Boolean(
-        String(s.profile?.nickname || '').trim() && String(s.profile?.school || '').trim()
-      )
+      return s.profile?.verifyStatus === 'verified'
+    },
+
+    /** 发布需求：同建队，代表学校对外 */
+    canPublishDemand: (s) => {
+      if (!s.user) return false
+      if (!isRemoteMode) return true
+      return s.profile?.verifyStatus === 'verified'
     },
 
     /** 资料是否还没填完整（引导去 onboarding / 编辑资料） */

@@ -92,11 +92,16 @@ function validate() {
 
 async function submit() {
   submitError.value = ''
-  // v1.7.0：建队门槛改为「认证 或 资料完整」。数据库层同步放宽到 can_write('team')，
-  // 这里只负责在资料不全时把人引到补全页，而不是甩一句「需要实名认证」。
+  // v1.9.0：建队收回认证后面（代表学校对外招募，影响面比发帖大）。
+  // 资料不全先补资料，资料齐了但没认证就去认证 —— 两条路别混，否则用户跑去补资料还是建不了。
   if (!auth.canCreateTeam) {
-    submitError.value = '填好昵称和学校就能建队，内容还在本页'
-    router.push({ path: '/onboarding', query: { redirect: '/teams/new' } })
+    if (auth.profileIncomplete) {
+      submitError.value = '先补上昵称和学校，再回来建队'
+      router.push({ path: '/onboarding', query: { redirect: '/teams/new' } })
+    } else {
+      submitError.value = '建队需要先完成认证：有学校邮箱 30 秒，没有就交学生证'
+      router.push({ path: '/verify', query: { redirect: '/teams/new' } })
+    }
     return
   }
   if (!validate()) return
@@ -139,7 +144,8 @@ async function submit() {
       v-if="auth.isAuthed && !auth.isVerified"
       action="建队"
       :pending="auth.profile?.verifyStatus === 'pending'"
-      :need-profile="!auth.canCreateTeam"
+      :need-profile="auth.profileIncomplete"
+      required
     />
 
     <p v-if="submitError" class="err-bar"><AlertTriangle :size="15" />{{ submitError }}</p>
@@ -270,8 +276,9 @@ async function submit() {
         <p>建队后你会自动成为<b>队长</b>。在队伍页可以复制邀请链接、把队员设为副队长或移出队伍。</p>
       </div>
 
-      <button class="btn-submit" :disabled="!canSubmit" @click="submit">
-        {{ submitting ? '正在创建…' : '创建队伍' }}
+      <!-- 没认证时按钮照样能点：点了直接去认证页，而不是让人对着灰按钮发呆 -->
+      <button class="btn-submit" :disabled="auth.canCreateTeam && !canSubmit" @click="submit">
+        {{ submitting ? '正在创建…' : (auth.canCreateTeam ? '创建队伍' : '去认证后建队') }}
       </button>
       <p class="foot-note"><MapPin :size="13" /> 省份只用于组队大厅的地区筛选，不会显示你的精确位置。</p>
     </section>

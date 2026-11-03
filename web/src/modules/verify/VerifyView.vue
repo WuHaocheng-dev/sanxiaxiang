@@ -12,17 +12,25 @@
  *  3. 材料绝不进公开表——profiles 是公开可读的，证件照只进私有桶 + 申请单
  */
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import {
   ArrowLeft, ShieldCheck, BadgeCheck, Clock3, XCircle, Upload,
-  Loader2, Info, Trash2, LogIn
+  Loader2, Info, Trash2, LogIn, MailCheck
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import { useAuthStore } from '../../stores/auth.js'
 import bus from '../../utils/bus.js'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
+
+// 从建队/发需求页被引过来的，认证完要能自己走回去，否则用户得重新找一遍入口
+const redirectTo = computed(() =>
+  typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+    ? route.query.redirect
+    : ''
+)
 
 const loading = ref(true)
 const state = ref({ status: 'none', level: 'l1', request: null })
@@ -164,6 +172,101 @@ async function submit() {
 function goLogin() {
   router.push({ path: '/login', query: { redirect: '/verify' } })
 }
+
+/* ---------------- 学校邮箱秒过 ----------------
+   为什么放在人工表单前面：这条路 30 秒能走完，人工审核要等 1 天。
+   先给最快的路，没邮箱的再往下填学生证。 */
+const mailStep = ref('input')      // input | code
+const mailEmail = ref('')
+const mailCode = ref('')
+const mailMasked = ref('')
+const mailSending = ref(false)
+const mailError = ref('')
+const mailReady = ref(false)       // 发信通道是否已配置
+const mailProbing = ref(true)
+
+const MAIL_REASON = {
+  'bad-domain': '只支持学校邮箱（@ 后面是 xx.edu.cn）。没有学校邮箱的话，用下面的学生证认证。',
+  'too-frequent': '刚发过一封，10 分钟后再试。',
+  'daily-limit': '今天的发送次数用完了，明天再来，或者用下面的学生证认证。',
+  'email-taken': '这个邮箱已经绑定到另一个账号了。一个邮箱只能认证一个账号。',
+  'already-verified': '这个邮箱已经验证过了。',
+  'mail-not-configured': '邮箱验证通道还没开通，请用下面的学生证认证。',
+  'ip-limit': '请求太频繁了，过一会儿再试。',
+  auth: '登录状态已失效，请重新登录。',
+  network: '网络不太好，稍后重试。',
+  server: '服务端出错了，稍后重试，或者改用学生证认证。'
+}
+
+onMounted(async () => {
+  mailReady.value = await api.mailChannelReady()
+  mailProbing.value = false
+})
+
+async function sendMailCode() {
+  mailError.value = ''
+  const addr = mailEmail.value.trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) {
+    mailError.value = '邮箱格式不对，检查一下有没有漏掉 @'
+    return
+  }
+  mailSending.value = true
+  try {
+    const res = await api.sendSchoolEmailCode(addr)
+    if (!res.ok) {
+      if (res.reason === 'mail-not-configured') { mailReady.value = false; return }
+      mailError.value = MAIL_REASON[res.reason] || '发送失败，稍后重试'
+      return
+    }
+    mailMasked.value = res.masked || addr
+    mailStep.value = 'code'
+    mailCode.value = ''
+  } catch {
+    mailError.value = '发送失败，检查网络后重试'
+  } finally {
+    mailSending.value = false
+  }
+}
+
+async function confirmMailCode() {
+  mailError.value = ''
+  const code = mailCode.value.trim()
+  if (!/^\d{6}$/.test(code)) {
+    mailError.value = '请输入 6 位数字验证码'
+    return
+  }
+  mailSending.value = true
+  try {
+    const res = await api.confirmSchoolEmailCode(mailEmail.value, code)
+    if (!res.ok) {
+      if (res.reason === 'wrong-code') {
+        mailError.value = res.left != null
+          ? `验证码不对，还能再试 ${res.left} 次`
+          : '验证码不对'
+        return
+      }
+      mailError.value = MAIL_REASON[res.reason] || '验证失败，稍后重试'
+      return
+    }
+    bus.emit('notify', '学校邮箱验证通过，已完成认证')
+    await auth.fetchProfile()
+    state.value = await api.fetchMyStatus()
+    // 是被建队/发需求页引过来的，就送他回去——30 秒认证，不该再让他自己找路
+    if (redirectTo.value) {
+      setTimeout(() => router.replace(redirectTo.value), 1000)
+    }
+  } catch {
+    mailError.value = '验证失败，稍后重试'
+  } finally {
+    mailSending.value = false
+  }
+}
+
+function resetMail() {
+  mailStep.value = 'input'
+  mailCode.value = ''
+  mailError.value = ''
+}
 </script>
 
 <template>
@@ -174,7 +277,10 @@ function goLogin() {
 
     <header class="head">
       <h1 class="page-title">身份认证</h1>
-      <p class="page-sub">通过后可以发帖、建队、发布需求。材料只用于核实在校身份。</p>
+      <p class="page-sub">
+        认证后可以建队、发布需求、认领需求。发帖和回帖不需要认证，直接发就行。
+        材料只用于核实在校身份。
+      </p>
     </header>
 
     <div v-if="loading" class="state-box">
@@ -233,6 +339,76 @@ function goLogin() {
             <p v-else>材料无法核实。补充清晰的学生证照片或正确学号后再提交一次。</p>
           </div>
         </div>
+
+        <!-- 学校邮箱秒过：30 秒走完，不用等人工。放在人工表单前面是有意的——
+             先给最快的路，没邮箱的再往下填学生证。
+             发信通道没开通时不隐藏这张卡，而是明说「还没开通、先用学生证」——
+             静默消失会让人以为这个功能不存在。 -->
+        <section class="card mail-card" :class="{ 'mc-off-state': !mailReady && !mailProbing }">
+          <div class="mc-head">
+            <span class="mc-ic"><MailCheck :size="18" /></span>
+            <div>
+              <b>用学校邮箱认证</b>
+              <p>发一个 6 位码到你学校邮箱，填回来就通过，不用等人工审核。</p>
+            </div>
+          </div>
+
+          <p v-if="mailProbing" class="mc-pending"><Loader2 :size="14" class="spin" />正在检查通道…</p>
+
+          <p v-else-if="!mailReady" class="mc-off-note">
+            这条通道还没开通（需要配置发信服务）。先用下面的学生证认证，一样是 1 个工作日内出结果。
+          </p>
+
+          <template v-else-if="mailStep === 'input'">
+            <label class="field">
+              <span class="label">学校邮箱</span>
+              <input
+                v-model="mailEmail"
+                type="email"
+                inputmode="email"
+                maxlength="80"
+                placeholder="name@xx.edu.cn"
+                @keyup.enter="sendMailCode"
+              />
+              <small class="hint">
+                只支持 @xx.edu.cn 学校邮箱。这个邮箱不会用于登录，也不会展示给别人，其他人只看到你的学校名。
+              </small>
+            </label>
+            <button class="btn-primary mc-btn" :disabled="mailSending || mailProbing" @click="sendMailCode">
+              <Loader2 v-if="mailSending" :size="15" class="spin" />
+              {{ mailProbing ? '检查通道…' : '发送验证码' }}
+            </button>
+          </template>
+
+          <template v-else>
+            <p class="mc-sent">验证码已发到 <b>{{ mailMasked }}</b>，15 分钟内有效。</p>
+            <label class="field">
+              <span class="label">6 位验证码</span>
+              <input
+                v-model="mailCode"
+                class="code-input"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                placeholder="000000"
+                @keyup.enter="confirmMailCode"
+              />
+            </label>
+            <div class="mc-actions">
+              <button class="btn-primary" :disabled="mailSending" @click="confirmMailCode">
+                <Loader2 v-if="mailSending" :size="15" class="spin" />确认
+              </button>
+              <button class="btn-ghost" :disabled="mailSending" @click="resetMail">换个邮箱</button>
+            </div>
+            <p class="mc-tip">
+              没收到？翻一下垃圾邮件。发件人是平台，不是学校。
+            </p>
+          </template>
+
+          <p v-if="mailError" class="mc-err">{{ mailError }}</p>
+        </section>
+
+        <p v-if="mailReady" class="or-line"><span>没有学校邮箱？用学生证认证</span></p>
 
         <section class="card block">
           <h2 class="block-title">在校信息</h2>
@@ -398,6 +574,58 @@ function goLogin() {
 }
 .reject-bar b { display: block; font-size: 14px; margin-bottom: 3px; }
 .reject-bar p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--c-red); opacity: .9; }
+
+/* —— 学校邮箱秒过 —— */
+.mail-card { padding: 18px; border-color: rgba(46, 90, 67, .28); background: rgba(46, 90, 67, .045); }
+.mc-head { display: flex; gap: 11px; align-items: flex-start; margin-bottom: 14px; }
+.mc-ic {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+  border-radius: 10px; background: var(--c-card); color: var(--c-green);
+  border: 1px solid rgba(46, 90, 67, .22);
+}
+.mc-head b { display: block; font-size: 15.5px; margin-bottom: 3px; }
+.mc-head p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--c-text-soft); }
+.mail-card .field { margin-bottom: 12px; }
+.mc-btn { width: 100%; }
+.mc-sent { margin: 0 0 12px; font-size: 13.5px; color: var(--c-text-soft); line-height: 1.7; }
+.mc-sent b { color: var(--c-text); font-weight: 600; }
+.code-input {
+  letter-spacing: .5em; font-size: 20px; text-align: center;
+  font-variant-numeric: tabular-nums; font-weight: 600;
+}
+.mc-actions { display: flex; gap: 10px; }
+.mc-actions .btn-primary { flex: 1; }
+.mc-actions .btn-ghost {
+  flex: none; padding: 0 16px; height: 44px; border-radius: 10px;
+  border: 1px solid var(--c-line); background: var(--c-card);
+  color: var(--c-text); font-size: 14px; cursor: pointer;
+}
+.mc-tip { margin: 10px 0 0; font-size: 12px; color: var(--c-text-mute); }
+.mc-pending {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0; font-size: 12.5px; color: var(--c-text-mute);
+}
+/* 通道未开通：整卡降饱和，一眼看出"这条路现在走不了"，但仍然在页面上 */
+.mc-off-state { background: var(--c-fill, rgba(0, 0, 0, .02)); border-color: var(--c-line); }
+.mc-off-state .mc-ic { color: var(--c-text-mute); border-color: var(--c-line); }
+.mc-off-note {
+  margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--c-text-soft);
+  background: var(--c-card); border: 1px dashed var(--c-line);
+  border-radius: 9px; padding: 10px 12px;
+}
+.mc-err {
+  margin: 12px 0 0; font-size: 12.5px; line-height: 1.65;
+  color: var(--c-red); background: var(--c-red-soft);
+  border-radius: 9px; padding: 9px 11px;
+}
+.or-line {
+  display: flex; align-items: center; gap: 12px;
+  margin: 20px 0 14px; font-size: 12px; color: var(--c-text-mute);
+}
+.or-line::before, .or-line::after {
+  content: ''; flex: 1; height: 1px; background: var(--c-line);
+}
+.or-line span { flex: none; }
 
 .field { display: block; margin-bottom: 14px; }
 .label { display: block; font-size: 13px; color: var(--c-text-soft); margin-bottom: 6px; }
