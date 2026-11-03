@@ -179,9 +179,9 @@ const toneClass = (s) => `mt-${matchTone(s)}`
   <div class="container page">
     <div class="page-head">
       <div>
-        <h1 class="page-title">乡约计划</h1>
+        <h1 class="page-title">乡约</h1>
         <p class="page-sub">
-          村里要办什么事、缺什么样的人、吃住怎么安排——需求方写清楚，队伍看清楚再决定接不接。
+          村里发榜，队伍揭榜——要办什么事、缺什么人、吃住怎么安排，写清楚，看清楚，再接。
         </p>
       </div>
       <div class="head-side">

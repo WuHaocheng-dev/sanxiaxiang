@@ -16,7 +16,7 @@ export default {
       path: '/demands',
       name: 'demands',
       component: () => import('./DemandsListView.vue'),
-      meta: { title: '乡约计划' }
+      meta: { title: '乡约' }
     },
     // 放在 :id 之前：静态段优先匹配，避免 /demands/new 被当成详情 id
     {

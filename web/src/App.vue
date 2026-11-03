@@ -17,30 +17,32 @@ import api from './services/api.js'
 import bus from './utils/bus.js'
 import haptics from './utils/haptics.js'
 import {
-  Home, FolderOpen, MessagesSquare, Images, User,
-  ArrowUp, Users, LayoutDashboard, Bot, Wrench,
-  Plus, Search, Bell, PenLine, NotebookText, Newspaper, MapPin, X, ClipboardList,
-  MessageCircle, Menu, Compass
+  FolderOpen, Images,
+  ArrowUp, LayoutDashboard, Bot, Wrench,
+  Plus, Search, Bell, PenLine, NotebookText, Newspaper, X, ClipboardList,
+  MessageCircle, Menu
 } from 'lucide-vue-next'
 
 // 主导航：5 个。判据不是"哪个模块开发得早"，而是"学生进来最常要去哪"。
 // 实践档案是三下乡最核心的资产（别人怎么做成的），组队是最高频的诉求，
 // 这两块此前一个没入口、一个被标成"筹备中"，属于信息架构错误，不是取舍问题。
+// 图标用自绘乡土线稿（fieldIcons.js）——导航是平台的脸面，lucide 的通用语讲不出乡土。
+import { VillageHome, ArchiveBook, TeamFlags, VillageBoard, LetterPost, SealMe, FieldCompass } from './components/ui/fieldIcons.js'
 const TAB_DEFS = [
-  { id: 'home', label: '首页', icon: Home, path: '/' },
-  { id: 'practices', label: '实践档案', icon: NotebookText, path: '/practices' },
-  { id: 'teams', label: '组队大厅', icon: Users, path: '/teams' },
+  { id: 'home', label: '首页', icon: VillageHome, path: '/' },
+  { id: 'practices', label: '实践档案', icon: ArchiveBook, path: '/practices' },
+  { id: 'teams', label: '组队大厅', icon: TeamFlags, path: '/teams' },
   // 需求对接放在一级：这里是「村有需求、队有缺口」的唯一撮合口，
   // 也是本平台区别于普通校园论坛的地方——藏进"更多"就等于没有。
-  { id: 'demands', label: '乡约计划', icon: MapPin, path: '/demands' },
-  { id: 'forum', label: '交流社区', icon: MessagesSquare, path: '/forum' },
-  { id: 'profile', label: '我的', short: '我的', icon: User, path: '/profile' }
+  { id: 'demands', label: '乡约', icon: VillageBoard, path: '/demands' },
+  { id: 'forum', label: '交流社区', icon: LetterPost, path: '/forum' },
+  { id: 'profile', label: '我的', short: '我的', icon: SealMe, path: '/profile' }
 ]
 // 「更多」里的模块同样是完整功能，正常可点。
 // 早前这里叫「筹备中」并灰显，但组队/大屏/资料库/AI 四个模块其实都实现并测过了——
 // 把做完的东西说成没做完，比不做更伤信任。
 const MORE_DEFS = [
-  { id: 'guide', label: '立项指南', icon: Compass, path: '/guide' },
+  { id: 'guide', label: '立项指南', icon: FieldCompass, path: '/guide' },
   { id: 'articles', label: '实践动态', icon: Newspaper, path: '/articles' },
   { id: 'gallery', label: '成果展厅', icon: Images, path: '/gallery' },
   { id: 'dashboard', label: '数据大屏', icon: LayoutDashboard, path: '/dashboard' },
@@ -366,17 +368,23 @@ function goPublish(path) {
 
     <footer class="footer">
       <div class="container footer-inner">
-        <p class="footer-slogan">
-          公益定位 · 零成本试点：本平台为大学生社会实践公益交流项目，不向参与者收取任何费用。
+        <div class="foot-mark" aria-hidden="true">
+          <span class="foot-seal">乡</span>
+          <span class="foot-brand">乡土青行</span>
+        </div>
+        <p class="foot-line">
+          全国大学生三下乡实践交流平台 · 公益项目，不向学生与乡村收取任何费用
         </p>
-        <p class="footer-note">
-          平台内容由用户实践团队提交，经志愿者初审后展示；如内容有误或涉及权益，请联系运营团队删除更正。
+        <p class="foot-line muted">
+          内容由实践团队提交、志愿者初审后展示，如有差错将更正删除
         </p>
-        <p class="footer-links">
+        <p class="foot-links">
           <router-link to="/privacy">隐私政策</router-link>
+          <i aria-hidden="true">·</i>
           <router-link to="/agreement">用户协议</router-link>
+          <i aria-hidden="true">·</i>
+          <span>© 2026</span>
         </p>
-        <p class="footer-copy">© 2026 乡土青行 · 全国大学生三下乡实践交流平台</p>
       </div>
     </footer>
 
@@ -543,23 +551,39 @@ function goPublish(path) {
   display: flex; align-items: center; justify-content: center;
 }
 
+/* 页脚：安静的「纸尾」，不再是整块绿底。
+   收尾要像一页纸的末行——浅底、细线、小字、一枚小印，读完内容自然落到这里，
+   不抢戏也不压迫。合规信息（公益、免费、初审）保留但降为一行小字。 */
 .footer {
-  background: var(--c-green);
-  color: #F3EFE8;
+  background: var(--c-card);
+  border-top: 1px solid var(--c-line);
+  color: var(--ink-3);
   margin-top: 48px;
-  padding: 24px 0 calc(24px + env(safe-area-inset-bottom));
-  font-size: 13px;
+  padding: 28px 0 calc(28px + env(safe-area-inset-bottom));
+  font-size: 12.5px;
 }
 /* 移动端底部有固定 Tab 栏，部分页面还有固定操作条（队伍详情、需求详情）。
    页脚是文档最后一屏，不留出这段高度就会被压在固定栏下面，永远读不到。 */
 @media (max-width: 1023px) {
-  .footer { padding-bottom: calc(24px + env(safe-area-inset-bottom) + 76px); }
+  .footer { padding-bottom: calc(28px + env(safe-area-inset-bottom) + 76px); }
 }
-.footer-slogan { font-weight: 600; margin: 0 0 8px; }
-.footer-note { margin: 0 0 8px; opacity: 0.85; }
-.footer-links { display: flex; gap: 16px; margin: 0 0 8px; }
-.footer-links a { color: #F3EFE8; text-decoration: underline; }
-.footer-copy { margin: 0; opacity: 0.7; }
+.foot-mark { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.foot-seal {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px;
+  background: var(--c-red); color: #FAF7F2;
+  border-radius: 5px;
+  font-family: var(--font-serif, 'SX Serif', serif);
+  font-size: 14px; font-weight: 600;
+  transform: rotate(-3deg);
+}
+.foot-brand { font-family: var(--font-serif, 'SX Serif', serif); font-size: 14px; font-weight: 600; color: var(--ink-1); letter-spacing: 0.08em; }
+.foot-line { margin: 0 0 5px; }
+.foot-line.muted { opacity: 0.72; }
+.foot-links { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; opacity: 0.85; }
+.foot-links i { font-style: normal; opacity: 0.5; }
+.foot-links a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--c-line); }
+.foot-links a:hover { color: var(--c-red); text-decoration-color: var(--c-red); }
 
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }

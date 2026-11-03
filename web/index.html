@@ -46,16 +46,17 @@
     </script>
     <style>
       /* ==========================================================================
-         开屏启动动画「点亮乡土」
+         开屏启动动画「纸上乡土」
          --------------------------------------------------------------------------
-         五段叙事，全程纯 CSS 时序（不依赖 JS，脚本挂了也能完整播完）：
-           ① 0.00s  深红幕布铺开 + 暖光在中央亮起
+         六段叙事，全程纯 CSS 时序（不依赖 JS，脚本挂了也能完整播完）：
+           ① 0.00s  宣纸铺开 + 暖光在中央亮起
            ② 0.12s  远山轮廓自左向右「描」出来（stroke-dashoffset 生长）
            ③ 0.42s  三级梯田依次落笔 —— 对应实践三阶段：筹备 / 在地 / 复盘
-           ④ 0.78s  幼苗破土 + 六点萤火自下而上飘升、忽明忽暗
-           ⑤ 1.00s  字标逐字升起、光带横扫一遍，副标语最后浮现
-         退场用「幕布上提」而不是淡出：整屏向上推出，同时露出下层内容，
-         用户感知是「揭开」，而不是「消失了」。
+           ④ 0.78s  幼苗破土（全片唯一的一抹青）+ 六点萤火飘升、忽明忽暗
+           ⑤ 1.00s  字标逐字升起、金光横扫一遍，副标语最后浮现
+           ⑥ 1.66s  一方「乡」字红印落款，轻轻回弹，涟漪散开
+         退场用「纸面上提」而不是淡出：整屏向上推出，同时露出下层内容，
+         用户感知是「揭开」，而不是「消失了」；纸底与应用同材质，衔接不换色。
 
          为什么内联：这是首帧内容，不能等 CSS bundle；因此颜色全部写字面值，
          不引用 theme.css 的变量（那时还没加载）。
@@ -66,8 +67,10 @@
         inset: 0;
         z-index: 500;
         overflow: hidden;
-        background: radial-gradient(120% 100% at 50% 0%, #D4193A 0%, #C8102E 46%, #8F0A1F 100%);
-        color: #FAF7F2;
+        /* 2026-11-03 视觉重做：红幕布 → 宣纸。应用内是纸感主题，
+           开屏到首页原来隔着一次「红→纸」的剧烈换色，现在首尾同材质，落进应用像翻过一页纸。 */
+        background: radial-gradient(120% 100% at 50% 0%, #FAF6ED 0%, #F4EEE1 55%, #EAE1CE 100%);
+        color: #2E2A24;
         pointer-events: none;
         will-change: transform;
         /* 退场：向上推出 + 轻微放大，ease-in 加速离开 */
@@ -79,7 +82,7 @@
         opacity: 0.85;
       }
 
-      /* 缓慢呼吸的暖光斑：让静止的幕布不死板 */
+      /* 缓慢呼吸的暖光斑：让静止的纸面不死板 */
       #boot-splash::before {
         content: '';
         position: absolute;
@@ -88,15 +91,15 @@
         width: 150vmax;
         height: 150vmax;
         margin: -75vmax 0 0 -75vmax;
-        background: radial-gradient(circle, rgba(232, 163, 61, 0.2) 0%, rgba(232, 163, 61, 0) 58%);
+        background: radial-gradient(circle, rgba(214, 158, 64, 0.16) 0%, rgba(214, 158, 64, 0) 58%);
         animation: sp-aura 6s cubic-bezier(0.2, 0, 0, 1) 200ms both;
       }
-      /* 四周压暗，把注意力收到中央 */
+      /* 纸缘微微压暖：像阳光落在纸的四角，中心留白给画面 */
       #boot-splash::after {
         content: '';
         position: absolute;
         inset: 0;
-        background: radial-gradient(100% 70% at 50% 44%, rgba(0, 0, 0, 0) 40%, rgba(90, 4, 16, 0.42) 100%);
+        background: radial-gradient(100% 70% at 50% 44%, rgba(0, 0, 0, 0) 42%, rgba(96, 74, 40, 0.13) 100%);
       }
 
       .sp-stage {
@@ -114,16 +117,16 @@
         width: 186px;
         height: 186px;
         overflow: visible;
-        filter: drop-shadow(0 10px 24px rgba(120, 4, 20, 0.35));
+        filter: drop-shadow(0 10px 20px rgba(112, 90, 52, 0.18));
       }
       .sp-halo {
         transform-origin: 100px 86px;
         animation: sp-halo-in 900ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
       }
-      /* 山峦：先描线 */
+      /* 山峦：淡墨描线（纸上画出来的感觉，不再用白线条） */
       .sp-ridge {
         fill: none;
-        stroke: #FAF7F2;
+        stroke: #3A362F;
         stroke-width: 1.7;
         stroke-linecap: round;
         stroke-linejoin: round;
@@ -133,7 +136,7 @@
       }
       .sp-ridge.sp-r2 {
         stroke-width: 1.3;
-        stroke-opacity: 0.5;
+        stroke-opacity: 0.4;
         stroke-dasharray: 160;
         stroke-dashoffset: 160;
         animation-delay: 220ms;
@@ -142,18 +145,19 @@
       /* 梯田：三条横线依次拉出，宽度递减 */
       .sp-ter {
         fill: none;
-        stroke: #FAF7F2;
+        stroke: #3A362F;
         stroke-width: 3;
         stroke-linecap: round;
         stroke-dasharray: 100;
         stroke-dashoffset: 100;
-        opacity: 0.92;
+        opacity: 0.88;
         animation: sp-draw 560ms cubic-bezier(0.05, 0.7, 0.1, 1) forwards;
       }
       .sp-ter:nth-child(1) { animation-delay: 420ms; }
-      .sp-ter:nth-child(2) { animation-delay: 520ms; opacity: 0.76; }
-      .sp-ter:nth-child(3) { animation-delay: 610ms; opacity: 0.58; }
+      .sp-ter:nth-child(2) { animation-delay: 520ms; opacity: 0.66; }
+      .sp-ter:nth-child(3) { animation-delay: 610ms; opacity: 0.46; }
 
+      /* 幼苗：纸上一抹青，是全片唯一的绿——「乡土青行」的青。 */
       .sp-sprout,
       .sp-leaf {
         opacity: 0;
@@ -161,13 +165,13 @@
       }
       .sp-sprout {
         fill: none;
-        stroke: #FAF7F2;
+        stroke: #3A362F;
         stroke-width: 1.7;
         stroke-linecap: round;
         transform-origin: 100px 122px;
       }
-      .sp-leaf { fill: #FAF7F2; transform-origin: 100px 118px; }
-      .sp-leaf.sp-l2 { fill-opacity: 0.76; animation-delay: 860ms; }
+      .sp-leaf { fill: #4E7A57; transform-origin: 100px 118px; }
+      .sp-leaf.sp-l2 { fill-opacity: 0.72; animation-delay: 860ms; }
 
       /* 萤火：从下往上飘，边走边明灭 */
       .sp-flies {
@@ -186,8 +190,8 @@
         width: var(--r, 4px);
         height: var(--r, 4px);
         border-radius: 50%;
-        background: #FFD98A;
-        box-shadow: 0 0 12px 4px rgba(232, 163, 61, 0.6);
+        background: #D9A441;
+        box-shadow: 0 0 10px 3px rgba(214, 158, 64, 0.5);
         opacity: 0;
         animation: sp-fly var(--t, 3.4s) cubic-bezier(0.4, 0, 0.6, 1) var(--d, 0s) infinite;
       }
@@ -214,9 +218,12 @@
         font-weight: 600;
         letter-spacing: 0.14em;
         text-indent: 0.14em;
-        overflow: hidden;
+        overflow: visible;
         padding: 0 4px;
       }
+      /* 字的升起要被遮在框内（否则能看到字从下面钻出来），
+         所以把 overflow:hidden 下放到包字的这层，h1 本身留给红印放量。 */
+      .sp-chars { display: inline-flex; gap: 0.04em; overflow: hidden; padding: 0 2px; }
       .sp-wordmark span {
         display: inline-block;
         opacity: 0;
@@ -224,20 +231,49 @@
         animation: sp-char 620ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
       }
       .sp-wordmark .sp-dot {
-        color: #E8A33D;
+        color: #D9A441;
         font-weight: 700;
         margin: 0 1px;
       }
-      /* 光带横扫：只在字标范围内，避免整屏泛白。
-         宽度与亮度都刻意压得很低 —— 静态帧里它必须"几乎看不见"，只在运动中可感。 */
-      .sp-wordmark::after {
+      /* 落印：字写完，盖一方「乡」字红印——像一封信落款。
+         先高高抬起、再压下去，落定时轻微回弹，随即一圈淡红涟漪散开。 */
+      .sp-seal {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 0.94em;
+        height: 0.94em;
+        margin-left: 0.3em;
+        align-self: center;
+        background: #C8102E;
+        color: #FAF6ED;
+        border-radius: 3px;
+        font-size: 0.6em;
+        font-weight: 600;
+        line-height: 1;
+        opacity: 0;
+        animation: sp-stamp 460ms cubic-bezier(0.2, 1.1, 0.3, 1) 1660ms both;
+      }
+      .sp-seal::after {
         content: '';
         position: absolute;
-        top: 0;
+        inset: -5px;
+        border: 1px solid rgba(200, 16, 46, 0.42);
+        border-radius: 6px;
+        opacity: 0;
+        animation: sp-stamp-ripple 620ms cubic-bezier(0.2, 0, 0.4, 1) 1780ms both;
+      }
+      /* 光带横扫：只在字标范围内，避免整屏泛白。
+         宽度与亮度都刻意压得很低 —— 静态帧里它必须"几乎看不见"，只在运动中可感。 */
+      .sp-wordmark::before {
+        content: '';
+        position: absolute;
+        top: -10%;
         left: -50%;
-        width: 32%;
-        height: 100%;
-        background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.4) 50%, rgba(255, 255, 255, 0) 100%);
+        width: 30%;
+        height: 120%;
+        background: linear-gradient(100deg, rgba(216, 162, 66, 0) 0%, rgba(216, 162, 66, 0.5) 50%, rgba(216, 162, 66, 0) 100%);
         transform: skewX(-18deg);
         animation: sp-sheen 820ms cubic-bezier(0.4, 0, 0.2, 1) 1480ms both;
         pointer-events: none;
@@ -248,7 +284,7 @@
         font-size: 12.5px;
         letter-spacing: 0.22em;
         text-indent: 0.22em;
-        color: rgba(250, 247, 242, 0.66);
+        color: rgba(46, 42, 36, 0.58);
         opacity: 0;
         animation: sp-rise 640ms cubic-bezier(0.05, 0.7, 0.1, 1) 1320ms both;
       }
@@ -272,14 +308,14 @@
         height: 2px;
         border-radius: 2px;
         overflow: hidden;
-        background: rgba(250, 247, 242, 0.16);
+        background: rgba(46, 42, 36, 0.14);
       }
       .sp-track i {
         display: block;
         width: 40%;
         height: 100%;
         border-radius: 2px;
-        background: linear-gradient(90deg, rgba(232, 163, 61, 0) 0%, #E8A33D 50%, rgba(232, 163, 61, 0) 100%);
+        background: linear-gradient(90deg, rgba(200, 16, 46, 0) 0%, #C8102E 50%, rgba(200, 16, 46, 0) 100%);
         animation: sp-sweep 1150ms cubic-bezier(0.2, 0, 0, 1) infinite;
       }
       .sp-hint {
@@ -287,7 +323,7 @@
         font-size: 10.5px;
         letter-spacing: 0.2em;
         text-indent: 0.2em;
-        color: rgba(250, 247, 242, 0.5);
+        color: rgba(46, 42, 36, 0.5);
       }
 
       /* ---------- keyframes ---------- */
@@ -307,6 +343,16 @@
       @keyframes sp-char {
         from { opacity: 0; transform: translate3d(0, 115%, 0); }
         to { opacity: 1; transform: none; }
+      }
+      @keyframes sp-stamp {
+        0% { opacity: 0; transform: rotate(-10deg) scale(1.9); }
+        55% { opacity: 1; transform: rotate(-4deg) scale(0.94); }
+        76% { transform: rotate(-4deg) scale(1.04); }
+        100% { opacity: 1; transform: rotate(-4deg) scale(1); }
+      }
+      @keyframes sp-stamp-ripple {
+        0% { opacity: 0.75; transform: scale(0.9); }
+        100% { opacity: 0; transform: scale(1.7); }
       }
       @keyframes sp-rise {
         from { opacity: 0; transform: translate3d(0, 8px, 0); }
@@ -331,7 +377,7 @@
       /* ---------- 二次进入：本会话内已看过，缩短为快速版 ---------- */
       .splash-fast #boot-splash {
         transition-duration: 380ms;
-        background: #C8102E;
+        background: #F4EEE1;
       }
       .splash-fast #boot-splash::before,
       .splash-fast #boot-splash::after,
@@ -340,6 +386,8 @@
       .splash-fast .sp-scene { display: none; }
       .splash-fast .sp-wordmark span { animation-duration: 240ms; }
       .splash-fast .sp-tagline { animation-delay: 120ms; animation-duration: 240ms; }
+      .splash-fast .sp-seal { animation-delay: 260ms; animation-duration: 240ms; }
+      .splash-fast .sp-seal::after { animation-delay: 320ms; animation-duration: 320ms; }
 
       /* ---------- 减弱动效：保留品牌但去掉运动 ---------- */
       @media (prefers-reduced-motion: reduce) {
@@ -351,7 +399,7 @@
         #boot-splash .sp-leaf,
         #boot-splash .sp-flies i,
         #boot-splash .sp-wordmark span,
-        #boot-splash .sp-wordmark::after,
+        #boot-splash .sp-wordmark::before,
         #boot-splash .sp-tagline,
         #boot-splash .sp-foot {
           animation: none !important;
@@ -359,6 +407,8 @@
           transform: none;
           stroke-dashoffset: 0;
         }
+        #boot-splash .sp-seal { animation: none !important; opacity: 1; transform: rotate(-4deg); }
+        #boot-splash .sp-seal::after { animation: none !important; opacity: 0; }
         #boot-splash .sp-flies { display: none; }
         #boot-splash .sp-track i { animation: none; width: 100%; opacity: 0.5; }
       }
@@ -380,8 +430,8 @@
         <svg class="sp-scene" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
             <radialGradient id="sp-halo-g" cx="0.5" cy="0.5" r="0.5">
-              <stop offset="0" stop-color="#E8A33D" stop-opacity="0.55" />
-              <stop offset="1" stop-color="#E8A33D" stop-opacity="0" />
+              <stop offset="0" stop-color="#D6A040" stop-opacity="0.32" />
+              <stop offset="1" stop-color="#D6A040" stop-opacity="0" />
             </radialGradient>
           </defs>
           <circle class="sp-halo" cx="100" cy="86" r="72" fill="url(#sp-halo-g)" />
@@ -412,8 +462,9 @@
         </div>
 
         <h1 class="sp-wordmark">
-          <span style="animation-delay:1000ms">乡</span><span style="animation-delay:1090ms">土</span><span
-            style="animation-delay:1180ms">青</span><span style="animation-delay:1270ms">行</span>
+          <span class="sp-chars"><span style="animation-delay:1000ms">乡</span><span
+            style="animation-delay:1090ms">土</span><span style="animation-delay:1180ms">青</span><span
+            style="animation-delay:1270ms">行</span></span><span class="sp-seal" aria-hidden="true">乡</span>
         </h1>
         <p class="sp-tagline">让每一次下乡，都被看见</p>
       </div>

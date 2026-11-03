@@ -32,7 +32,7 @@ let timer = null
 const NAV = [
   { group: '导航', label: '首页', to: '/', icon: Home },
   { group: '导航', label: '实践档案', to: '/practices', icon: NotebookText },
-  { group: '导航', label: '乡约计划（需求对接）', to: '/demands', icon: MapPin },
+  { group: '导航', label: '乡约（需求对接）', to: '/demands', icon: MapPin },
   { group: '导航', label: '交流社区', to: '/forum', icon: MessagesSquare },
   { group: '导航', label: '成果展厅', to: '/gallery', icon: Images },
   { group: '导航', label: '我的', to: '/profile', icon: User },

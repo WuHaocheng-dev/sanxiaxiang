@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { NotebookText, MapPin, Users, MessagesSquare, X, GraduationCap, ArrowRight, Compass } from 'lucide-vue-next'
+import { X, GraduationCap, ArrowRight, Compass } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import Skeleton from '../../components/Skeleton.vue'
 import NearbySection from '../../components/ui/NearbySection.vue'
@@ -90,15 +90,17 @@ const heroStyle =
   `background-image: image-set(url('${heroBase}-800w.webp') 1x, url('${heroBase}-1600w.webp') 2x);`
 
 // 四个入口对应平台的四条真实动线，顺序就是学生下乡的实际顺序：
-// 先看别人怎么做（档案）→ 找到要去的地方（需求）→ 凑齐人（组队）→ 遇到问题发帖（社区）
+// 先看别人怎么做（档案）→ 找到要去的地方（乡约）→ 凑齐人（组队）→ 遇到问题发帖（社区）
 // 原先第一格叫"实践档案"却指向 /articles（实践动态），名字和落点对不上。
 // 「立项指南」不放这里：内容列只有 668px，五格会挤成 3+2，改在下面单独一条引导，
 // 位置也更对——它是"还没立项的人"该看到的第一个东西。
+// 图标用自绘乡土线稿（fieldIcons.js），与底部导航同一套——脸面要成套。
+import { ArchiveBook, VillageBoard, TeamFlags, LetterPost } from '../../components/ui/fieldIcons.js'
 const quickEntries = ref([
-  { title: '实践档案', desc: '别人怎么做成的，可复用', path: '/practices', icon: NotebookText },
-  { title: '乡约计划', desc: '村里约队伍，需求墙上见', path: '/demands', icon: MapPin },
-  { title: '组队大厅', desc: '找队友、找队伍、找过来人', path: '/teams', icon: Users },
-  { title: '交流社区', desc: '组队答疑与经验交流', path: '/forum', icon: MessagesSquare }
+  { title: '实践档案', desc: '别人怎么做成的，路数都能搬', path: '/practices', icon: ArchiveBook },
+  { title: '乡约', desc: '村里发榜，等一支队伍来揭', path: '/demands', icon: VillageBoard },
+  { title: '组队大厅', desc: '人齐了，事就成了一半', path: '/teams', icon: TeamFlags },
+  { title: '交流社区', desc: '路上遇到的坑，都值得说', path: '/forum', icon: LetterPost }
 ])
 </script>
 
@@ -197,7 +199,7 @@ const quickEntries = ref([
         <router-link to="/demands/new" class="org-item">
           <span class="org-icon"><MapPin :size="20" /></span>
           <span class="org-body">
-            <b>村委 / 乡政府 · 乡约计划</b>
+            <b>村委 / 乡政府 · 乡约</b>
             <span>村里要人干活？发一条需求，全国队伍看得见</span>
           </span>
         </router-link>

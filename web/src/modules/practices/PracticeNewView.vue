@@ -119,7 +119,7 @@ async function applyDemandPrefill() {
   if (!form.value.serviceTarget) form.value.serviceTarget = d.org || ''
   if (!form.value.summary) {
     form.value.summary =
-      `本次实践源自平台「乡约计划」需求「${d.title}」（发布方：${d.org}）。` +
+      `本次实践源自平台「乡约」需求「${d.title}」（发布方：${d.org}）。` +
       '队伍按需求方期望完成交付，过程与产出见下方记录。'
   }
 
@@ -322,7 +322,7 @@ function goList() { router.push('/practices') }
       <div v-if="fromDemand" class="from-demand">
         <Link2 :size="15" class="fd-ic" />
         <div class="fd-body">
-          <b>本次立项来自乡约计划</b>
+          <b>本次立项来自乡约</b>
           <p>{{ fromDemand.title }}<span class="fd-org">· {{ fromDemand.org }}</span></p>
         </div>
         <router-link :to="`/demands/${fromDemand.id}`" class="fd-link">看原需求</router-link>
