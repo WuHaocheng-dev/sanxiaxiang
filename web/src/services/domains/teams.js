@@ -180,6 +180,11 @@ function mapTeam(r, members = []) {
   const list = active.map(toMember)
   const pendingList = pending.map(toMember)
   const leader = list.find((m) => m.rawRole === 'leader')
+  /* 种子队伍的简介里带着「（示例数据）」前缀。
+     把它留在正文里会让平台显得像半成品——但直接删掉又是对读者的隐瞒。
+     所以剥出来做成角标：正文干净，来源照样标得清楚。 */
+  const rawIntro = String(r.description || '')
+  const isDemo = /^[（(]示例数据[）)]/.test(rawIntro)
   return {
     id: r.id,
     name: r.name,
@@ -189,7 +194,8 @@ function mapTeam(r, members = []) {
     province: r.province || '',
     city: r.city || '',
     season: r.season || '',
-    intro: r.description || '',
+    intro: rawIntro.replace(/^[（(]示例数据[）)]\s*/, ''),
+    isDemo,
     contact: r.contact || '',
     announcement: r.announcement || '',
     joinPolicy: r.join_policy === 'approval' ? 'approval' : 'open',

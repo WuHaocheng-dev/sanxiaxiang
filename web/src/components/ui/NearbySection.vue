@@ -97,8 +97,8 @@ function seeAll() {
     <!-- 未授权：引导开启或手动选省 -->
     <div v-if="!geo" class="nearby-guide">
       <p class="guide-text">
-        开启后优先显示你所在省份的实践动态。定位失败会自动退回网络粗定位，
-        <b>只识别到省份，不采集精确位置</b>；都不行也可以手动选。
+        开一次定位，先看你所在省份正在发生什么。
+        <br /><b>只识别到省，不记具体在哪</b>，随时可以关掉。
       </p>
       <div class="guide-actions">
         <button class="btn-mini-solid" :disabled="asking" @click="askGeo">

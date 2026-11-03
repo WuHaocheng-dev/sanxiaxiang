@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { CalendarDays, Pin, Check, Plus, FolderOpen, Hourglass } from 'lucide-vue-next'
+import { CalendarDays, Pin, Check, Plus, FolderOpen, Hourglass, SlidersHorizontal, X } from 'lucide-vue-next'
 import api from '../../services/api.js'
 
 const all = ref([])
@@ -58,6 +58,32 @@ function resetFilters() {
   onlyOpen.value = false
 }
 
+/* ---------- 筛选抽屉的状态 ---------- */
+const filterOpen = ref(false)
+
+/* 计数只算「抽屉里的条件」：主题已经在外面用 chip 表达，再算进去会重复 */
+const activeCount = computed(
+  () => [province.value, season.value, skill.value].filter(Boolean).length + (onlyOpen.value ? 1 : 0)
+)
+
+/* 已生效条件回显：用户关了抽屉后必须还能看见"我筛了什么"，
+   否则会出现"怎么只剩两支队伍"的困惑。 */
+const activeChips = computed(() => {
+  const out = []
+  if (province.value) out.push({ key: 'province', label: province.value })
+  if (season.value) out.push({ key: 'season', label: season.value })
+  if (skill.value) out.push({ key: 'skill', label: `缺 ${skill.value}` })
+  if (onlyOpen.value) out.push({ key: 'open', label: '招募中' })
+  return out
+})
+
+function clearOne(key) {
+  if (key === 'province') province.value = ''
+  else if (key === 'season') season.value = ''
+  else if (key === 'skill') skill.value = ''
+  else if (key === 'open') onlyOpen.value = false
+}
+
 async function join(team) {
   if (joinedIds.value.includes(String(team.id)) || pendingIds.value.includes(String(team.id)) || joiningId.value) return
   joiningId.value = team.id
@@ -101,57 +127,94 @@ const STATUS_STYLE = {
     </div>
     <p class="page-sub">找队友、找队伍、找过来人。建队之后把链接发到班群，同学点开就能加入。</p>
 
-    <!-- 筛选区（移动原生：大触控 chip / 下拉） -->
-    <div class="card filters">
-      <div class="filter-row">
-        <span class="filter-label">主题</span>
-        <div class="chips">
-          <button class="chip" :class="{ on: theme === '' }" @click="theme = ''">全部</button>
-          <button
-            v-for="t in themes"
-            :key="t"
-            class="chip"
-            :class="{ on: theme === t }"
-            @click="theme = theme === t ? '' : t"
-          >{{ t }}</button>
+    <!-- 筛选区：移动端不能把半屏让给筛选。
+         结构改成「一行可横滑的主题 chip + 一个筛选入口」，省份/季节/技能
+         这些低频条件收进抽屉——首屏要立刻看到队伍，而不是看到控件。 -->
+    <div class="filter-bar">
+      <div class="chip-rail-wrap">
+        <div class="chip-rail">
+        <button class="chip" :class="{ on: theme === '' }" @click="theme = ''">全部</button>
+        <button
+          v-for="t in themes"
+          :key="t"
+          class="chip"
+          :class="{ on: theme === t }"
+          @click="theme = theme === t ? '' : t"
+        >{{ t }}</button>
         </div>
       </div>
-      <div class="filter-row two">
-        <label class="field">
-          <span class="filter-label">省份</span>
-          <select v-model="province" class="big-select">
-            <option value="">全部省份</option>
-            <option v-for="p in provinces" :key="p" :value="p">{{ p }}</option>
-          </select>
-        </label>
-        <label class="field">
-          <span class="filter-label">季节</span>
-          <select v-model="season" class="big-select">
-            <option value="">全部季节</option>
-            <option v-for="s in seasons" :key="s" :value="s">{{ s }}</option>
-          </select>
-        </label>
-      </div>
-      <div v-if="skills.length" class="filter-row">
-        <span class="filter-label">缺什么人</span>
-        <div class="chips">
-          <button class="chip sm" :class="{ on: skill === '' }" @click="skill = ''">不限</button>
-          <button
-            v-for="s in skills"
-            :key="s"
-            class="chip sm"
-            :class="{ on: skill === s }"
-            @click="skill = skill === s ? '' : s"
-          >{{ s }}</button>
-        </div>
-      </div>
-      <div class="filter-row">
-        <button class="toggle" :class="{ on: onlyOpen }" @click="onlyOpen = !onlyOpen">
-          <span class="dot" /> 只看招募中
-        </button>
-        <button class="reset" @click="resetFilters">清空筛选</button>
-      </div>
+      <button class="filter-btn" :class="{ on: activeCount > 0 }" @click="filterOpen = true">
+        <SlidersHorizontal :size="15" />
+        <span>筛选</span>
+        <i v-if="activeCount" class="fb-count">{{ activeCount }}</i>
+      </button>
     </div>
+
+    <!-- 已生效的低频条件：用可点的胶囊回显，点一下即取消 -->
+    <div v-if="activeChips.length" class="active-chips">
+      <button v-for="c in activeChips" :key="c.key" class="active-chip" @click="clearOne(c.key)">
+        {{ c.label }}<X :size="12" />
+      </button>
+      <button class="active-clear" @click="resetFilters">全部清空</button>
+    </div>
+
+    <Teleport to="body">
+      <Transition name="sheet">
+        <div v-if="filterOpen" class="sheet-mask" @click.self="filterOpen = false">
+          <div class="sheet" role="dialog" aria-modal="true" aria-label="筛选队伍">
+            <header class="sheet-head">
+              <h2>筛选</h2>
+              <button class="sheet-x" aria-label="关闭" @click="filterOpen = false"><X :size="18" /></button>
+            </header>
+
+            <div class="sheet-body">
+              <div v-if="skills.length" class="sheet-group">
+                <span class="sheet-label">缺什么人</span>
+                <div class="chips">
+                  <button class="chip sm" :class="{ on: skill === '' }" @click="skill = ''">不限</button>
+                  <button
+                    v-for="s in skills"
+                    :key="s"
+                    class="chip sm"
+                    :class="{ on: skill === s }"
+                    @click="skill = skill === s ? '' : s"
+                  >{{ s }}</button>
+                </div>
+              </div>
+
+              <div class="sheet-group two">
+                <label class="field">
+                  <span class="sheet-label">省份</span>
+                  <select v-model="province" class="big-select">
+                    <option value="">全部省份</option>
+                    <option v-for="p in provinces" :key="p" :value="p">{{ p }}</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="sheet-label">季节</span>
+                  <select v-model="season" class="big-select">
+                    <option value="">全部季节</option>
+                    <option v-for="s in seasons" :key="s" :value="s">{{ s }}</option>
+                  </select>
+                </label>
+              </div>
+
+              <button class="sheet-toggle" :class="{ on: onlyOpen }" @click="onlyOpen = !onlyOpen">
+                <span class="st-box"><Check v-if="onlyOpen" :size="13" :stroke-width="3" /></span>
+                只看还在招募的队伍
+              </button>
+            </div>
+
+            <footer class="sheet-foot">
+              <button class="btn btn-quiet sheet-reset" @click="resetFilters">清空</button>
+              <button class="btn sheet-ok" @click="filterOpen = false">
+                查看 {{ list.length }} 支队伍
+              </button>
+            </footer>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
 
     <p v-if="loading" class="card state-line">加载中…</p>
     <p v-else-if="list.length === 0" class="card state-line">
@@ -164,6 +227,7 @@ const STATUS_STYLE = {
         <div class="card-top">
           <span class="status-tag" :class="STATUS_STYLE[statusLabel(t)] || 'st-open'">{{ statusLabel(t) }}</span>
           <span v-if="t.pinned" class="pin-tag"><Pin :size="11" />置顶</span>
+          <span v-if="t.isDemo" class="demo-flag">示例</span>
         </div>
         <h2 class="team-name">
           <router-link :to="`/teams/${t.id}`">{{ t.name }}</router-link>
@@ -243,38 +307,155 @@ const STATUS_STYLE = {
 .cal-link svg { color: var(--ink-4); }
 .page-sub { font-size: 13px; color: var(--c-text-soft); margin: 8px 0 16px; }
 
-.filters { padding: 14px; margin-bottom: 18px; }
-.filter-row { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
-.filter-row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.filter-label { font-size: 12px; color: var(--c-text-soft); }
+/* ---------- 筛选条：一行 chip + 一个入口，把竖向空间还给队伍卡片 ---------- */
+.filter-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.chip-rail-wrap { position: relative; flex: 1; min-width: 0; }
+/* 右端柔化：用背景色渐变"盖住"还露出一半的标签，
+   比 mask 硬裁更像"这里还有内容"，而不是"字没渲染完" */
+.chip-rail-wrap::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; right: 0; width: 26px;
+  background: linear-gradient(90deg, rgba(247, 243, 234, 0), var(--c-bg) 74%);
+  pointer-events: none;
+}
+.chip-rail {
+  display: flex; gap: 8px; min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 0;
+  /* 右缘渐隐：暗示这里还能往右滑。
+     淡出区间要给够长度（82%→100%），只在最后 10% 收，会把"助农"
+     两个字切成半个，看起来像渲染坏了而不是可滑动。 */
+  padding-right: 22px;
+}
+.chip-rail::-webkit-scrollbar { display: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 /* ≥44px 触控区 */
 .chip {
+  flex: none;
   min-height: 40px; padding: 8px 16px; border-radius: 999px;
   border: 1px solid var(--c-line); background: var(--c-card);
   color: var(--c-text-soft); font-size: 14px; cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
 .chip.on { background: var(--c-red); border-color: var(--c-red); color: #fff; }
 .big-select {
   width: 100%; min-height: 44px; padding: 0 10px; font-size: 16px;
   border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-card);
 }
-.toggle {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
-  background: none; border: none; font-size: 15px; color: var(--c-text); cursor: pointer;
+
+.filter-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  height: 40px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--c-line); background: var(--c-card);
+  font-size: 13.5px; color: var(--ink-2); cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
-.toggle .dot {
-  width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--c-line);
-  background: var(--c-card); transition: all 0.2s;
+.filter-btn.on { border-color: rgba(200, 16, 46, 0.32); color: var(--c-red); background: var(--c-red-soft); }
+.fb-count {
+  font-style: normal; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 8px; background: var(--c-red); color: #fff;
+  font-size: 10.5px; line-height: 16px; text-align: center;
 }
-.toggle.on .dot { background: var(--c-red); border-color: var(--c-red); }
-.reset { background: none; border: none; color: var(--c-text-soft); font-size: 13px; cursor: pointer; align-self: flex-start; padding: 10px 0; }
+
+/* 已生效条件回显：抽屉关掉后，用户仍要知道"我筛了什么" */
+.active-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 14px; }
+.active-chip {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 4px 6px 4px 9px; border-radius: var(--r-xs);
+  border: 1px solid rgba(28, 26, 23, 0.09); background: var(--c-fill);
+  font-size: 12px; color: var(--ink-2); cursor: pointer;
+}
+.active-chip:hover { border-color: rgba(28, 26, 23, 0.2); }
+.active-clear {
+  background: none; border: none; padding: 4px 2px;
+  font-size: 12px; color: var(--ink-4); cursor: pointer;
+}
+.active-clear:hover { color: var(--c-red); }
+
+/* ---------- 筛选抽屉：移动端从底部升起，桌面居中浮层 ---------- */
+.sheet-mask {
+  position: fixed; inset: 0; z-index: 220;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(28, 26, 23, 0.44);
+  backdrop-filter: blur(2px);
+}
+.sheet {
+  width: 100%; max-width: 520px;
+  max-height: 86vh;
+  display: flex; flex-direction: column;
+  background: var(--c-card);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 44px rgba(28, 26, 23, 0.22);
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+.sheet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px 10px;
+}
+.sheet-head h2 { font-family: var(--font-sans); font-size: 17px; font-weight: 600; letter-spacing: 0; }
+.sheet-x {
+  width: 36px; height: 36px; display: grid; place-items: center;
+  border: none; border-radius: 50%; background: var(--c-fill);
+  color: var(--ink-3); cursor: pointer;
+}
+.sheet-body { overflow-y: auto; padding: 4px 20px 10px; }
+.sheet-group { margin-bottom: 20px; }
+.sheet-group.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sheet-label { display: block; font-size: 12.5px; color: var(--c-text-soft); margin-bottom: 8px; }
+.sheet-toggle {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 48px; padding: 0 14px;
+  border-radius: 10px; border: 1px solid var(--c-line);
+  background: var(--c-card); font-size: 14.5px; color: var(--ink-1);
+  cursor: pointer; transition: border-color 0.18s ease, background 0.18s ease;
+}
+.sheet-toggle.on { border-color: rgba(200, 16, 46, 0.4); background: var(--c-red-soft); }
+.st-box {
+  width: 20px; height: 20px; flex: none;
+  display: grid; place-items: center;
+  border: 1.5px solid var(--c-line); border-radius: 5px;
+  color: #fff; transition: background 0.16s ease, border-color 0.16s ease;
+}
+.sheet-toggle.on .st-box { background: var(--c-red); border-color: var(--c-red); }
+.sheet-foot {
+  display: flex; gap: 10px;
+  padding: 12px 20px 4px;
+  border-top: 1px solid var(--c-line-soft);
+}
+.sheet-reset { flex: 0 0 auto; }
+.sheet-ok { flex: 1; }
+
+.sheet-enter-active, .sheet-leave-active { transition: opacity 0.22s ease; }
+.sheet-enter-active .sheet, .sheet-leave-active .sheet {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sheet-enter-from, .sheet-leave-to { opacity: 0; }
+.sheet-enter-from .sheet, .sheet-leave-to .sheet { transform: translateY(100%); }
+
+@media (min-width: 768px) {
+  .sheet-mask { align-items: center; }
+  .sheet { border-radius: var(--r-lg); max-height: 78vh; }
+  .sheet-enter-from .sheet, .sheet-leave-to .sheet { transform: translateY(10px) scale(0.98); }
+}
 
 .state-line { text-align: center; color: var(--c-text-soft); }
 
 .team-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .team-card { display: flex; flex-direction: column; }
 .card-top { display: flex; gap: 8px; align-items: center; }
+/* 来源标记靠右：它是一条"免责说明"，不该和状态标签抢左边的主位 */
+.demo-flag {
+  margin-left: auto;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--ink-4);
+  border: 1px solid var(--c-line);
+  border-radius: 3px;
+  padding: 1px 5px;
+  line-height: 1.5;
+}
 .status-tag { font-size: 12px; padding: 3px 10px; border-radius: 4px; }
 .st-open { color: #fff; background: var(--c-green); }
 .st-help { color: #fff; background: var(--c-gold); }
@@ -286,7 +467,11 @@ const STATUS_STYLE = {
   background: rgba(200, 135, 58, 0.14);
   padding: 1px 7px 1px 5px; border-radius: 5px;
 }
-.team-name { font-size: 18px; margin: 10px 0 4px; }
+.team-name { font-size: 18.5px; margin: 10px 0 5px; letter-spacing: 0.012em; }
+/* 队名不跟链接的红色走：一屏里五个红标题，主次全没了。
+   墨色标题 + hover 转红，才是"可以点"的正确表达。 */
+.team-name a { color: var(--ink-1); }
+.team-name a:hover { color: var(--c-red); text-decoration: none; }
 .team-school { font-size: 13px; color: var(--c-text-soft); margin: 0 0 8px; }
 .themes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .season-tag { color: var(--c-gold); background: rgba(232, 163, 61, 0.12); }
@@ -305,7 +490,7 @@ const STATUS_STYLE = {
   border-top: 1px solid var(--c-line); padding-top: 12px;
 }
 .members { font-size: 12px; color: var(--c-text-soft); }
-.join-btn, .joined-btn { min-height: 44px; padding: 10px 20px; font-size: 15px; }
+.join-btn, .joined-btn { min-height: 40px; padding: 9px 18px; font-size: 14.5px; border-radius: 9px; }
 .joined-btn { background: var(--c-green); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 

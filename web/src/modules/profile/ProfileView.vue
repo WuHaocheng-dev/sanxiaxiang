@@ -208,7 +208,11 @@ function go(path) {
   <div class="page">
     <!-- 头部身份区 -->
     <div class="hero">
-      <div class="cover" :style="{ backgroundImage: `url(${COVER})` }">
+      <div
+        class="cover"
+        :class="{ 'is-guest': !auth.isAuthed }"
+        :style="auth.isAuthed ? { backgroundImage: `url(${COVER})` } : null"
+      >
         <div class="cover-shade"></div>
       </div>
       <div class="id-row">
@@ -223,15 +227,17 @@ function go(path) {
             <span class="role-badge" :class="roleCls">{{ roleLabel }}</span>
           </div>
           <p v-if="teamName" class="team-line">{{ teamName }}</p>
-          <p v-else-if="!auth.isAuthed" class="team-line dim">登录后可发帖子、提交实践档案</p>
+          <p v-else-if="!auth.isAuthed" class="team-line dim">登录后可发帖、建队</p>
         </div>
         <button v-if="!auth.isAuthed" class="btn login-btn" @click="openAuth">登录 / 注册</button>
         <button v-else class="btn edit-btn" @click="go('/profile/edit')">编辑资料</button>
       </div>
     </div>
 
-    <!-- 数据栏：真实统计 -->
-    <div class="stats">
+    <!-- 数据栏：真实统计。未登录时整块不出现——
+         "0 帖子 / 0 待审 / 0 已发布 / 0 档案" 对一个刚来的人毫无信息量，
+         只会让他觉得这里没人。 -->
+    <div v-if="auth.isAuthed" class="stats">
       <div class="stat-cell" @click="go('/forum')">
         <b class="stat-num">{{ postsCount }}</b>
         <span class="stat-label">我的帖子</span>
@@ -478,6 +484,22 @@ function go(path) {
 /* 头部 */
 .hero { background: var(--c-card); border-radius: 16px; overflow: hidden; }
 .cover { position: relative; height: 120px; background-size: cover; background-position: center; }
+/* 未登录：不铺别人的照片。
+   这张封面是"某支队伍的背影"，和一个还没登录的人没有任何关系，
+   铺上去反而让人以为是自己误传的封面。换成品牌色渐变 + 一层山形线稿，
+   既说清"这里是什么地方"，也不会假装成你的相册。 */
+.cover.is-guest {
+  height: 92px;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 92' preserveAspectRatio='none'%3E%3Cpath d='M0 92 L80 52 L140 72 L208 44 L282 76 L400 56 L400 92 Z' fill='%23fff' opacity='.06'/%3E%3Cpath d='M0 92 L118 70 L198 82 L298 66 L400 78 L400 92 Z' fill='%23fff' opacity='.045'/%3E%3C/svg%3E"),
+    radial-gradient(120% 90% at 18% 130%, rgba(200, 16, 46, 0.34), transparent 62%),
+    linear-gradient(158deg, #35664C 0%, #22452F 62%, #1B3826 100%);
+  background-size: 100% 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+}
+.cover.is-guest .cover-shade {
+  background: linear-gradient(180deg, rgba(12, 20, 15, 0) 46%, rgba(12, 20, 15, 0.38) 100%);
+}
 .cover-shade {
   position: absolute; inset: 0;
   background: linear-gradient(180deg, rgba(158, 11, 35, 0.15) 0%, rgba(158, 11, 35, 0.55) 100%);
@@ -679,7 +701,10 @@ function go(path) {
   .page { padding: 0 12px 40px; }
   .stats { grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .id-row { flex-wrap: wrap; }
-  .login-btn { width: 100%; }
+  /* 窄屏上按钮会自然换到第二行，但不要铺满整行——
+     一条整宽的大红条会把"登录"变成推销横幅，用户反而想划走。
+     靠右、自适应宽度，像一句邀请而不是一个广告位。 */
+  .id-row .login-btn { width: auto; margin: 2px 0 0 auto; }
 
   /* 四段横排到窄屏只剩 85px 一列，"下一步做什么"会被截成半句，
      恰恰把这段设计的重点截掉了。改成 2×2，去掉连接线。 */

@@ -420,6 +420,7 @@ async function applyUpdate() {
 .brand:hover { text-decoration: none; }
 .side-nav { margin-top: 24px; display: flex; flex-direction: column; gap: 2px; }
 .side-link {
+  position: relative;
   min-height: 40px;
   display: flex; align-items: center; gap: 10px;
   padding: 0 12px;
@@ -429,7 +430,22 @@ async function applyUpdate() {
   transition: background 0.15s ease, color 0.15s ease;
 }
 .side-link:hover { background: rgba(31, 29, 26, 0.04); text-decoration: none; color: var(--ink-1); }
-.side-link.active { background: rgba(200, 16, 46, 0.07); color: var(--c-red); font-weight: 600; }
+/* 当前页：一块 7% 的粉底在米白侧栏里像贴了张便签。
+   改成"左侧一小段红线 + 极淡底色"——定位明确，但不会喧宾夺主。 */
+.side-link.active {
+  background: rgba(200, 16, 46, 0.05);
+  color: var(--c-red);
+  font-weight: 600;
+}
+.side-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 50%;
+  width: 2.5px; height: 16px;
+  border-radius: 0 3px 3px 0;
+  background: var(--c-red);
+  transform: translateY(-50%);
+}
 /* 「更多」里的入口：同一套交互，只降一档字重与图标尺寸，
    让它读起来是次级而不是不可用 */
 .side-link.sub {

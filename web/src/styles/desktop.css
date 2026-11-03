@@ -176,12 +176,14 @@
   height: 56px;
   border-radius: 50%;
   border: none;
-  background: linear-gradient(135deg, var(--c-red) 0%, var(--c-red-dark) 100%);
+  background: var(--c-red);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 18px rgba(200, 16, 46, 0.38);
+  /* 原来的红色柔光（0 6px 18px / .38）在纸白底上像一颗会发光的糖。
+     纸本感的做法是给它一个"落在纸上"的硬投影 + 一圈极细的压边。 */
+  box-shadow: 0 2px 6px rgba(28, 26, 23, 0.18), 0 0 0 1px rgba(165, 11, 36, 0.28);
   z-index: 101;
   cursor: pointer;
   transition: transform var(--dur-1) var(--ease-spring);

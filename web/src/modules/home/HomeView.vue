@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { NotebookText, MapPin, Users, MessagesSquare, X, GraduationCap } from 'lucide-vue-next'
+import { NotebookText, MapPin, Users, MessagesSquare, X, GraduationCap, ArrowRight } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import Skeleton from '../../components/Skeleton.vue'
 import NearbySection from '../../components/ui/NearbySection.vue'
@@ -93,11 +93,13 @@ const quickEntries = ref([
       <div class="container hero-inner">
         <p class="hero-eyebrow">全国大学生三下乡实践交流平台</p>
         <h1 class="hero-title">三下乡，<br />不用从零开始</h1>
-        <p class="hero-slogan">找队友 · 找项目 · 找往届做法</p>
+        <p class="hero-slogan">
+          找队友<i class="sep">·</i>找项目<i class="sep">·</i>找往届做法
+        </p>
         <div class="hero-actions">
           <router-link to="/teams/new" class="hero-cta">创建队伍</router-link>
           <router-link to="/demands" class="hero-cta-quiet">找项目</router-link>
-          <router-link to="/articles" class="hero-link">看往届档案</router-link>
+          <router-link to="/articles" class="hero-link">看往届档案<ArrowRight :size="14" /></router-link>
         </div>
 
         <!-- 内容量：不做三个白盒子抢戏，收进 Hero 底部一条数据带 -->
@@ -288,29 +290,44 @@ const quickEntries = ref([
 }
 .hero-eyebrow::before {
   content: '';
-  width: 22px;
-  height: 1px;
-  background: var(--c-gold);
+  width: 6px;
+  height: 6px;
   flex: none;
+  background: var(--c-red);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 12px 2px rgba(200, 16, 46, 0.55);
+}
+.hero-eyebrow::after {
+  content: '';
+  width: 34px;
+  height: 1px;
+  flex: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.42), transparent);
 }
 
 .hero-title {
-  max-width: 15em;
-  margin: 0 0 16px;
+  max-width: 14em;
+  margin: 0 0 14px;
   color: #fff;
   font-size: var(--fs-hero);
-  font-weight: 700;
-  letter-spacing: -0.022em;
-  line-height: 1.24;
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.34);
+  /* 宋体大字：行高必须放到 1.3 以上，否则上行的收笔会压到下行的字头；
+     字距用正值，衬线末端需要呼吸。 */
+  letter-spacing: 0.02em;
+  line-height: 1.32;
+  /* 双行文本在照片上，纯白会发飘：加一层极轻的暖色投影把它压住 */
+  text-shadow: 0 1px 3px rgba(18, 12, 11, 0.42), 0 8px 32px rgba(18, 12, 11, 0.5);
   animation: mx-fade-up 520ms var(--ease-decelerate) 70ms both;
 }
 .hero-slogan {
   margin: 0 0 30px;
   font-size: 14.5px;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.68);
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.72);
   animation: mx-fade-up 520ms var(--ease-decelerate) 130ms both;
+}
+.hero-slogan .sep {
+  color: var(--c-gold);
+  margin: 0 2px;
+  font-style: normal;
 }
 
 .hero-actions {
@@ -364,16 +381,17 @@ const quickEntries = ref([
   height: 46px;
   display: inline-flex;
   align-items: center;
-  padding: 0 8px;
-  color: rgba(255, 255, 255, 0.78);
+  gap: 4px;
+  padding: 0 6px 0 10px;
+  color: rgba(255, 255, 255, 0.76);
   font-size: 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
-  transition: color 0.2s ease, border-color 0.2s ease;
+  border-bottom: 1px solid transparent;
+  transition: color 0.2s ease, gap 0.2s ease;
 }
 .hero-link:hover {
   text-decoration: none;
   color: #fff;
-  border-color: rgba(255, 255, 255, 0.7);
+  gap: 8px;
 }
 
 /* 数据带：一条发丝分隔线 + 三组等宽数字，比三个白卡片安静得多 */
@@ -402,11 +420,15 @@ const quickEntries = ref([
 }
 .hero-stats dd {
   margin: 0;
-  font-size: 25px;
+  font-size: 27px;
+  /* 数字用宋体：衬线数字有"印刷年代感"，比黑体数字更沉，
+     也让这条数据带看起来像扉页上的统计，而不是后台看板的指标卡。 */
+  font-family: var(--font-display);
   font-weight: 600;
   line-height: 1.2;
   color: #fff;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .hero-stats dd i {
   font-style: normal;

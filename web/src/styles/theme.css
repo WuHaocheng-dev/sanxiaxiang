@@ -1,28 +1,55 @@
 /* ============================================================
    平台主题变量（全项目唯一色板，组件只准引用 CSS 变量）
-   主色中国红 / 山野绿 / 苹果金 / 米白底 / 正文灰
+
+   视觉概念：「田野笔记」——三下乡本身就是一次田野调查。
+   所以底子是宣纸而不是屏幕白，标题是宋体而不是黑体，
+   分隔线像铅笔划的细线，装饰物像印章和便签，而不是发光渐变。
    ============================================================ */
+
+/* ---------- 展示级衬线体（自托管，只含站内用到的字，309KB）----------
+   为什么必须自托管：fonts.googleapis.com 在国内不可达，而系统宋体
+   在 Windows 上是点阵时代的 SimSun，一放大就糙。自托管思源宋体
+   子集是唯一能保证「所有人看到同一套字」的办法。
+   权重只做 600 一档：标题不需要真的 700/900，反而 600 更沉静；
+   html 上已设 font-synthesis-weight: none，浏览器不会伪造粗体。 */
+@font-face {
+  font-family: 'SX Serif';
+  src: url('/fonts/sx-serif-display.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  /* 首屏标题用它，必须尽早发现，避免先黑体后跳成宋体 */
+  unicode-range: U+0-10FFFF;
+}
+
 :root {
   --c-red: #C8102E;        /* 中国红：主色，只用于强调与主操作 */
   --c-red-dark: #A50B24;
-  --c-red-soft: rgba(200, 16, 46, 0.08);
+  --c-red-soft: rgba(200, 16, 46, 0.07);
   --c-green: #2E5A43;      /* 山野绿：辅助色、成功态 */
-  --c-gold: #C8873A;       /* 赭金：点缀（比原来的亮金更沉稳，不刺眼） */
-  --c-bg: #FAF8F4;         /* 米白底 */
-  --c-card: #FFFFFF;
-  --c-text: #1F1D1A;       /* 正文：比原来的 #2B2B2B 更深，小字不发灰 */
-  --c-text-soft: #6B665E;
-  --c-text-mute: #928C82;
-  --c-line: #EAE5DC;
-  --c-line-soft: #F2EDE5;
-  --c-fill: #F5F1EA;       /* 轻填充：标签底、hover 底 */
+  --c-gold: #B5822F;       /* 赭石：点缀（比原来的亮金更沉稳，不刺眼） */
+  --c-bg: #F7F3EA;         /* 宣纸底：比纯米白更暖，卡片浮在上面才有纸感 */
+  --c-card: #FFFDF8;       /* 卡片也不用纯白，纯白在暖底上会显"塑料" */
+  --c-text: #1C1A17;       /* 正文：墨色，不是纯黑 */
+  --c-text-soft: #675F55;
+  --c-text-mute: #918A7E;
+  --c-line: #E6DED0;
+  --c-line-soft: #EFE8DA;
+  --c-fill: #F2ECE0;       /* 轻填充：标签底、hover 底 */
+
+  /* 字体栈：展示（宋）/ 正文（黑）/ 数字（等宽衬线，用于数据与编号） */
+  --font-display: 'SX Serif', 'Noto Serif SC', 'Source Han Serif SC',
+    'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  --font-sans: "HarmonyOS Sans SC", "MiSans", "Source Han Sans SC", "Noto Sans SC",
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
 
   /* 中性灰阶：给"层次"用的，不是给"装饰"用的 */
-  --ink-1: #1F1D1A;
-  --ink-2: #45403A;
-  --ink-3: #6B665E;
-  --ink-4: #928C82;
-  --ink-5: #B9B2A6;
+  --ink-1: #1C1A17;
+  --ink-2: #423C35;
+  --ink-3: #675F55;
+  --ink-4: #918A7E;
+  --ink-5: #B7AFA1;
 
   /* 圆角分档：小组件小圆角，大容器大圆角，不再全部 12px */
   --r-xs: 6px;
@@ -77,13 +104,8 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--c-bg);
   color: var(--c-text);
-  /* 优先用现代中文黑体（鸿蒙 / 小米 / 思源），没有则回落到系统字体。
-     字体顺序决定了「一眼是不是国产 App」——默认微软雅黑的字面偏胖、字距偏松。 */
-  font-family: "HarmonyOS Sans SC", "MiSans", "Source Han Sans SC", "Noto Sans SC",
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: var(--fs-body);
   line-height: 1.68;
   -webkit-font-smoothing: antialiased;
@@ -92,19 +114,99 @@ html, body {
   font-synthesis-weight: none;
 }
 
-/* 标题统一收紧字距：中文大字距一松就散，散就显廉价。
+/* 纸张的氛围：两团极淡的暖光，左上偏朱、右上偏青。
+   纯色底在任何屏幕上都是"一块颜色"，加这层才有光落在纸上的感觉。
+   用 fixed 让它不随滚动移动，模拟的是"屏幕本身是纸"，而不是"纸在滚"。 */
+body {
+  background-color: var(--c-bg);
+  background-image:
+    radial-gradient(980px 620px at 6% -10%, rgba(200, 16, 46, 0.05), transparent 62%),
+    radial-gradient(760px 520px at 96% 2%, rgba(46, 90, 67, 0.055), transparent 58%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+/* 标题分两级，字体不同：
+   一级（页面标题 / Hero）用宋体 —— 宋体是中文里唯一自带"书写感"的字面，
+     一行宋体标题顶十行装饰。字距必须微微放开（0.01em），
+     宋体笔画末端有衬线，负字距会让相邻笔画粘成一片。
+   二级（卡片标题 / 列表标题）仍用黑体 —— 15~17px 的宋体衬线在低分屏
+     会糊成灰边，这个尺寸下黑体更清楚。
    注意：这里不设 color —— 标题要跟随所在容器（深色 Hero 里的标题必须是白的）。 */
-h1, h2, h3, h4 {
-  letter-spacing: -0.012em;
-  line-height: 1.28;
+h1, h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.012em;
+  line-height: 1.26;
   margin: 0;
   text-wrap: balance;
+}
+
+h3, h4 {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.006em;
+  line-height: 1.34;
+  margin: 0;
+  text-wrap: balance;
+}
+
+/* 页面级标题统一走宋体：组件里常用 class 而不是裸 h1，必须补这条。
+   只挑"确实是页面主标题"的类，不要把卡片标题也拉进来。 */
+.page-title,
+.hero-title,
+.section-title,
+.display-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.012em;
+}
+
+/* ---------- 品牌字体锁定（唯一允许 !important 的地方）----------
+   组件里 30 多处把标题写死成 font-weight: 700/800 并改了字距，
+   这些 scoped 样式特异性都高于主题层，逐个改必然漏，而且下次
+   新加页面又会漏一遍。字体是品牌资产，属于主题层，这里统一收权：
+   一级标题（h1 / 页面标题 / 栏目标题）一律宋体 600。
+   h2 以下不动 —— 15~17px 的宋体衬线在低分屏会糊边。 */
+body h1,
+body .page-title,
+body .hero-title,
+body .block-title {
+  font-family: var(--font-display) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.012em !important;
+}
+
+/* 数字：宋体的数字是等宽衬线（oldstyle 略带高低），
+   拿来做数据条、编号、价格，比黑体数字有分量得多。 */
+.num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  letter-spacing: 0.01em;
 }
 
 ::selection { background: rgba(200, 16, 46, 0.16); }
 
 a { color: var(--c-red); text-decoration: none; }
 a:hover { text-decoration: underline; }
+
+/* 整卡可点的 router-link（<a class="card">）：链接色是给「行内文字链」用的，
+   一旦把整张卡片包进 a，里面的标题就会一起被染红——一屏五个红标题，
+   品牌色立刻降级成正文色。卡片级链接必须回到继承。 */
+a.card,
+a.post-card,
+a.team-card,
+a.entry-card,
+a.demand-card {
+  color: inherit;
+}
+a.card:hover,
+a.post-card:hover,
+a.team-card:hover,
+a.entry-card:hover {
+  text-decoration: none;
+}
 
 img { max-width: 100%; }
 
@@ -161,10 +263,86 @@ img { max-width: 100%; }
 
 .card {
   background: var(--c-card);
-  border: 1px solid var(--c-line-soft);
+  /* 边界靠"纸的裁切线"而不是阴影：1px 极淡墨线 + 几乎看不见的投影。
+     大阴影 + 大圆角是 SaaS 模板的脸，纸本感要的是"薄、平、贴"。 */
+  border: 1px solid rgba(28, 26, 23, 0.075);
   border-radius: var(--r-md);
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 1px 1.5px rgba(28, 26, 23, 0.025);
   padding: 20px;
+}
+
+/* ---------- 纸本装饰件（全站复用，不要各页各写一套）---------- */
+
+/* 栏目引导词：两侧细线 + 小字宽字距，杂志目录的排法。
+   比一个彩色小标签更安静，也比纯文字更有"这是一个栏目"的仪式感。 */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: var(--c-text-mute);
+  text-transform: uppercase;
+}
+.eyebrow::before,
+.eyebrow::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: currentColor;
+  opacity: 0.28;
+}
+.eyebrow.is-left::after { display: none; }
+.eyebrow.is-tight { flex: none; }
+.eyebrow.is-tight::before,
+.eyebrow.is-tight::after { display: none; }
+.eyebrow .dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c-red);
+  flex: none;
+}
+
+/* 印章：方章红底白字，用于"认证 / 已核"这类权威标记。
+   真实印章不是正圆角，所以圆角只给 3px，且带一点旋转。 */
+.seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  color: var(--c-red);
+  background: rgba(200, 16, 46, 0.06);
+  white-space: nowrap;
+}
+.seal.is-green { color: var(--c-green); background: rgba(46, 90, 67, 0.07); }
+.seal.is-gold { color: var(--c-gold); background: rgba(181, 130, 47, 0.09); }
+
+/* 铅笔细线分隔：比 border 更淡，用于卡片内部的信息分段 */
+.hairline {
+  height: 1px;
+  border: 0;
+  margin: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(28, 26, 23, 0.10),
+    rgba(28, 26, 23, 0.045) 42%,
+    rgba(28, 26, 23, 0.02)
+  );
+}
+
+/* 虚线便签边：用于"待补充 / 待审核"这类未完成态 */
+.dashed-box {
+  border: 1px dashed rgba(28, 26, 23, 0.16);
+  border-radius: var(--r-sm);
+  background: rgba(255, 253, 248, 0.6);
 }
 
 .tag {
@@ -206,18 +384,36 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
   border-radius: 4px;
 }
 
-/* ---------- 空状态：lucide 图标 + 一句引导 ---------- */
+/* ---------- 空状态：插画 + 一句引导 ---------- */
 .empty-state {
   text-align: center;
-  padding: var(--sp-6) var(--sp-3);
+  padding: 36px 20px 40px;
   color: var(--c-text-soft);
+}
+/* 插画比图标大得多，必须自己居中；下方留白要比常规间距更大，
+   因为线稿的"视觉重量"轻，靠得近会显得拥挤。 */
+.empty-state .empty-art {
+  margin: 0 auto 18px;
 }
 .empty-state .empty-icon {
   color: var(--c-line);
   margin-bottom: var(--sp-3);
 }
-.empty-state h2 { font-size: var(--fs-card); color: var(--c-text); margin: 0 0 var(--sp-2); }
-.empty-state p { font-size: var(--fs-body); margin: 0; }
+.empty-state h2 {
+  font-family: var(--font-sans);
+  font-size: var(--fs-card);
+  font-weight: 600;
+  color: var(--c-text);
+  margin: 0 0 6px;
+  letter-spacing: 0;
+}
+.empty-state p {
+  font-size: 13.5px;
+  line-height: 1.7;
+  margin: 0 auto;
+  max-width: 26em;
+}
+.empty-state .btn { margin-top: 18px; }
 
 /* 卡片内图片统一比例（防 CLS） */
 .media-card .cover { aspect-ratio: 16 / 10; }

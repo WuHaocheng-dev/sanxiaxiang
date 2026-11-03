@@ -12,7 +12,8 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useReloadCurrent } from '../../utils/useReloadCurrent.js'
 import { useRoute, useRouter } from 'vue-router'
-import { MapPin, Search, CalendarDays, Users, Sparkles, SlidersHorizontal, ChevronRight, Inbox, AlertTriangle, X, Plus, BadgeCheck } from 'lucide-vue-next'
+import { MapPin, Search, CalendarDays, Users, Sparkles, SlidersHorizontal, ChevronRight, AlertTriangle, X, Plus, BadgeCheck } from 'lucide-vue-next'
+import EmptyArt from '../../components/ui/EmptyArt.vue'
 import api from '../../services/api.js'
 import bus from '../../utils/bus.js'
 import {
@@ -184,7 +185,9 @@ const toneClass = (s) => `mt-${matchTone(s)}`
         </p>
       </div>
       <div class="head-side">
-        <div class="head-stats">
+        <!-- 冷启动阶段「0 条在对接」是致命的：它把"还没人用"直接写在了首屏。
+             有数据才展示这排统计，没数据时把空间还给需求列表。 -->
+        <div v-if="stats.open > 0" class="head-stats">
           <div class="hs">
             <b>{{ stats.open }}</b>
             <span>条在对接</span>
@@ -219,11 +222,12 @@ const toneClass = (s) => `mt-${matchTone(s)}`
       <span class="fb-act">{{ onlyNew ? '显示全部' : '只看新增' }}</span>
     </button>
 
-    <!-- 匹配偏好：未设置时是一句引导，设置后变成可编辑的「我的条件」条 -->
+    <!-- 匹配偏好：未设置时是一句引导，设置后变成可编辑的「我的条件」条。
+         这一条必须压成一行——首屏高度要留给需求本身，不能让一段解释占掉 180px。 -->
     <div v-if="!prefs" class="match-hint">
-      <Sparkles :size="17" :stroke-width="1.6" />
-      <p>说说你的专业和想去的地方，我们标出对得上的需求——不登录也能用，只存在你自己浏览器里。</p>
-      <button class="btn btn-ghost btn-sm" @click="openPrefs">设置我的条件</button>
+      <Sparkles :size="16" :stroke-width="1.6" />
+      <p>说说你的专业，我们帮你挑对得上的</p>
+      <button class="mh-btn" @click="openPrefs">设置 →</button>
     </div>
     <div v-else class="match-bar">
       <Sparkles :size="16" :stroke-width="1.6" />
@@ -359,9 +363,9 @@ const toneClass = (s) => `mt-${matchTone(s)}`
 
     <!-- 空状态：不写"暂无数据"，给出下一步 -->
     <div v-else class="card empty-state">
-      <Inbox :size="40" :stroke-width="1.2" class="empty-icon" />
-      <h2>没有符合条件的需求</h2>
-      <p>换个类型或省份试试；也可以把条件放宽，先看看各地都在要什么人。</p>
+      <EmptyArt name="search" :size="104" />
+      <h2>没有对得上条件的需求</h2>
+      <p>换个类型或省份试试。也可以先把条件放宽，看看各地眼下都在要什么人。</p>
       <button class="btn btn-quiet btn-sm" @click="resetAll">清空筛选</button>
     </div>
 
@@ -455,14 +459,24 @@ const toneClass = (s) => `mt-${matchTone(s)}`
 /* ---- 匹配条 ---- */
 .match-hint, .match-bar {
   display: flex; align-items: center; gap: 10px;
-  padding: 12px 14px; border-radius: var(--r-md);
-  background: linear-gradient(96deg, rgba(46, 90, 67, 0.07), rgba(200, 135, 58, 0.06));
-  border: 1px solid rgba(46, 90, 67, 0.14);
+  padding: 10px 12px; border-radius: var(--r-sm);
+  background: linear-gradient(96deg, rgba(46, 90, 67, 0.06), rgba(200, 135, 58, 0.05));
+  border: 1px solid rgba(46, 90, 67, 0.12);
   color: var(--c-green);
   margin-bottom: var(--sp-3);
 }
-.match-hint p { margin: 0; font-size: 13px; flex: 1; color: var(--ink-2); line-height: 1.6; }
-.match-hint .btn-sm, .match-bar .link-btn { flex-shrink: 0; }
+.match-hint p {
+  margin: 0; flex: 1; min-width: 0;
+  font-size: 13px; color: var(--ink-2); line-height: 1.5;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 入口做成"文字 + 箭头"：这里不需要一个描边按钮来抢注意力，
+   用户要么会点，要么不会，给它按钮只会显得平台在推销自己的功能。 */
+.mh-btn {
+  flex: none; background: none; border: none; cursor: pointer;
+  font-size: 12.5px; font-weight: 500; color: var(--c-green);
+  padding: 6px 2px;
+}
 .match-bar .mb-text { font-size: 13px; color: var(--ink-2); flex: 1; }
 .match-bar b { color: var(--c-green); font-size: 15px; }
 .link-btn {
@@ -489,6 +503,20 @@ const toneClass = (s) => `mt-${matchTone(s)}`
 /* 七个类型在桌面宽度下本来就放得下，横滚只会让最后两个藏起来——
    桌面没有触摸手势，用户根本不会想到可以横拉。改成换行，全部可见。 */
 .type-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* 移动端：七个类型横滚一行，换行会吃掉 74px 的首屏高度，
+   而这 74px 正好是一张需求卡能不能被看见的分界线。 */
+@media (max-width: 640px) {
+  .type-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-right: -14px;
+    padding-right: 14px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .type-chips::-webkit-scrollbar { display: none; }
+}
 .chip {
   flex-shrink: 0; height: 34px; padding: 0 13px; border-radius: 999px;
   border: 1px solid var(--c-line); background: #fff; color: var(--ink-2);
@@ -660,11 +688,11 @@ const toneClass = (s) => `mt-${matchTone(s)}`
   .dc-go { margin-left: 0; }
   .sheet { border-radius: var(--r-lg) var(--r-lg) 0 0; }
 
-  /* 引导条：窄屏下按钮另起一行铺满，否则一句话被挤成四行 */
-  .match-hint { flex-wrap: wrap; }
-  .match-hint > svg { display: none; }
-  .match-hint p { order: 2; flex: 1 1 100%; margin-top: 0; }
-  .match-hint .btn-sm { order: 3; width: 100%; margin-top: 4px; }
+  /* 引导条：文案已经压到一行，窄屏也必须保持一行——
+     换成两行（图标隐藏、按钮铺满）就白省了那 60px 首屏高度 */
+  .match-hint { flex-wrap: nowrap; }
+  .match-hint > svg { display: block; }
+  .match-hint p { flex: 1 1 auto; min-width: 0; }
   .match-bar { flex-wrap: wrap; }
   .match-bar .mb-text { flex: 1 1 100%; }
 

@@ -175,16 +175,28 @@
         animation: sp-fly var(--t, 3.4s) cubic-bezier(0.4, 0, 0.6, 1) var(--d, 0s) infinite;
       }
 
-      /* 字标：逐字升起 */
+      /* 字标：逐字升起。
+         开屏字标用宋体，和应用内标题同一套字——第一眼建立的就是这个记忆点。
+         这里重新声明 @font-face 而不是等 theme.css：开屏出现在 JS 执行之前，
+         等主样式表到位再换字，会看到一次明显的字体跳变。 */
+      @font-face {
+        font-family: 'SX Serif';
+        src: url('/fonts/sx-serif-display.woff2') format('woff2');
+        font-weight: 600;
+        font-style: normal;
+        font-display: block;
+      }
       .sp-wordmark {
         position: relative;
         display: flex;
         align-items: baseline;
-        gap: 1px;
+        gap: 0.04em;
         margin: 18px 0 0;
-        font-size: clamp(21px, 5.6vw, 26px);
-        font-weight: 800;
-        letter-spacing: 0.02em;
+        font-family: 'SX Serif', 'Songti SC', 'STSong', 'SimSun', serif;
+        font-size: clamp(24px, 6.4vw, 30px);
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-indent: 0.14em;
         overflow: hidden;
         padding: 0 4px;
       }
@@ -346,7 +358,7 @@
   </head>
   <body>
     <!-- 开屏：main.js 挂载后触发退场；下方内联脚本兜底，防 JS 崩溃导致永久挡屏 -->
-    <div id="boot-splash" role="status" aria-live="polite" aria-label="萤火·乡土青行正在启动">
+    <div id="boot-splash" role="status" aria-live="polite" aria-label="乡土青行正在启动">
       <div class="sp-stage">
         <svg class="sp-scene" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
@@ -383,10 +395,8 @@
         </div>
 
         <h1 class="sp-wordmark">
-          <span style="animation-delay:1000ms">萤</span><span style="animation-delay:1050ms">火</span><span
-            class="sp-dot" style="animation-delay:1100ms">·</span><span style="animation-delay:1150ms">乡</span><span
-            style="animation-delay:1200ms">土</span><span style="animation-delay:1250ms">青</span><span
-            style="animation-delay:1300ms">行</span>
+          <span style="animation-delay:1000ms">乡</span><span style="animation-delay:1090ms">土</span><span
+            style="animation-delay:1180ms">青</span><span style="animation-delay:1270ms">行</span>
         </h1>
         <p class="sp-tagline">让每一次下乡，都被看见</p>
       </div>
