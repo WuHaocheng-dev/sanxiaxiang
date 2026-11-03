@@ -10,6 +10,7 @@ import api from '../../services/api.js'
 import Skeleton from '../../components/Skeleton.vue'
 import OfflineBanner from './components/OfflineBanner.vue'
 import ToastHost from './components/ToastHost.vue'
+import UserCard from '../../components/UserCard.vue'
 import { useReloadCurrent } from '../../utils/useReloadCurrent.js'
 
 const topics = ['全部', '筹备期', '进行中', '复盘期', '其他']
@@ -24,6 +25,15 @@ const sort = ref('new')
 const list = ref([])
 const loading = ref(true)
 const unread = ref(0)
+
+/* 用户卡片：点头像/昵称看对方是谁、哪个小队（整卡是链接，必须 stop+prevent 防跳转） */
+const ucOpen = ref(false)
+const ucUser = ref({})
+function openUser(u, e) {
+  if (e) { e.stopPropagation(); e.preventDefault() }
+  ucUser.value = u || {}
+  ucOpen.value = true
+}
 
 async function load() {
   loading.value = true
@@ -159,7 +169,28 @@ onUnmounted(() => { touching = false })
         <h2 class="title">{{ p.title }}</h2>
         <p class="excerpt">{{ (p.content || '').slice(0, 72) }}</p>
         <div class="foot">
-          <span class="byline">
+          <span
+            class="byline clickable"
+            role="button"
+            tabindex="0"
+            :aria-label="`查看 ${(p.authorName || p.author)} 的资料`"
+            @click="openUser({
+              userId: p.authorId,
+              name: p.authorName || p.author,
+              team: p.author,
+              verifyStatus: p.authorVerified ? 'verified' : '',
+              avatar: p.authorAvatar,
+              school: p.authorSchool
+            }, $event)"
+            @keydown.enter="openUser({
+              userId: p.authorId,
+              name: p.authorName || p.author,
+              team: p.author,
+              verifyStatus: p.authorVerified ? 'verified' : '',
+              avatar: p.authorAvatar,
+              school: p.authorSchool
+            }, $event)"
+          >
             <span class="avatar-mini">
               <img v-if="p.authorAvatar" :src="p.authorAvatar" alt="" />
               <i v-else>{{ [...(p.authorName || p.author || '乡')][0] }}</i>
@@ -181,6 +212,18 @@ onUnmounted(() => { touching = false })
     <!-- 悬浮发布按钮已由 App.vue 全局 FAB 提供（移动端 Tab 栏中间凸起钮 + 桌面顶栏「发布」），
          此处不再重复，避免双按钮堆叠 -->
     <ToastHost />
+
+    <!-- 用户卡片：点头像/昵称弹出 -->
+    <UserCard
+      v-model:open="ucOpen"
+      :user-id="ucUser.userId"
+      :name="ucUser.name"
+      :team="ucUser.team"
+      :identity="ucUser.identity"
+      :verify-status="ucUser.verifyStatus"
+      :avatar="ucUser.avatar"
+      :school="ucUser.school"
+    />
   </div>
 </template>
 
@@ -300,6 +343,8 @@ onUnmounted(() => { touching = false })
 .foot .ic { display: inline-flex; align-items: center; gap: 3px; }
 /* 作者署名：小头像 + 昵称 + 认证状态。三样凑齐，读者才知道这是谁说的 */
 .byline { display: inline-flex; align-items: center; gap: 5px; }
+.byline.clickable { cursor: pointer; border-radius: 6px; }
+.byline.clickable:hover .author { text-decoration: underline; }
 .avatar-mini {
   width: 19px; height: 19px; border-radius: 50%; overflow: hidden; flex: none;
   display: grid; place-items: center; background: linear-gradient(135deg, var(--c-red), var(--c-gold));

@@ -21,6 +21,7 @@ import {
 import api from '../../services/api.js'
 import { useAuthStore } from '../../stores/auth.js'
 import haptics from '../../utils/haptics.js'
+import UserCard from '../../components/UserCard.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -36,6 +37,19 @@ const openMember = ref('')
 const following = ref(false)
 const followPulse = ref(false)
 const inviteCopied = ref(false)
+
+/* 用户卡片：点头像/昵称看队友是谁、联系方式（@click.stop 防止触发成员行的展开操作） */
+const ucOpen = ref(false)
+const ucUser = ref({})
+function openMemberCard(m) {
+  ucUser.value = {
+    userId: m.userId || '',
+    name: nameOf(m),
+    team: team.value?.name || '',
+    avatar: m.avatar || ''
+  }
+  ucOpen.value = true
+}
 
 /* 加入申请：走审批的队伍需要写一句「我是谁、能做什么」 */
 const joinSheet = ref(false)
@@ -240,6 +254,20 @@ function dmLeader() {
   router.push({ path: '/messages', query: { team: team.value.name } })
 }
 
+/**
+ * 联系队长（分流减压）：主路径是弹队长卡片 → 换微信/QQ 去站外聊；
+ * 卡片里也保留「站内私信」作为次要方式。找不到队长（旧数据）或自己就是队长时，
+ * 退回原来的私信路径，不让按钮失效。
+ */
+function contactLeader() {
+  const leader = (team.value?.members || []).find((m) => m.rawRole === 'leader')
+  if (!leader || !leader.userId || leader.userId === myId.value) {
+    dmLeader()
+    return
+  }
+  openMemberCard(leader)
+}
+
 /* 过来人咨询 */
 const consultText = ref('')
 const consultTicket = ref('')
@@ -301,7 +329,7 @@ const nameOf = (m) =>
             <UserPlus v-else :size="15" />
             {{ following ? '已关注' : '关注' }}
           </button>
-          <button class="ghost-btn" @click="dmLeader"><MessageCircle :size="15" />私信队长</button>
+          <button class="ghost-btn" @click="contactLeader"><MessageCircle :size="15" />联系队长</button>
           <button class="ghost-btn" @click="shareNative"><Share2 :size="15" />分享</button>
         </div>
       </section>
@@ -324,12 +352,12 @@ const nameOf = (m) =>
         <p class="pending-tip">通过后对方立即能看到队内公告与队友联系方式。</p>
         <ul class="member-list">
           <li v-for="m in team.pendingMembers" :key="m.id" class="pending-item">
-            <span class="avatar">
+            <button class="avatar as-btn" :aria-label="`查看 ${nameOf(m)} 的资料`" @click="openMemberCard(m)">
               <img v-if="m.avatar" :src="m.avatar" alt="" />
               <template v-else>{{ initial(nameOf(m)) }}</template>
-            </span>
+            </button>
             <div class="p-body">
-              <b class="m-name">{{ nameOf(m) }}</b>
+              <b class="m-name clickable" @click="openMemberCard(m)">{{ nameOf(m) }}</b>
               <small v-if="m.note" class="p-note">{{ m.note }}</small>
               <small v-else class="p-note mute">没有留言 · {{ m.joinedAt }} 申请</small>
             </div>
@@ -382,11 +410,11 @@ const nameOf = (m) =>
             @click="toggleMember(m)"
           >
             <div class="m-row">
-              <span class="avatar" :class="{ lead: m.rawRole === 'leader' }">
+              <button class="avatar as-btn" :class="{ lead: m.rawRole === 'leader' }" :aria-label="`查看 ${nameOf(m)} 的资料`" @click.stop="openMemberCard(m)">
                 <img v-if="m.avatar" :src="m.avatar" alt="" />
                 <template v-else>{{ initial(nameOf(m)) }}</template>
-              </span>
-              <span class="m-name">
+              </button>
+              <span class="m-name clickable" @click.stop="openMemberCard(m)">
                 {{ nameOf(m) }}<i v-if="m.userId === myId" class="me">我</i>
               </span>
               <span class="m-role" :class="{ 'm-leader': m.rawRole === 'leader', 'm-co': m.rawRole === 'co_leader' }">
@@ -582,6 +610,15 @@ const nameOf = (m) =>
     <transition name="fade">
       <div v-if="toast" class="toast">{{ toast }}</div>
     </transition>
+
+    <!-- 用户卡片：点头像/昵称弹出，看队友资料、换微信/QQ 联系 -->
+    <UserCard
+      v-model:open="ucOpen"
+      :user-id="ucUser.userId"
+      :name="ucUser.name"
+      :team="ucUser.team"
+      :avatar="ucUser.avatar"
+    />
   </div>
 </template>
 
@@ -693,6 +730,14 @@ const nameOf = (m) =>
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .avatar.lead { background: var(--c-red-soft); color: var(--c-red); }
+/* 头像改为可点按钮后的样式重置（成员/待审列表共用） */
+.avatar.as-btn {
+  border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit;
+  background: var(--c-fill);
+}
+.avatar.as-btn.lead { background: var(--c-red-soft); color: var(--c-red); }
+.m-name.clickable { cursor: pointer; }
+.m-name.clickable:hover { text-decoration: underline; }
 .m-name { flex: 1; font-size: 15px; min-width: 0; }
 .me {
   font-style: normal; font-size: 10.5px; color: var(--c-text-mute);
