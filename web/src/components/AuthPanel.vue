@@ -164,7 +164,12 @@ function startWxPoll(ttl) {
         wxState.value = 'success'
         const res = await auth.signInWithTokenHash(d.token_hash)
         if (res.demo) { bus.emit('notify', '演示身份已登录'); emit('done'); return }
-        bus.emit('notify', d.is_new_user ? '微信登录成功' : '欢迎回来')
+        // 学生登录后若还没做学籍认证，明确提醒——否则非学生也能进来发帖
+        if (auth.isStudent && !auth.isVerified) {
+          bus.emit('notify', '微信登录成功，请先完成学籍认证再发帖')
+        } else {
+          bus.emit('notify', d.is_new_user ? '微信登录成功' : '欢迎回来')
+        }
         emit('done')
       } else if (d.status === 'expired') {
         stopWxPoll()

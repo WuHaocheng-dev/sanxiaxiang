@@ -25,6 +25,50 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 
+// 身份自适应：学生走「学籍认证」（学校邮箱秒过 + 学生证），村干部/老师走各自的任职认证。
+// 后端 verify_submit 字段是通用的（school/college/studentNo/contact），前端按身份换标签即可，无需改表。
+const KIND = computed(() => {
+  const k = String(route.query.kind || 'student')
+  return ['student', 'villager', 'teacher'].includes(k) ? k : 'student'
+})
+const KIND_META = {
+  student: {
+    title: '学籍认证',
+    sub: '认证后可以建队、发布需求、认领需求。发帖也需要先完成学籍认证（防止非学生冒充进来）。材料只用于核实在校身份。',
+    okText: '已完成学籍认证',
+    mailTitle: '用学校邮箱认证',
+    schoolLabel: '学校全称',
+    schoolPh: '例如：西北农林科技大学',
+    idLabel: '学号',
+    idPh: '例如 2023014567',
+    docLabel: '学生证 / 校园卡照片',
+    showMail: true
+  },
+  villager: {
+    title: '村干部认证',
+    sub: '认证后你发布的村庄需求会带「已认证」标识，队伍更信任、对接更顺畅。材料只用于核实你的任职身份。',
+    okText: '已完成村干部认证',
+    schoolLabel: '村镇 / 单位全称',
+    schoolPh: '例如：XX 县 XX 镇 XX 村村委会',
+    idLabel: '任职编号 / 工号',
+    idPh: '例如 6201XXXX',
+    docLabel: '工作证 / 任职证明照片',
+    showMail: false
+  },
+  teacher: {
+    title: '指导老师认证',
+    sub: '认证后你可作为指导老师发布招募、带队指导。材料只用于核实你的任教身份。',
+    okText: '已完成指导老师认证',
+    schoolLabel: '学校全称',
+    schoolPh: '例如：兰州大学',
+    idLabel: '工号',
+    idPh: '例如 T202301',
+    docLabel: '工作证 / 任教证明照片',
+    showMail: false
+  }
+}
+const meta = computed(() => KIND_META[KIND.value])
+
 // 从建队/发需求页被引过来的，认证完要能自己走回去，否则用户得重新找一遍入口
 const redirectTo = computed(() =>
   typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
@@ -64,9 +108,10 @@ const showForm = computed(() => !isVerified.value && !isPending.value)
 
 const canSubmit = computed(() => {
   const f = form.value
+  const needSchool = KIND.value === 'student' ? 4 : 2
   return (
     f.realName.trim().length >= 2 &&
-    f.school.trim().length >= 4 &&
+    f.school.trim().length >= needSchool &&
     (f.studentNo.trim().length >= 4 || Boolean(docFile.value) || Boolean(existingDocPath.value)) &&
     !saving.value
   )
@@ -276,11 +321,8 @@ function resetMail() {
     </button>
 
     <header class="head">
-      <h1 class="page-title">身份认证</h1>
-      <p class="page-sub">
-        认证后可以建队、发布需求、认领需求。发帖和回帖不需要认证，直接发就行。
-        材料只用于核实在校身份。
-      </p>
+      <h1 class="page-title">{{ meta.title }}</h1>
+      <p class="page-sub">{{ meta.sub }}</p>
     </header>
 
     <div v-if="loading" class="state-box">
@@ -301,7 +343,7 @@ function resetMail() {
         <div class="ok-top">
           <BadgeCheck :size="26" class="ok-ic" />
           <div>
-            <b>已完成校园认证</b>
+            <b>{{ meta.okText }}</b>
             <p>{{ state.school || auth.profile?.school || '在校学生' }} · 可发帖、建队、发布需求</p>
           </div>
         </div>
@@ -344,11 +386,11 @@ function resetMail() {
              先给最快的路，没邮箱的再往下填学生证。
              发信通道没开通时不隐藏这张卡，而是明说「还没开通、先用学生证」——
              静默消失会让人以为这个功能不存在。 -->
-        <section class="card mail-card" :class="{ 'mc-off-state': !mailReady && !mailProbing }">
+        <section v-if="meta.showMail" class="card mail-card" :class="{ 'mc-off-state': !mailReady && !mailProbing }">
           <div class="mc-head">
             <span class="mc-ic"><MailCheck :size="18" /></span>
             <div>
-              <b>用学校邮箱认证</b>
+              <b>{{ meta.mailTitle }}</b>
               <p>发一个 6 位码到你学校邮箱，填回来就通过，不用等人工审核。</p>
             </div>
           </div>
@@ -408,7 +450,7 @@ function resetMail() {
           <p v-if="mailError" class="mc-err">{{ mailError }}</p>
         </section>
 
-        <p v-if="mailReady" class="or-line"><span>没有学校邮箱？用学生证认证</span></p>
+        <p v-if="meta.showMail && mailReady" class="or-line"><span>没有学校邮箱？用学生证认证</span></p>
 
         <section class="card block">
           <h2 class="block-title">在校信息</h2>
@@ -420,8 +462,8 @@ function resetMail() {
           </label>
 
           <label class="field">
-            <span class="label">学校全称 <i>*</i></span>
-            <input v-model="form.school" type="text" maxlength="60" placeholder="例如：西北农林科技大学" />
+            <span class="label">{{ meta.schoolLabel }} <i>*</i></span>
+            <input v-model="form.school" type="text" maxlength="60" :placeholder="meta.schoolPh" />
           </label>
 
           <div class="row">
@@ -457,17 +499,17 @@ function resetMail() {
           <h2 class="block-title">证明材料</h2>
           <p class="tip">
             <Info :size="15" />
-            <span>学号能查到就只填学号；查不到就传一张学生证或校园卡照片。<b>两者至少一项。</b></span>
+            <span>编号能查到就只填编号；查不到就传一张证明照片。<b>两者至少一项。</b></span>
           </p>
 
           <label class="field">
-            <span class="label">学号</span>
+            <span class="label">{{ meta.idLabel }}</span>
             <input
               v-model="form.studentNo"
               type="text"
               maxlength="24"
               inputmode="text"
-              placeholder="例如 2023014567"
+              :placeholder="meta.idPh"
               @input="form.studentNo = form.studentNo.replace(/[^A-Za-z0-9]/g, '')"
             />
           </label>
@@ -478,7 +520,7 @@ function resetMail() {
           </label>
 
           <div class="field">
-            <span class="label">学生证 / 校园卡照片 <small>（选填）</small></span>
+            <span class="label">{{ meta.docLabel }} <small>（选填）</small></span>
 
             <div v-if="docPreview || existingDocPath" class="doc-box">
               <img v-if="docPreview" :src="docPreview" alt="证件预览" />

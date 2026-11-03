@@ -18,7 +18,11 @@ export const useAuthStore = defineStore('auth', {
     // profiles 表镜像：{ nickname, school, grade, identity, tags, role, avatar_url }
     // 远端模式读 public.profiles；演示模式落 localStorage
     profile: null,
-    profileReady: false
+    profileReady: false,
+    // 用户身份：student 大学生 / villager 村干部 / teacher 指导老师（默认 student）。
+    // 学生发帖/发需求必须完成学籍认证；村干部和老师走轻量规则（见 canPost / canPublishDemand）。
+    // 主要存 localStorage（设备级），user_kind 列迁移就绪后也会回写，跨设备才一致。
+    userKind: (() => { try { return localStorage.getItem('sx:user-kind') || 'student' } catch { return 'student' } })()
   }),
   getters: {
     isAuthed: (s) => Boolean(s.user),
@@ -33,11 +37,24 @@ export const useAuthStore = defineStore('auth', {
      * v1.7.0 起认证不再是硬门票 —— 内容本身有审核与举报兜底，
      * 把「认证」当成「准入证」只会让 16/17 的普通用户一篇都发不出来。
      */
+    /**
+     * 发帖准入：
+     *   学生（默认）→ 必须完成学籍认证（verifyStatus==='verified'），否则就是"非学生进来冒充学生发帖"；
+     *   村干部 / 老师 → 按授权走轻量规则：登录 + 填了昵称即可（认证只是加分项）。
+     * 演示模式放行。
+     */
     canPost: (s) => {
       if (!s.user) return false
       if (!isRemoteMode) return true
+      const kind = s.userKind || 'student'
+      if (kind === 'student') return s.profile?.verifyStatus === 'verified'
       return Boolean(String(s.profile?.nickname || '').trim())
     },
+
+    /** 身份判断：微信登录后据此决定是否逼着做学籍认证 */
+    isStudent: (s) => (s.userKind || 'student') === 'student',
+    isVillager: (s) => (s.userKind || 'student') === 'villager',
+    isTeacher: (s) => (s.userKind || 'student') === 'teacher',
 
     /**
      * 建队 / 发布需求的准入：必须已认证。
@@ -54,11 +71,17 @@ export const useAuthStore = defineStore('auth', {
       return s.profile?.verifyStatus === 'verified'
     },
 
-    /** 发布需求：同建队，代表学校对外 */
+    /**
+     * 发布需求：
+     *   学生 → 必须学籍认证（代表学校对外招募/约村委，先证明你是这个学校的学生）；
+     *   村干部 / 老师 → 轻量：登录 + 昵称即可（村庄需求本来就是他们发出来的）。
+     */
     canPublishDemand: (s) => {
       if (!s.user) return false
       if (!isRemoteMode) return true
-      return s.profile?.verifyStatus === 'verified'
+      const kind = s.userKind || 'student'
+      if (kind === 'student') return s.profile?.verifyStatus === 'verified'
+      return Boolean(String(s.profile?.nickname || '').trim())
     },
 
     /** 资料是否还没填完整（引导去 onboarding / 编辑资料） */
@@ -163,6 +186,11 @@ export const useAuthStore = defineStore('auth', {
               verifyLevel: data.verify_level || 'l1'
             }
           : null
+        // user_kind 列就绪后从这里回写；没这列时 data.user_kind 为 undefined，不动本地值
+        if (data?.user_kind) {
+          this.userKind = data.user_kind
+          try { localStorage.setItem('sx:user-kind', data.user_kind) } catch { /* 忽略 */ }
+        }
       } catch (e) {
         console.warn('[auth] 资料读取失败，按未补全处理', e)
         this.profile = null
@@ -231,6 +259,21 @@ export const useAuthStore = defineStore('auth', {
       this.profile = next
       try { localStorage.setItem(LS_PROFILE, JSON.stringify(next)) } catch { /* 忽略 */ }
       return next
+    },
+
+    /**
+     * 设置用户身份（学生 / 村干部 / 老师）。
+     * 主写 localStorage（设备级持久）；user_kind 列存在时一并回写（缺失则静默忽略，
+     * 不影响引导流程——前端闸门以本地值为准）。
+     */
+    async setUserKind(kind) {
+      this.userKind = kind
+      try { localStorage.setItem('sx:user-kind', kind) } catch { /* 隐私模式忽略 */ }
+      if (isRemoteMode && this.user?.id) {
+        try {
+          await supabase.from('profiles').update({ user_kind: kind }).eq('id', this.user.id).select('id')
+        } catch { /* 列可能尚未迁移，本地值已生效 */ }
+      }
     },
 
     /**

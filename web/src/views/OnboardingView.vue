@@ -25,6 +25,14 @@ const nickname = ref('')
 const school = ref('')
 const identity = ref('')
 const tags = ref([])
+
+// 用户身份：决定发帖规则（学生必须学籍认证；村干部/老师轻量）。默认大学生。
+const USER_KINDS = [
+  { k: 'student', label: '大学生', desc: '我要参加三下乡 / 组队' },
+  { k: 'villager', label: '村干部', desc: '我要发布村庄需求' },
+  { k: 'teacher', label: '指导老师', desc: '我要带队 / 指导实践' }
+]
+const userKind = ref(auth.userKind || 'student')
 const saving = ref(false)
 const error = ref('')
 
@@ -67,6 +75,7 @@ onMounted(() => {
     school.value = p.school || ''
     identity.value = p.identity || ''
     tags.value = p.tags || []
+    userKind.value = auth.userKind || 'student'
   }
 })
 
@@ -86,6 +95,7 @@ async function finish() {
       identity: identity.value,
       tags: tags.value
     })
+    await auth.setUserKind(userKind.value)
     // 同步推荐画像：兴趣标签 + 学校（本地存储，可在设置一键清除）
     try {
       rec.setProfile({ interests: tags.value, school: school.value })
@@ -152,6 +162,14 @@ function skip() {
               :class="{ on: identity === i }" @click="identity = identity === i ? '' : i"
             >{{ i }}</button>
           </div>
+          <label class="ob-label">你是？</label>
+          <div class="ob-tags">
+            <button
+              v-for="u in USER_KINDS" :key="u.k" class="tag-btn" type="button"
+              :class="{ on: userKind === u.k }" @click="userKind = userKind === u.k ? 'student' : u.k"
+            >{{ u.label }}</button>
+          </div>
+          <p class="ob-kind-desc">{{ (USER_KINDS.find((u) => u.k === userKind) || USER_KINDS[0]).desc }}</p>
         </template>
 
         <!-- Step 3 关注方向 -->
@@ -217,6 +235,7 @@ function skip() {
   padding: 5px 12px; min-height: 34px; font-size: 12.5px; color: var(--c-text-soft); cursor: pointer;
 }
 .ob-label { display: block; font-size: 13px; color: var(--c-text-soft); margin: 16px 0 8px; }
+.ob-kind-desc { margin: 8px 0 0; font-size: 12.5px; color: var(--c-text-mute); text-align: center; }
 .ob-tags { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
 .tag-btn {
   border: 1px solid var(--c-line); background: #fff; border-radius: 999px;

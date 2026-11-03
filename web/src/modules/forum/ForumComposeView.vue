@@ -465,6 +465,7 @@ onUnmounted(() => {
         action="发帖"
         :pending="auth.profile?.verifyStatus === 'pending'"
         :need-profile="!auth.canPost"
+        :required="auth.isStudent"
       />
 
       <div class="card form">

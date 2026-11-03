@@ -246,7 +246,7 @@ const typeInfo = (v) => typeMeta(v)
       action="发布需求"
       :pending="auth.profile?.verifyStatus === 'pending'"
       :need-profile="auth.profileIncomplete"
-      required
+      :required="auth.isStudent"
     />
 
     <!-- 成功态：明确告诉发布方「下一步会发生什么」，而不是只说"已提交" -->

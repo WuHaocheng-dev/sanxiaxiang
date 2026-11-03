@@ -378,6 +378,18 @@ function go(path) {
       </div>
     </div>
 
+    <!-- 学生未认证：顶部红牌逼着做学籍认证，否则发不了帖（防止非学生冒充进来） -->
+    <div
+      v-if="auth.isAuthed && auth.isStudent && verifyStatus !== 'verified'"
+      class="stu-gate"
+      @click="go('/verify?kind=student')"
+    >
+      <ShieldCheck :size="16" class="sg-ic" />
+      <span v-if="auth.profile?.verifyStatus === 'pending'">学籍认证审核中，通过后即可发帖</span>
+      <span v-else>完成<b>学籍认证</b>后才能发帖（防止非学生冒充）。有学校邮箱 30 秒，或传学生证 1 天</span>
+      <ChevronRight :size="16" class="sg-arrow" />
+    </div>
+
     <!-- 数据栏：真实统计。未登录时整块不出现——
          "0 帖子 / 0 待审 / 0 已发布 / 0 档案" 对一个刚来的人毫无信息量，
          只会让他觉得这里没人。 -->
@@ -432,7 +444,7 @@ function go(path) {
     <div class="block-title">我的内容</div>
     <div class="entries">
       <!-- 认证：已认证就不再占一行，顶部徽章已经说清楚了 -->
-      <div v-if="auth.isAuthed && verifyStatus !== 'verified'" class="entry-card verify-entry" @click="go('/verify')">
+      <div v-if="auth.isAuthed && verifyStatus !== 'verified'" class="entry-card verify-entry" @click="go('/verify?kind=' + (auth.isStudent ? 'student' : auth.isVillager ? 'villager' : 'teacher'))">
         <div class="entry-main">
           <b>
             身份认证
@@ -854,6 +866,17 @@ function go(path) {
 .vbadge.v-pending { background: rgba(180, 130, 40, .14); color: #8A6212; }
 .vbadge.v-rejected, .vbadge.v-none { background: var(--c-red-soft); color: var(--c-red); }
 .verify-entry { border-color: rgba(46, 90, 67, .22); }
+/* 学生未认证红牌：比普通入口更醒目，逼着去学籍认证（防止非学生冒充进来发帖） */
+.stu-gate {
+  display: flex; align-items: center; gap: 8px; margin: 12px 0 0;
+  background: var(--c-red-soft); color: var(--c-red);
+  border: 1px solid rgba(200, 16, 46, .25); border-radius: 12px;
+  padding: 11px 13px; font-size: 13px; line-height: 1.5; cursor: pointer;
+}
+.stu-gate b { font-weight: 700; }
+.sg-ic { flex: none; }
+.sg-arrow { flex: none; margin-left: auto; }
+.stu-gate span { flex: 1; }
 .se-entry { cursor: pointer; }
 .se-entry .entry-arrow.flip { transform: rotate(90deg); }
 .se-entry.is-verified { cursor: default; }
