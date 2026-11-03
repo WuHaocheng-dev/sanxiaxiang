@@ -191,6 +191,22 @@ export const useAuthStore = defineStore('auth', {
           this.userKind = data.user_kind
           try { localStorage.setItem('sx:user-kind', data.user_kind) } catch { /* 忽略 */ }
         }
+        // 联系方式：独立容错读取（迁移未执行时列不存在，忽略即可，不影响主资料）
+        try {
+          const { data: cd } = await supabase
+            .from('profiles')
+            .select('wechat, qq, contact_public')
+            .eq('id', id)
+            .maybeSingle()
+          if (cd) {
+            this.profile = {
+              ...this.profile,
+              wechat: cd.wechat || '',
+              qq: cd.qq || '',
+              contactPublic: Boolean(cd.contact_public)
+            }
+          }
+        } catch { /* 列可能尚未迁移 */ }
       } catch (e) {
         console.warn('[auth] 资料读取失败，按未补全处理', e)
         this.profile = null
@@ -213,7 +229,11 @@ export const useAuthStore = defineStore('auth', {
         tags: Array.isArray(patch.tags) ? patch.tags.slice(0, 6) : (this.profile?.tags || []),
         role: this.profile?.role || 'user',
         avatar_url: patch.avatar_url ?? this.profile?.avatar_url ?? '',
-        bio: String(patch.bio ?? this.profile?.bio ?? '').trim().slice(0, 200)
+        bio: String(patch.bio ?? this.profile?.bio ?? '').trim().slice(0, 200),
+        // 联系方式：即便迁移未执行，内存状态也先记着，UI 不丢
+        wechat: String(patch.wechat ?? this.profile?.wechat ?? '').trim().slice(0, 40),
+        qq: String(patch.qq ?? this.profile?.qq ?? '').trim().slice(0, 40),
+        contactPublic: Boolean(patch.contactPublic ?? this.profile?.contactPublic ?? false)
       }
 
       // 未登录也能先填（提交前会被路由守卫拦去登录），不要在这里抛错
@@ -258,6 +278,16 @@ export const useAuthStore = defineStore('auth', {
       // 写库确认成功之后才更新内存状态，避免 UI 与数据库不一致
       this.profile = next
       try { localStorage.setItem(LS_PROFILE, JSON.stringify(next)) } catch { /* 忽略 */ }
+
+      // 联系方式：独立容错写入。列不存在（迁移未执行）时静默跳过，
+      // 核心资料已在上一步保存，不会因此失败；内存状态 next 已含联系方式。
+      try {
+        await supabase
+          .from('profiles')
+          .update({ wechat: next.wechat, qq: next.qq, contact_public: next.contactPublic })
+          .eq('id', this.user.id)
+          .select('id')
+      } catch { /* 列可能尚未迁移，本地内存状态已更新 */ }
       return next
     },
 

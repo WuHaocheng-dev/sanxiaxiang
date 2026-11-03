@@ -12,12 +12,21 @@ import bus from '../../utils/bus.js'
 import ToastHost from './components/ToastHost.vue'
 import Lightbox from '../gallery/components/Lightbox.vue'
 import MediaGrid from '../../components/ui/MediaGrid.vue'
+import UserCard from '../../components/UserCard.vue'
 
 const route = useRoute()
 const post = ref(null)
 const notFound = ref(false)
 const replyText = ref('')
 const sending = ref(false)
+
+/* 用户卡片（点头像/昵称弹出：看对方是谁、哪个小队、换微信/QQ 联系） */
+const ucOpen = ref(false)
+const ucUser = ref({})
+function openUser(u) {
+  ucUser.value = u || {}
+  ucOpen.value = true
+}
 
 const liked = ref(false)
 const collected = ref(false)
@@ -328,7 +337,17 @@ async function submitReport() {
           <span class="b b-topic">{{ post.topic }}</span>
         </div>
         <h1 class="title">{{ post.title }}</h1>
-        <div class="byline">
+        <button
+          class="byline is-btn"
+          @click="openUser({
+            userId: post.authorId,
+            name: post.authorName || post.author,
+            team: post.author,
+            verifyStatus: post.authorVerified ? 'verified' : '',
+            avatar: post.authorAvatar,
+            school: post.authorSchool
+          })"
+        >
           <span class="by-avatar">
             <img v-if="post.authorAvatar" :src="post.authorAvatar" alt="" />
             <i v-else>{{ [...(post.authorName || post.author || '乡')][0] }}</i>
@@ -345,7 +364,7 @@ async function submitReport() {
               <span class="ic"><Eye :size="12" :stroke-width="1.5" />{{ post.views }}</span>
             </span>
           </span>
-        </div>
+        </button>
         <div class="content body">
           <template v-for="(b, i) in renderBody(post.content)" :key="i">
             <p v-if="b.type === 'p'">
@@ -404,7 +423,10 @@ async function submitReport() {
         >
           <div class="floor-head">
             <span class="floor-no">{{ floorOf(r) }}</span>
-            <span class="author">{{ r.author }}</span>
+            <span
+              class="author clickable"
+              @click="openUser({ userId: r.authorId, name: r.author, team: isAuthorReply(r) ? post.author : '' })"
+            >{{ r.author }}</span>
             <span v-if="isAuthorReply(r)" class="lz">楼主</span>
             <span class="floor-date">{{ r.date }}</span>
           </div>
@@ -428,7 +450,10 @@ async function submitReport() {
           <div v-if="childrenOf(r.id).length" class="sub-replies">
             <div v-for="c in visibleChildren(r)" :key="c.id" class="sub-reply">
               <div class="sub-head">
-                <span class="author">{{ c.author }}</span>
+                <span
+                  class="author clickable"
+                  @click="openUser({ userId: c.authorId, name: c.author, team: isAuthorReply(c) ? post.author : '' })"
+                >{{ c.author }}</span>
                 <span v-if="isAuthorReply(c)" class="lz">楼主</span>
                 <span class="floor-date">{{ c.date }}</span>
                 <button class="act-mini ghost" @click="startReply(c)">回复</button>
@@ -497,6 +522,18 @@ async function submitReport() {
     <!-- 帖子配图灯箱（内嵌预览，不再 window.open） -->
     <Lightbox v-if="post" :list="lbList" :index="lbIndex" @update:index="lbIndex = $event" />
     <ToastHost />
+
+    <!-- 用户卡片：点头像/昵称弹出，看对方是谁、哪个小队、换微信/QQ 联系 -->
+    <UserCard
+      v-model:open="ucOpen"
+      :user-id="ucUser.userId"
+      :name="ucUser.name"
+      :team="ucUser.team"
+      :identity="ucUser.identity"
+      :verify-status="ucUser.verifyStatus"
+      :avatar="ucUser.avatar"
+      :school="ucUser.school"
+    />
   </div>
 </template>
 
@@ -518,6 +555,15 @@ async function submitReport() {
 
 /* 作者署名块：头像 + 昵称 + 认证状态 + 学校/时间，替代原来只有一串名字的一行 */
 .byline { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+/* 点头像/昵称看对方资料：把署名块变成按钮，但保留原有排布 */
+.byline.is-btn {
+  background: none; border: none; padding: 0; margin: 2px 0 0;
+  font: inherit; color: inherit; text-align: left; cursor: pointer; width: fit-content;
+  border-radius: 10px;
+}
+.byline.is-btn:hover .by-name { text-decoration: underline; }
+.author.clickable { cursor: pointer; }
+.author.clickable:hover { text-decoration: underline; opacity: .85; }
 .by-avatar {
   width: 38px; height: 38px; border-radius: 50%; flex: none; overflow: hidden;
   display: grid; place-items: center; color: #fff; font-size: 16px; font-weight: 600;

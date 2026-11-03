@@ -232,6 +232,7 @@ export default {
         post.replies = (replyRows || []).map((r) => ({
           id: r.id,
           author: r.author_id ? '队员' : '热心队员',
+          authorId: r.author_id || '',
           content: r.content,
           date: String(r.created_at || '').slice(0, 10),
           // 楼中楼：parent_id 由 review 之后的迁移补列，缺列时字段为 undefined，

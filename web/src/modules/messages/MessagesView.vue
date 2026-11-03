@@ -11,7 +11,7 @@
  */
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronLeft, SendHorizontal, MessageCircle, Users as UsersIcon } from 'lucide-vue-next'
+import { ChevronLeft, SendHorizontal, MessageCircle, Users as UsersIcon, X, ShieldCheck } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import { useAuthStore } from '../../stores/auth.js'
 import bus from '../../utils/bus.js'
@@ -26,6 +26,12 @@ const activeId = ref('')
 const loading = ref(true)
 const draft = ref('')
 const scroller = ref(null)
+
+/* 削减私信：首次发送需先签《文明交流公约》（与「换微信/QQ」同一份，全局记一次）。
+   签过之后发消息不再打扰；没签过则弹公约，确认后才真正发出。 */
+const dmAgreed = ref(localStorage.getItem('sx:contact-agreed') === '1')
+const showPact = ref(false)
+const pactChecked = ref(false)
 
 const active = computed(() => threads.value.find((t) => t.id === activeId.value) || null)
 const totalUnread = computed(() => threads.value.reduce((s, t) => s + (t.unread || 0), 0))
@@ -87,6 +93,11 @@ async function send() {
     router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
+  // 削减私信：首条消息前先签《文明交流公约》（与「换微信/QQ」同一份，全局只签一次）
+  if (!dmAgreed.value) {
+    showPact.value = true
+    return
+  }
   // 乐观更新：先把气泡放上去，再等服务器确认。
   // 这条链路要经过 pages.dev 反代，弱网下单次往返能到十几秒；
   // 不这么做的话，用户点完发送盯着「还没有消息」十几秒，会以为坏了而重复点击。
@@ -115,6 +126,15 @@ async function send() {
   if (th) {
     Object.assign(target, th)
   }
+}
+
+async function confirmPact() {
+  if (!pactChecked.value) return
+  localStorage.setItem('sx:contact-agreed', '1')
+  dmAgreed.value = true
+  showPact.value = false
+  pactChecked.value = false
+  await send()
 }
 
 const timeOf = (iso) => {
@@ -172,6 +192,9 @@ onMounted(() => { load(false); publishUnread() })
             <small v-if="active.peerSchool">{{ active.peerSchool }}</small>
           </div>
         </header>
+        <p class="chat-tip">
+          平台不托管聊天记录 · 加微信 / QQ 聊更方便（点对方头像资料卡里的「联系TA」）
+        </p>
 
         <div ref="scroller" class="chat-body">
           <p v-if="active.demo" class="demo-note">演示环境：消息保存在这台设备上，对方还看不到。正式版上线后这里会实时送达。</p>
@@ -205,6 +228,26 @@ onMounted(() => { load(false); publishUnread() })
         <p>选择一个会话，或从队伍空间发起私信</p>
       </div>
     </section>
+
+    <!-- 首条消息前的《文明交流公约》闸（削减私信：签过一次即不再打扰） -->
+    <div v-if="showPact" class="mask" @click.self="showPact = false">
+      <div class="card pact-modal">
+        <button class="x" aria-label="关闭" @click="showPact = false"><X :size="18" /></button>
+        <p class="pact-title"><ShieldCheck :size="15" /> 文明交流公约</p>
+        <p class="pact-text">
+          私信为站内辅助联系方式，平台不托管聊天记录、也不做内容留存。
+          交换微信 / QQ 后，沟通移至站外更方便。我承诺：不发送骚扰、广告、诈骗信息；如遭骚扰可随时举报。
+        </p>
+        <label class="pact-check">
+          <input type="checkbox" v-model="pactChecked" />
+          <span>我已阅读并同意上述公约</span>
+        </label>
+        <div class="pact-actions">
+          <button class="btn btn-ghost" @click="showPact = false">暂不发送</button>
+          <button class="btn" :disabled="!pactChecked" @click="confirmPact">同意并发送</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -245,6 +288,25 @@ onMounted(() => { load(false); publishUnread() })
 .chat-head { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
 .chat-head b { font-size: 15px; display: block; }
 .chat-head small { color: var(--c-text-soft); }
+.chat-tip {
+  margin: 0 0 8px; font-size: 12px; line-height: 1.6; color: var(--c-text-soft);
+  background: rgba(46, 90, 67, 0.06); border-radius: 8px; padding: 8px 10px;
+}
+.mask {
+  position: fixed; inset: 0; z-index: 400;
+  background: rgba(43, 43, 43, 0.45);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.pact-modal { position: relative; width: 100%; max-width: 380px; padding: 22px; }
+.pact-modal .x {
+  position: absolute; top: 12px; right: 12px; border: none; background: none;
+  color: var(--c-text-soft); cursor: pointer; padding: 4px; line-height: 0;
+}
+.pact-title { display: flex; align-items: center; gap: 5px; margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.pact-text { margin: 0; font-size: 13px; line-height: 1.7; color: var(--c-text-soft); }
+.pact-check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; cursor: pointer; }
+.pact-check input { width: 16px; height: 16px; accent-color: var(--c-red); }
+.pact-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 .back { border: none; background: none; cursor: pointer; padding: 4px; color: var(--c-text); }
 .chat-body {
   flex: 1; overflow-y: auto; padding: 8px 2px; min-height: 300px;

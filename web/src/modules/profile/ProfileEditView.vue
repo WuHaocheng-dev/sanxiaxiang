@@ -25,7 +25,7 @@ import bus from '../../utils/bus.js'
 const router = useRouter()
 const auth = useAuthStore()
 
-const EMPTY = { nickname: '', school: '', grade: '', identity: '', bio: '', avatar_url: '' }
+const EMPTY = { nickname: '', school: '', grade: '', identity: '', bio: '', avatar_url: '', wechat: '', qq: '', contactPublic: false }
 const form = ref({ ...EMPTY })
 const snapshot = ref({ ...EMPTY })   // 用于判断「有没有改动」
 const IDENTITIES = ['本科生', '研究生', '指导教师', '团队负责人', '社会人士', '其他']
@@ -71,7 +71,10 @@ onMounted(async () => {
     grade: p.grade || '',
     identity: p.identity || '',
     bio: p.bio || '',
-    avatar_url: p.avatar_url || ''
+    avatar_url: p.avatar_url || '',
+    wechat: p.wechat || '',
+    qq: p.qq || '',
+    contactPublic: Boolean(p.contactPublic)
   }
   form.value = { ...filled }
   snapshot.value = { ...filled }
@@ -128,7 +131,10 @@ async function save() {
       grade: form.value.grade,
       identity: form.value.identity,
       bio: form.value.bio,
-      avatar_url: form.value.avatar_url
+      avatar_url: form.value.avatar_url,
+      wechat: form.value.wechat,
+      qq: form.value.qq,
+      contactPublic: form.value.contactPublic
     })
     snapshot.value = { ...form.value, nickname: nick }
     saved.value = true
@@ -219,6 +225,29 @@ async function save() {
         <textarea v-model="form.bio" rows="3" maxlength="200" placeholder="例：跑过 3 个省 7 个村，擅长访谈提纲和口述史整理"></textarea>
         <small class="hint">{{ form.bio.length }}/200 · 写满 10 个字更容易被队友选中</small>
       </label>
+
+      <!-- 联系方式：用于「换微信/QQ 聊」，平台不托管聊天记录；默认不公开 -->
+      <div class="contact-box">
+        <div class="cb-head">
+          <span class="label">联系方式</span>
+          <label class="switch">
+            <input type="checkbox" v-model="form.contactPublic" />
+            <span class="track"><i></i></span>
+            <span class="switch-text">允许他人看到</span>
+          </label>
+        </div>
+        <p class="cb-tip">开启后，队友点开你的头像资料卡就能看到，方便加微信 / QQ 沟通，省去站内来回。</p>
+        <div class="row">
+          <label class="field">
+            <span class="label">微信号</span>
+            <input v-model="form.wechat" maxlength="40" placeholder="选填，例：xiaolin_2026" />
+          </label>
+          <label class="field">
+            <span class="label">QQ</span>
+            <input v-model="form.qq" maxlength="40" placeholder="选填，例：123456789" />
+          </label>
+        </div>
+      </div>
     </section>
 
     <!-- 底部固定保存栏：任何滚动位置都能点到 -->
@@ -303,6 +332,25 @@ input:focus, textarea:focus { outline: none; border-color: var(--c-red); }
   padding: 7px 13px; font-size: 13px; color: var(--c-text-soft); cursor: pointer;
 }
 .chip.on { border-color: var(--c-red); color: var(--c-red); background: var(--c-red-soft); }
+
+/* 联系方式区块 */
+.contact-box { margin-top: 4px; padding: 14px 14px 16px; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-fill); }
+.cb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cb-tip { margin: 6px 0 12px; font-size: 12.5px; line-height: 1.6; color: var(--c-text-soft); }
+/* 开关：纯 CSS 切换，无第三方依赖 */
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--c-text-soft); }
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch .track {
+  width: 40px; height: 22px; border-radius: 999px; background: var(--c-line);
+  position: relative; transition: background .18s ease; flex: none;
+}
+.switch .track i {
+  position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .18s ease;
+}
+.switch input:checked + .track { background: var(--c-green); }
+.switch input:checked + .track i { transform: translateX(18px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--c-red); outline-offset: 2px; }
 .err-bar {
   display: flex; align-items: center; gap: 6px; border-radius: 10px;
   padding: 10px 12px; font-size: 13px; margin: 0 0 12px;
