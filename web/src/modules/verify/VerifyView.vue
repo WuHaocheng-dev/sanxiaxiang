@@ -443,7 +443,7 @@ function resetMail() {
               <button class="btn-ghost" :disabled="mailSending" @click="resetMail">换个邮箱</button>
             </div>
             <p class="mc-tip">
-              没收到？翻一下垃圾邮件。发件人是平台，不是学校。
+              没收到？翻一下垃圾邮件，或等一两分钟再试。发件人显示的是平台合作的验证邮箱，不是学校教务。
             </p>
           </template>
 
