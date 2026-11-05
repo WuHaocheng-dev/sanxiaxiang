@@ -3,8 +3,10 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../../services/api.js'
 import bus from '../../utils/bus.js'
+import { useAuthStore } from '../../stores/auth.js'
 
 const router = useRouter()
+const auth = useAuthStore()
 /** 需求核实是另一套判断（核单位，不是核内容），单独一页，这里只做入口 */
 function goVerify() {
   router.push('/profile/admin/demands')
@@ -39,6 +41,7 @@ const reasonError = ref('')
 const lightboxSrc = ref('')
 
 const auditLogs = ref([])
+const verifyPending = ref(0)
 
 /* ---- 小队录入链接（发到微信群让别的小队自己交材料）---- */
 const showIntake = ref(false)
@@ -190,6 +193,26 @@ function setActive(item) {
 }
 
 onMounted(async () => {
+  /* 进后台的两条路：
+     ① 账号角色 —— 管理员用自己的邮箱密码登录，进来就该直接看到队列。
+        数据接口（get_review_queue / review_decide / verify_*）都是 RPC，
+        服务端自己会再判一次 is_reviewer，所以前端这道门只是体验层，
+        放开它不会降低安全性。
+     ② 共享口令 —— 给暂时没有账号的运营同学留的后门，保留不动。 */
+  try {
+    await auth.waitReady()
+  } catch { /* pinia 未就绪时按未登录处理 */ }
+
+  if (auth.canReview) {
+    mode.value = 'role'
+    roleLabel.value = auth.profile?.role === 'admin' ? '管理员' : '版主'
+    unlocked.value = true
+    await load()
+    checking.value = false
+    window.addEventListener('keydown', onKey)
+    return
+  }
+
   const s = await api.adminCheckSession()
   mode.value = s.mode
   if (s.authed) {
@@ -251,6 +274,8 @@ async function login() {
 }
 
 async function logout() {
+  // 角色登录的人没有服务端 cookie 可清，「退出后台」就是回个人中心
+  if (mode.value === 'role') { router.push('/profile'); return }
   await api.adminLogout()
   unlocked.value = false
   items.value = []
@@ -263,6 +288,14 @@ async function load() {
   auditLogs.value = await api.getAuditLogs()
   loading.value = false
   if (!activeKey.value && items.value.length) activeKey.value = rowKey(items.value[0])
+  // 认证待审数：后台首页要能一眼看到「还有几个人在等认证」，
+  // 否则学籍审核这种低频队列很容易被忘在角落（有人等了三天没人处理）。
+  try {
+    const q = await api.queue('pending')
+    verifyPending.value = q.ok ? q.items.length : 0
+  } catch {
+    verifyPending.value = 0
+  }
 }
 
 async function approve(item) {
@@ -368,7 +401,9 @@ async function batchApprove() {
         <h1 class="page-title">内容审核工作台</h1>
         <div class="head-right">
           <span class="count-chip">待审核 {{ items.filter((i) => !doneMap[rowKey(i)]).length }}</span>
-          <button class="btn btn-ghost" @click="router.push('/profile/admin/verify')">认证审核</button>
+          <button class="btn btn-ghost" @click="router.push('/profile/admin/verify')">
+            认证审核<span v-if="verifyPending" class="verify-dot">{{ verifyPending }}</span>
+          </button>
           <button class="btn btn-ghost verify-entry" @click="goVerify">需求核实</button>
           <button class="btn btn-ghost logout" @click="logout">退出</button>
         </div>
@@ -616,6 +651,13 @@ async function batchApprove() {
 .page-title { font-size: 24px; margin: 0; }
 .head-right { display: flex; align-items: center; gap: 10px; }
 .count-chip { font-size: 13px; color: var(--c-red); border: 1px solid var(--c-red); border-radius: 999px; padding: 4px 12px; }
+/* 认证待审数：缩在按钮里的一枚小角标，不抢主按钮的位置，但能让人看见「有事要做」 */
+.verify-dot {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px;
+  font-size: 11px; font-weight: 700; line-height: 1;
+  color: #fff; background: var(--c-red); border-radius: 999px;
+}
 .logout { min-height: 40px; padding: 6px 14px; font-size: 13px; }
 .queue-note { font-size: 13px; color: var(--c-text-soft); margin: 8px 0 16px; }
 

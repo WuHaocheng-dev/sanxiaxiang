@@ -84,11 +84,21 @@ const statusBadge = (s) => {
   return { text: '待审核', cls: 'wait' }
 }
 
-const isAdmin = computed(() => sessionStorage.getItem(LS_ADMIN_GATE) === '1')
+/* 管理后台入口：以真实角色为准。
+   此前这里只看 sessionStorage 里「输过口令」的标记，于是用管理员账号登录的人
+   在自己的个人中心里根本看不到入口 —— 后台功能都在，只是找不到门。
+   现在角色（auth.canReview）或口令标记任一成立就显示。 */
+const isAdmin = computed(
+  () => auth.canReview || sessionStorage.getItem(LS_ADMIN_GATE) === '1'
+)
 
 /* 身份认证状态：个人中心是用户唯一必然会来的地方，认证状态必须一眼可见。
-   v1.7.0 起认证不再是发帖门票，所以文案从「解锁发帖」改成「免人工审核」。 */
-const verifyStatus = computed(() => auth.profile?.verifyStatus || 'none')
+   v1.7.0 起认证不再是发帖门票，所以文案从「解锁发帖」改成「免人工审核」。
+   管理员免认证（后端 is_verified 已放行），这里也统一按「已认证」呈现 ——
+   否则头像旁写「已认证」、下面卡片写「未认证」，自己都看着别扭。 */
+const verifyStatus = computed(
+  () => (auth.canReview ? 'verified' : auth.profile?.verifyStatus || 'none')
+)
 const verifyLabel = computed(
   () => ({ verified: '已认证', pending: '审核中', rejected: '未通过' }[verifyStatus.value] || '未认证')
 )
@@ -167,17 +177,21 @@ async function confirmSe() {
 }
 
 /* 头像旁那枚小标签：优先说「身份」，而不是「普通成员」这种无信息量的词。
-   全站 16/17 的用户都是「普通成员」，把这四个字挂在名字旁边等于没说。 */
+   全站 16/17 的用户都是「普通成员」，把这四个字挂在名字旁边等于没说。
+
+   管理员在这里不许露出「版主 / 管理员」字样 —— 这个账号要和普通同学一样发帖、报名、
+   在队伍里当普通成员，一旦名字旁边挂着管理身份，别人就不敢正常说话了。
+   他本来就免认证，所以对外统一说「已认证」，语义没错，也不扎眼。 */
 const roleLabel = computed(() => {
   if (!auth.isAuthed) return '访客'
-  if (isAdmin.value) return '版主'
+  if (auth.canReview) return '已认证'
   if (verifyStatus.value === 'verified') return '已认证'
   if (verifyStatus.value === 'pending') return '认证中'
   return '未认证'
 })
 const roleCls = computed(() => {
   if (!auth.isAuthed) return 'role-guest'
-  if (isAdmin.value) return 'role-mod'
+  if (auth.canReview) return 'role-ok'
   if (verifyStatus.value === 'verified') return 'role-ok'
   if (verifyStatus.value === 'pending') return 'role-wait'
   return 'role-normal'
@@ -586,6 +600,15 @@ function go(path) {
     <!-- 功能菜单 -->
     <div class="block-title">设置</div>
     <div class="card menu">
+      <!-- 管理后台：设置区第一行，不塞进「更多设置」。
+           这是管理员每天要用的入口，藏两层等于没有 —— 此前它就埋在折叠里，
+           结果认证申请堆了三天没人处理。 -->
+      <div v-if="isAdmin" class="menu-row admin-row" @click="go('/profile/admin')">
+        <ShieldCheck :size="19" class="menu-icon" />
+        <span class="menu-text">管理后台</span>
+        <span class="menu-value">审核 · 认证</span>
+        <ChevronRight :size="18" class="menu-arrow" />
+      </div>
       <div v-if="auth.isAuthed" class="menu-row" @click="showTeamSheet = true">
         <PencilLine :size="19" class="menu-icon" />
         <span class="menu-text">编辑团队名</span>
@@ -654,11 +677,6 @@ function go(path) {
         <div class="menu-row" @click="go('/agreement')">
           <FileText :size="19" class="menu-icon" />
           <span class="menu-text">用户协议</span>
-          <ChevronRight :size="18" class="menu-arrow" />
-        </div>
-        <div v-if="isAdmin" class="menu-row" @click="go('/profile/admin')">
-          <ShieldCheck :size="19" class="menu-icon" />
-          <span class="menu-text">管理后台</span>
           <ChevronRight :size="18" class="menu-arrow" />
         </div>
         <!-- 版本号常驻可见：用户能自己确认装的是哪一版，比"关于我们"里藏三层强。
@@ -977,6 +995,11 @@ function go(path) {
   border-bottom: 1px solid var(--c-line); cursor: pointer; border-radius: 6px;
 }
 .menu-row:last-child { border-bottom: none; }
+/* 管理后台入口：只给管理员自己看，给一层极淡的红底把「这不是普通设置项」说出来。
+   不给整块红——个人中心是日常刷的页面，太跳会让人以为出事了。 */
+.menu-row.admin-row { background: rgba(200, 16, 46, 0.045); }
+.menu-row.admin-row .menu-icon { color: var(--c-red); }
+.menu-row.admin-row .menu-text { font-weight: 600; }
 .menu-row:not(.disabled):hover { background: rgba(107, 107, 107, 0.06); }
 .menu-icon { color: var(--c-text-soft); flex-shrink: 0; }
 .menu-text { flex: 1; font-size: 15px; }

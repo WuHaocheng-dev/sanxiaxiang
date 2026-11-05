@@ -6,6 +6,13 @@
 import { defineStore } from 'pinia'
 import { supabase, isRemoteMode } from '../services/internal.js'
 
+/**
+ * 审核角色（管理员 / 版主）：后端 is_verified() 已对其免认证，
+ * 前端这些「能不能发 / 能不能建队」的预判必须同步放开，
+ * 否则按钮被 v-if 藏起来，人以为功能没了。
+ */
+const isReviewerProfile = (s) => ['admin', 'moderator'].includes(s.profile?.role)
+
 const LS_MOCK_USER = 'sx:mock-user'
 const LS_PROFILE = 'sx:profile'
 
@@ -47,6 +54,7 @@ export const useAuthStore = defineStore('auth', {
       if (!s.user) return false
       if (!isRemoteMode) return true
       const kind = s.userKind || 'student'
+      if (isReviewerProfile(s)) return true
       if (kind === 'student') return s.profile?.verifyStatus === 'verified'
       return Boolean(String(s.profile?.nickname || '').trim())
     },
@@ -68,6 +76,7 @@ export const useAuthStore = defineStore('auth', {
     canCreateTeam: (s) => {
       if (!s.user) return false
       if (!isRemoteMode) return true
+      if (isReviewerProfile(s)) return true
       return s.profile?.verifyStatus === 'verified'
     },
 
@@ -80,6 +89,7 @@ export const useAuthStore = defineStore('auth', {
       if (!s.user) return false
       if (!isRemoteMode) return true
       const kind = s.userKind || 'student'
+      if (isReviewerProfile(s)) return true
       if (kind === 'student') return s.profile?.verifyStatus === 'verified'
       return Boolean(String(s.profile?.nickname || '').trim())
     },

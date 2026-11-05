@@ -197,7 +197,9 @@ export default {
       generatedAt: new Date().toLocaleString('zh-CN'),
       nickname: p.nickname,
       school: p.school,
-      role: p.role,
+      // 报告可能被导出成对外材料，这里不暴露数据库里的原始角色
+      // （管理员的 role 是 admin，直接拼出来等于自报身份）
+      role: '实践者',
       reputation: p.reputation,
       hours,
       joinedTeams: joined.length,
@@ -205,7 +207,7 @@ export default {
       mediaCount: Number(stats.mediaCount) || 0,
       provinces: Number(stats.provinces) || 1,
       posts,
-      portrait: `${p.school} · ${p.role}，累计记录 ${posts.length} 篇实践内容，覆盖 ${Number(stats.provinces) || 1} 个省份。`,
+      portrait: `${p.school ? p.school + ' · ' : ''}累计记录 ${posts.length} 篇实践内容，覆盖 ${Number(stats.provinces) || 1} 个省份。`,
       achievements: [
         `志愿服务时长 ${hours} 小时`,
         `实践成果稿件 ${Number(stats.articlesCount) || posts.length} 篇`,
