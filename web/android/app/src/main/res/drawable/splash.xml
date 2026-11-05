@@ -7,8 +7,8 @@
     - 前景：白色梯田 + 幼苗，居中显示
   
   注意：API<31 的设备不走 SplashScreen API，仍然用
-    drawable-port-*/splash.png 那套 —— 那些 PNG 是构建时生成的占位图，
-    要真正替换需要改 Capacitor 配置后 rebuild，今晚先确保 API 31+ 的体验正确。
+    drawable-port-*/splash.png 那套（已由 scripts/gen-brand-assets.mjs 生成为品牌版）。
+    startX/startY 只接受 0~1 的浮点，写 "50%" 会被 AAPT 直接拒绝。
 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -18,8 +18,8 @@
             <gradient
                 android:type="radial"
                 android:gradientRadius="900dp"
-                android:startX="50%"
-                android:startY="40%"
+                android:startX="0.5"
+                android:startY="0.4"
                 android:startColor="#FAF6ED"
                 android:centerColor="#F4EEE1"
                 android:endColor="#EAE1CE" />

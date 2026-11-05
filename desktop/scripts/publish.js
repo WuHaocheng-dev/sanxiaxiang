@@ -48,14 +48,54 @@ function readNotes() {
     const re = new RegExp(`##\\s*v?${VERSION.replace(/\./g, '\\.')}[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)`)
     const m = text.match(re)
     if (m) {
-      const notes = m[1]
-        .split('\n')
-        .map((l) => l.replace(/^\s*[-*]\s*/, '').trim())
-        .filter((l) => l && !l.startsWith('#'))
+      const notes = parseNotes(m[1])
       if (notes.length) return notes
     }
   }
   return [`版本 ${VERSION} 更新`]
+}
+
+/**
+ * 把 CHANGELOG 段落变成「一句一条」的更新说明。
+ *
+ * 为什么不能直接照搬（踩过）：CHANGELOG 里写的是给人看的 Markdown，
+ *   - `**定位终于定准了**` 这种加粗小标题，照搬进更新弹窗会显示成 `**…**` 乱码
+ *   - 小标题行（`**…**` 独占一行）不是一条说明，混在列表里会让弹窗看起来很乱
+ *   - 说明里带 `——`、`:` 都没问题，但带换行的段落要压成一行
+ *
+ * 规则：
+ *   ① 只取列表项（`-` / `*` 开头）—— 那才是真正的「改了什么」；
+ *      小标题是分组标签，不是一条说明，让它们只留在 CHANGELOG 里
+ *   ② 去掉 Markdown 标记：加粗、行内代码、链接都只留文字（弹窗是纯文本）
+ *   ③ 压成一行，去掉多余空白
+ *
+ * 若一段里一条列表项都没有（写法和预期不符），退而取全部非空行，
+ * 保证更新说明永不为空。
+ */
+function parseNotes(section) {
+  const stripMd = (s) =>
+    s
+      .replace(/\*\*(.+?)\*\*/g, '$1')     // 加粗 → 纯文字
+      .replace(/`(.+?)`/g, '$1')            // 行内代码 → 纯文字
+      .replace(/\[(.+?)\]\((.+?)\)/g, '$1') // 链接 → 只留文字
+      .replace(/\s+/g, ' ')
+      .trim()
+
+  const items = []
+  const others = []
+  for (const raw of section.split('\n')) {
+    const line = raw.trim()
+    if (!line) continue
+    const li = line.match(/^[-*]\s+(.*)$/)
+    if (li) {
+      const text = stripMd(li[1])
+      if (text) items.push(text)
+    } else if (!/^(?:#{1,6}\s+|\*\*.+\*\*)$/.test(line)) {
+      const text = stripMd(line)
+      if (text) others.push(text)
+    }
+  }
+  return items.length ? items : others
 }
 
 /* ---------- 定位产物 ---------- */
@@ -126,8 +166,14 @@ if (srcDir) {
 // 曾经踩过：这里回退到不带版本号的 三下乡交流平台.apk，于是桌面升到 1.2.0、
 // 安卓包还是 1.1.2 的老文件，清单却写着 1.2.0 —— 安卓用户点更新，装完仍是旧版，
 // 而我们自己完全看不出来。宁可这次不发安卓包，也不能发一个挂错版本号的包。
-const apkCandidates = [path.join(ROOT, 'deliverables', `三下乡交流平台-v${VERSION}.apk`)]
-const apkPaired = path.join(ROOT, 'deliverables', '三下乡交流平台.apk')
+//
+// 品牌改名后文件名有两种（"三下乡交流平台" 是旧名，"乡土青行" 是现名）：
+// 两个都认，谁带本版版本号就用谁。
+const apkCandidates = [
+  path.join(ROOT, 'deliverables', `乡土青行-v${VERSION}.apk`),
+  path.join(ROOT, 'deliverables', `三下乡交流平台-v${VERSION}.apk`)
+]
+const apkPaired = path.join(ROOT, 'deliverables', '乡土青行.apk')
 let android = null
 const apkSrc = apkCandidates.find((p) => fs.existsSync(p))
 if (apkSrc) {
