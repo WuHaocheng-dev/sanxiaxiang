@@ -528,9 +528,13 @@ export default {
         .eq('author_id', uid)
         .order('created_at', { ascending: false })
       if (e1) throw e1
+      // 注意：这里不能再 select contact。
+      // 2026-11-05 起 posts/practices 的 contact 列已从 anon/authenticated 收回
+      // （页面上承诺「仅管理员可见」，但原先整表可读，属于说了不给看其实全公开）。
+      // 一旦请求里带上 contact，整条查询会 401，"我的投稿"直接白屏。
       const { data: pracRows, error: e2 } = await supabase
         .from('practices')
-        .select('id,team_name,title,summary,region_code,start_date,end_date,duration,headcount,outputs,pitfalls,contact,status,created_at')
+        .select('id,team_name,title,summary,region_code,start_date,end_date,duration,headcount,outputs,pitfalls,status,created_at')
         .eq('created_by', uid)
         .order('created_at', { ascending: false })
       if (e2) console.warn('[profile] 我的档案查询失败', e2)
