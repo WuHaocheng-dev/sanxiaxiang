@@ -13,6 +13,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -37,6 +38,29 @@ if (!anon) {
 
 const REST = `${SITE}/sb/rest/v1`
 
+/** 用 curl 发请求（Node 22 的 fetch 不认 HTTP(S)_PROXY，直连 pages.dev 会超时）。
+ *  只用 -w 末尾追加状态码，不用 -i：Windows 上 curl -i 的响应头分隔符不一定是 \r\n\r\n，
+ *  解析容易把 body 切坏（会把有数据的表误判成 0 行）。 */
+function http(method, url, headers = {}, body = null) {
+  const args = ['-s', '-X', method, url, '--max-time', '30', '-w', '\n__S__%{http_code}']
+  for (const [k, v] of Object.entries(headers)) args.push('-H', `${k}: ${v}`)
+  if (body !== null) args.push('--data-binary', typeof body === 'string' ? body : JSON.stringify(body))
+
+  let lastErr = ''
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const out = execFileSync('curl', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+      const i = out.lastIndexOf('__S__')
+      return { status: Number(String(out.slice(i + 5)).trim()), text: out.slice(0, i) }
+    } catch (e) {
+      lastErr = e.message.split('\n')[0].slice(0, 80)
+      const t = Date.now()
+      while (Date.now() - t < 1000) { /* busy wait */ }
+    }
+  }
+  return { status: 0, text: '', err: lastErr }
+}
+
 /** 敏感表：这些表只要匿名能读到 1 行就算问题 */
 const SENSITIVE = [
   ['verification_requests', '学籍申请：真名/学号/证件路径/联系方式'],
@@ -56,17 +80,18 @@ const SENSITIVE = [
   ['posts_rejected_archive', '被驳回的帖子存档']
 ]
 
-/** 公开内容表：匿名可读是设计预期，只用来对照确认没多读 */
+/** 公开内容表：匿名可读是设计预期，只用来对照确认没多读。
+ *  注意不能写 select=*：posts/practices/profiles 都有「不可读列」（contact / wechat / qq），
+ *  整表 * 会 401，但那不代表表被挡住了，只是撞到了列级权限。 */
 const PUBLIC_OK = [
-  ['posts', '已发布帖子'],
-  ['teams', '小队'],
-  ['practices', '实践档案'],
-  ['demands', '需求'],
-  ['resources', '资源'],
-  ['gallery', '图集'],
-  ['events', '活动'],
-  ['profiles', '用户公开资料'],
-  ['verification_requests'] // 重复项会被去重
+  ['posts', '已发布帖子', 'select=id,title,created_at&limit=3'],
+  ['teams', '小队', 'select=id,name,contact&limit=3'],
+  ['practices', '实践档案', 'select=id,title,created_at&limit=3'],
+  ['demands', '需求', 'select=id,title&limit=3'],
+  ['resources', '资源', 'select=id,title&limit=3'],
+  ['gallery', '图集', 'select=id,title&limit=3'],
+  ['events', '活动', 'select=id,title&limit=3'],
+  ['profiles', '用户公开资料', 'select=id,nickname,school&limit=3']
 ]
 
 /** 各表「一旦可读就会暴露」的列，用于指出具体风险 */
@@ -84,47 +109,35 @@ const RISKY_COLS = {
   demands: ['contact_name', 'contact_hint']
 }
 
-async function probe(table) {
-  const url = `${REST}/${table}?select=*&limit=3`
-  try {
-    const res = await fetch(url, {
-      headers: { apikey: anon, Authorization: `Bearer ${anon}`, Prefer: 'count=exact' },
-      signal: AbortSignal.timeout(20000)
-    })
-    const text = await res.text()
-    let rows = []
-    try { rows = JSON.parse(text) } catch {}
-    const isArr = Array.isArray(rows)
-    const cols = isArr && rows[0] ? Object.keys(rows[0]) : []
-    const range = res.headers.get('content-range') || ''
-    const total = range.includes('/') ? range.split('/')[1] : String(isArr ? rows.length : 0)
-    return {
-      table,
-      status: res.status,
-      readable: isArr && rows.length > 0,
-      got: isArr ? rows.length : 0,
-      total,
-      cols,
-      err: isArr ? '' : String(text).slice(0, 100)
-    }
-  } catch (e) {
-    return { table, status: 0, readable: false, got: 0, total: '0', cols: [], err: e.message.slice(0, 80) }
+async function probe(table, query = 'select=*&limit=3') {
+  const r = http('GET', `${REST}/${table}?${query}`, {
+    apikey: anon,
+    Authorization: `Bearer ${anon}`,
+    Prefer: 'count=exact'
+  })
+  let rows = null
+  try { rows = JSON.parse(r.text) } catch {}
+  const isArr = Array.isArray(rows)
+  const cols = isArr && rows[0] ? Object.keys(rows[0]) : []
+  const total = String(isArr ? rows.length : 0)
+  return {
+    table,
+    status: r.status,
+    readable: isArr && rows.length > 0,
+    got: isArr ? rows.length : 0,
+    total,
+    cols,
+    err: isArr ? '' : String(r.text).slice(0, 100)
   }
 }
 
 async function probeRpc(fn, body = {}) {
-  try {
-    const res = await fetch(`${REST}/rpc/${fn}`, {
-      method: 'POST',
-      headers: { apikey: anon, Authorization: `Bearer ${anon}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(20000)
-    })
-    const t = await res.text()
-    return { fn, status: res.status, body: t.slice(0, 120) }
-  } catch (e) {
-    return { fn, status: 0, body: e.message.slice(0, 80) }
-  }
+  const r = http('POST', `${REST}/rpc/${fn}`,
+    { apikey: anon, Authorization: `Bearer ${anon}`, 'Content-Type': 'application/json' }, body)
+  const j = (() => { try { return JSON.parse(r.text) } catch { return null } })()
+  const looksRejected = j && typeof j === 'object' && !Array.isArray(j) &&
+    (j.ok === false || j.code === 'FORBIDDEN')
+  return { fn, status: r.status, body: r.text.slice(0, 120), looksRejected }
 }
 
 const pad = (s, n) => String(s).padEnd(n)
@@ -132,10 +145,13 @@ const pad = (s, n) => String(s).padEnd(n)
 async function main() {
   console.log('以「未登录访客」身份（anon key）逐表探测\n')
 
-  const all = [...SENSITIVE, ...PUBLIC_OK.filter(([t]) => !SENSITIVE.some(([s]) => s === t))]
+  const all = [
+    ...SENSITIVE.map(([t, d]) => [t, d, 'select=*&limit=3']),
+    ...PUBLIC_OK.filter(([t]) => !SENSITIVE.some(([s]) => s === t))
+  ]
   const results = []
-  for (const [table, desc] of all) {
-    const r = await probe(table)
+  for (const [table, desc, q] of all) {
+    const r = await probe(table, q || 'select=*&limit=3')
     results.push({ ...r, desc })
   }
 
@@ -169,8 +185,12 @@ async function main() {
   ]
   for (const [fn, body] of rpcs) {
     const r = await probeRpc(fn, body)
-    const ok = r.status === 200
-    console.log(pad(fn, 26) + pad(r.status, 6) + (ok ? '返回 200（需看内容是否为空/被拒）' : '已拒绝'))
+    let verdict
+    if (r.status === 0) verdict = '网络失败（本轮未测到）'
+    else if (r.status === 200 && r.looksRejected) verdict = '✓ 返回 FORBIDDEN/ok:false'
+    else if (r.status === 200) verdict = '⚠ 返回 200，需人工看内容'
+    else verdict = `✓ 已拒绝（${r.status}）`
+    console.log(pad(fn, 26) + pad(r.status, 6) + verdict)
   }
 
   console.log('\n=== 结论 ===')
