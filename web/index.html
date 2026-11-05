@@ -28,22 +28,12 @@
     <meta name="application-name" content="乡土青行" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- 展示字体同时被开屏标题和首屏标题使用，提前拉取可避免「先黑体后跳宋体」的闪动 -->
+    <link rel="preload" href="/fonts/sx-serif-display.woff2" as="font" type="font/woff2" crossorigin />
     <!-- Hero 背景图优先加载（首屏大图，LCP 资源）。
-         四季图随月份换景，静态 preload 会下错季——用两行内联脚本按月注入。
+         四季图随月份换景，静态 preload 会下错季——按月注入的逻辑放在 /splash-guard.js。
+         不能写成内联脚本：CSP 是 script-src 'self'，内联会被浏览器拦截（等于永远不预加载）。
          季节划分与 HomeView/DashboardView 一致：3-5春 6-8夏 9-11秋 12-2冬 -->
-    <script>
-      ;(function () {
-        var m = new Date().getMonth() + 1
-        var s = m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'
-        var l = document.createElement('link')
-        l.rel = 'preload'
-        l.as = 'image'
-        l.href = '/content/gallery/hero-' + s + '-800w.webp'
-        l.imageSrcset = '/content/gallery/hero-' + s + '-800w.webp 1x, /content/gallery/hero-' + s + '-1600w.webp 2x'
-        l.imageSizes = '100vw'
-        document.head.appendChild(l)
-      })()
-    </script>
     <style>
       /* ==========================================================================
          开屏启动动画「纸上乡土」
@@ -93,6 +83,20 @@
         margin: -75vmax 0 0 -75vmax;
         background: radial-gradient(circle, rgba(214, 158, 64, 0.16) 0%, rgba(214, 158, 64, 0) 58%);
         animation: sp-aura 6s cubic-bezier(0.2, 0, 0, 1) 200ms both;
+      }
+      /* 节气色温：开屏光斑随季节换一档（春青/夏绿/秋赭/冬灰蓝）。
+         首帧就要正确，所以颜色写字面值，不等 theme.css 加载。 */
+      :root[data-season="spring"] #boot-splash::before {
+        background: radial-gradient(circle, rgba(63, 122, 94, 0.17) 0%, rgba(63, 122, 94, 0) 58%);
+      }
+      :root[data-season="summer"] #boot-splash::before {
+        background: radial-gradient(circle, rgba(46, 107, 69, 0.17) 0%, rgba(46, 107, 69, 0) 58%);
+      }
+      :root[data-season="autumn"] #boot-splash::before {
+        background: radial-gradient(circle, rgba(169, 98, 43, 0.18) 0%, rgba(169, 98, 43, 0) 58%);
+      }
+      :root[data-season="winter"] #boot-splash::before {
+        background: radial-gradient(circle, rgba(61, 90, 115, 0.16) 0%, rgba(61, 90, 115, 0) 58%);
       }
       /* 纸缘微微压暖：像阳光落在纸的四角，中心留白给画面 */
       #boot-splash::after {
@@ -413,12 +417,19 @@
         #boot-splash .sp-track i { animation: none; width: 100%; opacity: 0.5; }
       }
 
-      /* 内容入场：#app 在幕布退场时淡入，绝不出现「白底闪一下」 */
-      #app { opacity: 0; }
-      #app.is-live { animation: app-reveal 560ms cubic-bezier(0.05, 0.7, 0.1, 1) both; }
-      @keyframes app-reveal {
-        from { opacity: 0; }
-        to { opacity: 1; }
+      /* 内容入场：和 #boot-splash 退场同时开始、同时结束。
+         splash 向上推 680ms cubic-bezier(.62,0,.86,.28) —— app 淡入同步。
+         用 transition 而不是 animation，和 splash 退场严格同 duration / easing，
+         两个 transition 同时触发 → 视觉上就是"纸揭开的瞬间看到下面"。 */
+      #app {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0);
+        transition: opacity 680ms cubic-bezier(0.05, 0.7, 0.1, 1),
+                    transform 680ms cubic-bezier(0.05, 0.7, 0.1, 1);
+      }
+      #app.is-live {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
       }
     </style>
     <script src="/splash-guard.js"></script>

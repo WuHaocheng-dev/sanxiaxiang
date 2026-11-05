@@ -76,8 +76,9 @@ function openItem(p) {
 }
 
 function seeAll() {
-  const name = geo.value?.provinceName || ''
-  router.push(name ? `/practices?province=${encodeURIComponent(name)}` : '/practices')
+  // 传 2 位省级码而不是中文名：远端 practices 表的文本 province 列是空的，按名字匹配不到
+  const code = geo.value?.province || ''
+  router.push(code ? `/practices?province=${encodeURIComponent(code)}` : '/practices')
 }
 </script>
 

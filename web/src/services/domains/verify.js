@@ -98,7 +98,7 @@ export default {
    *
    * @returns {Promise<{ok:boolean, reason?:string, masked?:string, ttl?:number}>}
    */
-  async sendSchoolEmailCode(email) {
+  async sendSchoolEmailCode(email, realName) {
     const addr = String(email || '').trim().toLowerCase()
     if (!isRemoteMode || !supabase) {
       return { ok: false, reason: 'demo' }
@@ -114,7 +114,7 @@ export default {
           'content-type': 'application/json',
           authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ email: addr })
+        body: JSON.stringify({ email: addr, realName: String(realName || '').trim() })
       })
       const data = await r.json().catch(() => null)
       if (!data) return { ok: false, reason: 'server' }

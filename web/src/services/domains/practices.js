@@ -306,9 +306,12 @@ export default {
             .order('id', { ascending: false })
           if (theme) q = q.eq('theme', theme)
           if (province) {
-            q = isRegionCode(province)
-              ? q.like('province_code', `${String(province).slice(0, 2)}%`)
-              : q.eq('province', province)
+            // 统一归一成 2 位省级码再按前缀查：表单写入的行只有 province_code（province 文本列是 null），
+            // 直接用中文名或 2 位码 .eq('province') 会恒为空。
+            const code = normProvince(province)
+            q = /^\d{2}$/.test(code)
+              ? q.like('province_code', `${code}%`)
+              : q.eq('province', String(province))
           }
           if (keyword) {
             const kw = sanitizeKeyword(keyword)

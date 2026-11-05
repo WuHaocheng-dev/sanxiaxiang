@@ -10,6 +10,7 @@
  */
 import { supabase, getData, remoteOrLocal } from '../internal.js'
 import { maskName } from '../../utils/privacy.js'
+import { cityInfo, findCityByName, findProvinceCode } from '../../data/cities.js'
 
 const LS_JOINED = 'teams:joined' // 已报名队伍 id 列表
 const LS_CONSULTS = 'teams:consults' // 过来人咨询记录
@@ -150,7 +151,40 @@ export function seasonOfDate(dateStr) {
    页面要的是 intro / themes / status='招募中' / leader / members。
    这层映射必须集中在这里，否则每个页面都会各自猜字段。 */
 const TEAM_COLUMNS =
-  'id,name,description,themes,theme,school,province,city,season,status,contact,pinned,max_members,creator_id,created_at,join_policy,announcement,skill_needs'
+  'id,name,description,themes,theme,school,province,city,season,status,contact,pinned,max_members,creator_id,created_at,join_policy,announcement,skill_needs,home_city_code,practice_city_code'
+
+/**
+ * 城市字段归一：优先用库里的六位码；旧行没有码时从 province/city 文本反推。
+ * 文本是历史遗留（「平凉·静宁」「甘肃省」），只在读时兜底，不再作为匹配依据。
+ */
+function resolveTeamCity(r) {
+  const provinceCode = findProvinceCode(r.province || '')
+  const practice =
+    cityInfo(r.practice_city_code) ||
+    findCityByName(r.city || '', provinceCode) ||
+    null
+  const home = cityInfo(r.home_city_code) || null
+  return { provinceCode, practice, home }
+}
+
+/** 演示/本地队伍没走 mapTeam，这里补一次城市码，保证列表与推荐口径一致 */
+function normalizeLocalTeam(t) {
+  if (!t) return t
+  const provinceCode = t.provinceCode || findProvinceCode(t.province || '')
+  const practice =
+    cityInfo(t.practiceCityCode) ||
+    findCityByName(t.city || '', provinceCode) ||
+    null
+  const home = cityInfo(t.homeCityCode) || null
+  return {
+    ...t,
+    provinceCode,
+    practiceCityCode: practice?.code || '',
+    practiceCityName: practice?.short || '',
+    homeCityCode: home?.code || '',
+    homeCityName: home?.short || ''
+  }
+}
 
 const ROLE_LABEL = { leader: '队长', co_leader: '副队长', member: '队员' }
 
@@ -185,6 +219,7 @@ function mapTeam(r, members = []) {
      所以剥出来做成角标：正文干净，来源照样标得清楚。 */
   const rawIntro = String(r.description || '')
   const isDemo = /^[（(]示例数据[）)]/.test(rawIntro)
+  const { provinceCode, practice, home } = resolveTeamCity(r)
   return {
     id: r.id,
     name: r.name,
@@ -193,6 +228,11 @@ function mapTeam(r, members = []) {
     skillNeeds: Array.isArray(r.skill_needs) ? r.skill_needs : [],
     province: r.province || '',
     city: r.city || '',
+    provinceCode,
+    practiceCityCode: practice?.code || '',
+    practiceCityName: practice?.short || '',
+    homeCityCode: home?.code || '',
+    homeCityName: home?.short || '',
     season: r.season || '',
     intro: rawIntro.replace(/^[（(]示例数据[）)]\s*/, ''),
     isDemo,
@@ -263,7 +303,7 @@ export default {
         const rows = getData('teams', [])
         const base = Array.isArray(rows) && rows.length ? rows : DEMO_TEAMS
         // 本地新建的排最前，保证「我刚建的队」立刻能看到
-        return [...readLocalTeams(), ...base]
+        return [...readLocalTeams(), ...base].map(normalizeLocalTeam)
       }
     )
   },
@@ -273,7 +313,7 @@ export default {
     const localFind = () => {
       const rows = [...readLocalTeams(), ...(getData('teams', []) || [])]
       const source = rows.length ? rows : DEMO_TEAMS
-      return source.find((t) => String(t.id) === String(id)) || null
+      return normalizeLocalTeam(source.find((t) => String(t.id) === String(id)) || null)
     }
     if (supabase) {
       try {
@@ -301,12 +341,23 @@ export default {
    * 前端不重复写成员表，否则触发器和前端各插一次会撞 unique(team_id,user_id)。
    */
   async createTeam(payload = {}) {
+    // 城市码是唯一匹配依据：接受码或名称，名称走本地城市表反查，存不进就留空。
+    const practiceCity =
+      cityInfo(payload.practiceCityCode) ||
+      findCityByName(payload.practiceCity || payload.city, payload.provinceCode || findProvinceCode(payload.province)) ||
+      null
+    const homeCity =
+      cityInfo(payload.homeCityCode) ||
+      findCityByName(payload.homeCity, payload.homeProvinceCode || '') ||
+      null
     const row = {
       name: String(payload.name || '').trim(),
       description: String(payload.intro || '').trim().slice(0, 2000),
       school: String(payload.school || '').trim().slice(0, 60) || null,
       province: String(payload.province || '').trim().slice(0, 20) || null,
-      city: String(payload.city || '').trim().slice(0, 30) || null,
+      city: String(payload.city || practiceCity?.name || '').trim().slice(0, 30) || null,
+      practice_city_code: practiceCity?.code || null,
+      home_city_code: homeCity?.code || null,
       season: String(payload.season || '').trim() || null,
       themes: Array.isArray(payload.themes) ? payload.themes.slice(0, 5) : [],
       skill_needs: Array.isArray(payload.skillNeeds) ? payload.skillNeeds.slice(0, 6) : [],
@@ -348,6 +399,11 @@ export default {
       themes: row.themes,
       province: row.province || '',
       city: row.city || '',
+      provinceCode: findProvinceCode(row.province) || '',
+      practiceCityCode: row.practice_city_code || '',
+      practiceCityName: practiceCity?.short || '',
+      homeCityCode: row.home_city_code || '',
+      homeCityName: homeCity?.short || '',
       season: row.season || seasonOfDate(new Date().toISOString().slice(0, 10)),
       intro: row.description,
       contact: row.contact || '',

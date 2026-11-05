@@ -71,6 +71,18 @@ const coverage = computed(() => {
   return { total: all.length, provinces: provs.size, samples, teams: teams.size }
 })
 
+/** URL 里的省份可能是定位得到的「甘肃」或 2 位码「62」，而下拉选项用的是档案里的 province 值。
+ *  不回填就会出现「列表已按甘肃筛选，下拉却显示全部省份」的错位。 */
+function syncProvinceFromQuery() {
+  const raw = province.value
+  if (!raw) return
+  const short = (s) => String(s || '').replace(/(壮族自治区|回族自治区|维吾尔自治区|自治区|特别行政区|省|市)$/, '')
+  const hit = provinces.value.find(
+    (p) => p.code === raw || String(p.code).slice(0, 2) === String(raw).slice(0, 2) || p.label === raw || short(p.label) === short(raw)
+  )
+  if (hit) province.value = hit.code
+}
+
 function clearFilters() {
   theme.value = ''
   province.value = ''
@@ -105,6 +117,7 @@ async function load() {
   }
   try {
     await Promise.all(tasks)
+    syncProvinceFromQuery()
     if (!filtered) list.value = listAll.value
   } catch {
     list.value = []

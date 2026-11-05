@@ -46,6 +46,7 @@ const displayIdentity = computed(() => card.value?.identity || props.identity ||
 const displayVerify = computed(() => card.value?.verifyStatus || props.verifyStatus || 'none')
 const displayAvatar = computed(() => card.value?.avatar || props.avatar || '')
 const displaySchool = computed(() => card.value?.school || props.school || '')
+const displayMaskedName = computed(() => card.value?.maskedName || '')
 const initial = computed(() => [...displayName.value][0] || '乡')
 
 const identityLabel = computed(() => {
@@ -144,6 +145,11 @@ const showContact = computed(() => {
         <div v-if="displaySchool" class="uc-row">
           <dt>学校</dt>
           <dd>{{ displaySchool }}</dd>
+        </div>
+        <!-- 半实名：已认证且登记过真名 → 展示打码姓名，可信但不裸奔 -->
+        <div v-if="verified && displayMaskedName" class="uc-row">
+          <dt>认证姓名</dt>
+          <dd>{{ displayMaskedName }}</dd>
         </div>
       </dl>
 

@@ -171,6 +171,13 @@
   font-size: 12px;
   cursor: pointer;
 }
+/* 定位失败时的明确反馈：旧实现点了按钮没任何反应，用户以为按钮坏了 */
+.rail-geo-err {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-text-soft);
+}
 
 /* ---------------- 移动发布 FAB（凸起大红钮） ---------------- */
 .fab-publish {

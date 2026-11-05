@@ -15,6 +15,13 @@ import { AlertTriangle, Users, MapPin, Check, ArrowLeft } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import { useAuthStore } from '../../stores/auth.js'
 import { seasonOfDate } from '../../services/domains/teams.js'
+import {
+  PROVINCES,
+  citiesOfProvince,
+  cityInfo,
+  findCityByName,
+  findProvinceCode
+} from '../../data/cities.js'
 import VerifyBanner from '../../components/VerifyBanner.vue'
 
 const router = useRouter()
@@ -31,7 +38,9 @@ const form = ref({
   name: '',
   school: '',
   province: '',
+  practiceCityCode: '',
   city: '',
+  homeCityCode: '',
   themes: [],
   skillNeeds: [],
   season: seasonOfDate(new Date().toISOString().slice(0, 10)),
@@ -43,23 +52,54 @@ const form = ref({
 const errors = ref({})
 const submitting = ref(false)
 const submitError = ref('')
-const provinces = ref([])
 
-onMounted(async () => {
-  // 学校/地区默认值来自个人资料，少填两项
+/* 省份清单直接用本地城市表，不再依赖远端 regions（远端只有 40 行、没有地级市）。 */
+const provinceOptions = PROVINCES.filter(([code]) => citiesOfProvince(code).length).map(([code, name]) => ({
+  code,
+  name
+}))
+
+const practiceProvinceCode = computed(() => findProvinceCode(form.value.province))
+const practiceCities = computed(() => citiesOfProvince(practiceProvinceCode.value))
+const homeCityGroups = provinceOptions
+  .map((p) => ({ ...p, cities: citiesOfProvince(p.code) }))
+  .filter((p) => p.cities.length)
+
+onMounted(() => {
+  // 学校默认值来自个人资料，少填一项
   if (auth.profile?.school) form.value.school = auth.profile.school
   try {
     const raw = JSON.parse(localStorage.getItem(LS_DRAFT) || 'null')
     if (raw && typeof raw === 'object') form.value = { ...form.value, ...raw }
   } catch { /* 忽略损坏草稿 */ }
 
-  const rows = await api.getRegions().catch(() => null)
-  if (Array.isArray(rows) && rows.length) {
-    const { groupRegions } = await import('../practices/regions.js')
-    const { provinces: ps } = groupRegions(rows)
-    provinces.value = ps
+  // 旧草稿的省份可能是「甘肃」简称，统一成下拉里的全称，否则 select 显示空白
+  if (form.value.province && !provinceOptions.some((p) => p.name === form.value.province)) {
+    const hit = provinceOptions.find((p) => p.code === findProvinceCode(form.value.province))
+    if (hit) form.value.province = hit.name
+  }
+
+  // 旧草稿只存了「平凉·静宁」这类文本，补一次城市码回填
+  if (!form.value.practiceCityCode && form.value.city) {
+    const hit = findCityByName(form.value.city, findProvinceCode(form.value.province))
+    if (hit) form.value.practiceCityCode = hit.code
   }
 })
+
+/* 省份换了就清掉不属于该省的城市，避免提交「甘肃省 + 包头市」这种组合 */
+function onPracticeProvince() {
+  if (!practiceCities.value.some((c) => c.code === form.value.practiceCityCode)) {
+    form.value.practiceCityCode = ''
+    form.value.city = ''
+  }
+  saveDraft()
+}
+
+function onPracticeCity() {
+  const c = cityInfo(form.value.practiceCityCode)
+  form.value.city = c?.name || ''
+  saveDraft()
+}
 
 const canSubmit = computed(() => !submitting.value)
 
@@ -85,6 +125,7 @@ function validate() {
   if (String(form.value.name).trim().length < 2) e.name = '队伍名称至少 2 个字'
   if (!String(form.value.school).trim()) e.school = '填一下学校，方便同校同学找到你'
   if (!String(form.value.province).trim()) e.province = '选一下实践省份'
+  if (!form.value.practiceCityCode) e.city = '选一下实践城市，同城队伍才匹配得到你'
   if (String(form.value.intro).trim().length < 10) e.intro = '简介至少 10 个字：做什么、招什么人'
   errors.value = e
   return Object.keys(e).length === 0
@@ -111,7 +152,10 @@ async function submit() {
       name: form.value.name,
       school: form.value.school,
       province: form.value.province,
+      provinceCode: practiceProvinceCode.value,
       city: form.value.city,
+      practiceCityCode: form.value.practiceCityCode,
+      homeCityCode: form.value.homeCityCode,
       themes: form.value.themes,
       skillNeeds: form.value.skillNeeds,
       season: form.value.season,
@@ -175,18 +219,32 @@ async function submit() {
       <div class="row">
         <label class="field">
           <span class="label">实践省份 <i>*</i></span>
-          <select v-if="provinces.length" v-model="form.province" @change="saveDraft">
+          <select v-model="form.province" @change="onPracticeProvince">
             <option value="">请选择省份</option>
-            <option v-for="p in provinces" :key="p.code" :value="p.name">{{ p.name }}</option>
+            <option v-for="p in provinceOptions" :key="p.code" :value="p.name">{{ p.name }}</option>
           </select>
-          <input v-else v-model="form.province" placeholder="例：甘肃" @blur="saveDraft" />
           <small v-if="errors.province" class="err">{{ errors.province }}</small>
         </label>
         <label class="field">
-          <span class="label">市 / 县</span>
-          <input v-model="form.city" maxlength="20" placeholder="例：平凉·静宁" @blur="saveDraft" />
+          <span class="label">实践城市 <i>*</i></span>
+          <select v-model="form.practiceCityCode" :disabled="!practiceCities.length" @change="onPracticeCity">
+            <option value="">{{ practiceCities.length ? '请选择城市' : '先选省份' }}</option>
+            <option v-for="c in practiceCities" :key="c.code" :value="c.code">{{ c.name }}</option>
+          </select>
+          <small v-if="errors.city" class="err">{{ errors.city }}</small>
+          <small v-else class="hint">同城同学会优先看到这支队伍</small>
         </label>
       </div>
+
+      <label class="field">
+        <span class="label">学校所在城市 <small>（可跳过，用于找同城队友）</small></span>
+        <select v-model="form.homeCityCode" @change="saveDraft">
+          <option value="">不填</option>
+          <optgroup v-for="p in homeCityGroups" :key="p.code" :label="p.name">
+            <option v-for="c in p.cities" :key="c.code" :value="c.code">{{ c.name }}</option>
+          </optgroup>
+        </select>
+      </label>
 
       <div class="field">
         <span class="label">实践主题 <small>（最多选 3 个）</small></span>
@@ -280,7 +338,7 @@ async function submit() {
       <button class="btn-submit" :disabled="auth.canCreateTeam && !canSubmit" @click="submit">
         {{ submitting ? '正在创建…' : (auth.canCreateTeam ? '创建队伍' : '去认证后建队') }}
       </button>
-      <p class="foot-note"><MapPin :size="13" /> 省份只用于组队大厅的地区筛选，不会显示你的精确位置。</p>
+      <p class="foot-note"><MapPin :size="13" /> 只记录队伍所在城市，不采集你的经纬度，也不显示精确位置。</p>
     </section>
   </div>
 </template>

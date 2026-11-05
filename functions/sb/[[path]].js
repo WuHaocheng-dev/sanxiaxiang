@@ -86,6 +86,21 @@ export async function onRequest(context) {
   DROP_RES.forEach((h) => out.delete(h))
   Object.entries(CORS).forEach(([k, v]) => out.set(k, v))
 
+  // 存储对象的安全兜底：反代让 Supabase Storage 文件变成了「本站同源内容」。
+  // 如果放任 text/html、SVG、JS 直接打开，任何能上传的账号都能在站点 origin 下拿到执行上下文
+  // （读 localStorage 里的登录态 = 存储型 XSS）。图片/视频/音频/PDF 正常渲染不受影响，
+  // 其余类型一律降级成下载，并给直链访问套一个 sandbox CSP（对 <img>/<video> 子资源无影响）。
+  if (clean.startsWith('storage/v1/')) {
+    out.set('x-content-type-options', 'nosniff')
+    out.set('content-security-policy', "sandbox; default-src 'none'")
+    const ct = String(out.get('content-type') || '').toLowerCase()
+    const safeType = /^(image\/(jpeg|png|webp|gif|avif)|video\/|audio\/|application\/pdf|application\/octet-stream)/.test(ct)
+    if (ct && !safeType) {
+      out.set('content-type', 'application/octet-stream')
+      out.set('content-disposition', 'attachment')
+    }
+  }
+
   // 上游返回的绝对跳转（邮件里的 action_link、storage 直链等）改写成同源路径，
   // 否则浏览器跟着 Location 又回到被阻断的 supabase.co。
   const loc = out.get('location')

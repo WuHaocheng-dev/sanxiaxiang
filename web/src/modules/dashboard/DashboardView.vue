@@ -1,8 +1,49 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import api from '../../services/api.js'
+import { Navigation } from 'lucide-vue-next'
 import ChinaMap from './components/ChinaMap.vue'
 import SubjectBars from './components/SubjectBars.vue'
+import { getGeo, requestGeo, setManualProvince } from '../../services/domains/recommend.js'
+import { PROVINCE_ANCHORS } from '../../data/geoAnchors.js'
+
+// 用户上次定位/手动选择的省份（7 天内有效）；没有就让地图不画波纹。
+// 用 ref 而不是普通常量：地图页自己也要能定位，定位完成后波纹必须立刻出现。
+const myProvince = ref(getGeo()?.provinceName || '')
+const geoBusy = ref(false)
+const geoNote = ref('')
+
+/**
+ * 地图页定位：用户显式点击才请求，不做静默授权。
+ * force:true 表示「我就要重新定位」——即便之前手动选过省，这次点击也以定位结果为准。
+ */
+async function locateMe() {
+  if (geoBusy.value) return
+  geoBusy.value = true
+  geoNote.value = ''
+  const g = await requestGeo(6000, { force: true })
+  geoBusy.value = false
+  if (!g) {
+    geoNote.value = '定位失败：请允许浏览器使用位置，或直接用右侧下拉手动选择省份'
+    return
+  }
+  myProvince.value = g.provinceName || ''
+  const srcText = g.source === 'gps' ? 'GPS' : g.source === 'network' ? '网络' : '手动选择'
+  geoNote.value = `已定位到 ${g.provinceName}（${srcText}，仅保留省份，不上传坐标）`
+}
+
+/** 手动纠偏：IP 常漂到运营商出口城市，用户点一下就能改，不必反复授权定位 */
+const provinceOptions = [...new Map(PROVINCE_ANCHORS.map(([code, name]) => [name, { code, name }])).values()]
+  .sort((a, b) => a.code.localeCompare(b.code))
+
+function pickProvince(name) {
+  if (!name || name === myProvince.value) return
+  const hit = provinceOptions.find((p) => p.name === name)
+  if (!hit) return
+  setManualProvince(hit.code, hit.name)
+  myProvince.value = hit.name
+  geoNote.value = `已切换为 ${hit.name}（手动选择，7 天内优先于自动定位）`
+}
 
 const loading = ref(true)
 const mapData = ref({ year: '', totalTeams: 0, totalVolunteers: 0, totalHours: 0, provinces: [] })
@@ -112,13 +153,31 @@ async function onTouchEnd() {
 
         <!-- 地图热力图 -->
         <section class="card panel">
-          <h2 class="panel-title">全国实践地图 · 热力分布</h2>
+          <div class="panel-head">
+            <h2 class="panel-title">全国实践地图 · 热力分布</h2>
+            <div class="map-actions">
+              <button class="map-locate" type="button" :disabled="geoBusy" @click="locateMe">
+                <Navigation :size="14" />
+                {{ geoBusy ? '定位中…' : myProvince ? '重新定位' : '定位我的省份' }}
+              </button>
+              <select
+                class="map-pick"
+                :value="myProvince"
+                aria-label="手动选择定位省份"
+                @change="pickProvince($event.target.value)"
+              >
+                <option value="" disabled>手动选省</option>
+                <option v-for="p in provinceOptions" :key="p.code" :value="p.name">{{ p.name }}</option>
+              </select>
+            </div>
+          </div>
+          <p v-if="geoNote" class="map-geo-note" role="status">{{ geoNote }}</p>
           <p class="panel-sub">
             省份点亮 = 平台已收录该省的实践档案。当前共 {{ mapData.provinces.length }} 个省份点亮：
             {{ mapData.provinces.map(p => p.name).join('、') }}——这些省份有团队发布了实践档案，
             其余省份是还没人发布，不是数据缺失。<router-link to="/practices/new">发布你的实践档案，点亮你所在的省份 →</router-link>
           </p>
-          <ChinaMap :provinces="mapData.provinces" />
+          <ChinaMap :provinces="mapData.provinces" :highlight="myProvince" />
           <p class="map-note">圆点大小=志愿者规模；移动端可左右滑动查看。</p>
         </section>
 
@@ -179,9 +238,9 @@ async function onTouchEnd() {
   line-height: 44px;
   padding: 0 20px;
   border-radius: 999px;
-  background: rgba(232, 163, 61, 0.2);
-  border: 1px solid var(--c-gold);
-  color: var(--c-gold);
+  background: var(--c-season-soft);
+  border: 1px solid var(--c-season);
+  color: var(--c-season);
   font-size: 14px;
 }
 
@@ -207,17 +266,60 @@ async function onTouchEnd() {
   color: var(--c-text-soft);
 }
 .season.on {
-  border: 1px solid var(--c-red);
-  background: rgba(200, 16, 46, 0.06);
+  border: 1px solid var(--c-season);
+  background: var(--c-season-soft);
   color: var(--c-text);
 }
 .s-name { font-weight: 700; color: var(--c-green); }
-.season.on .s-name { color: var(--c-red); }
+.season.on .s-name { color: var(--c-season); }
 .s-months { font-size: 12px; }
 .s-desc { font-size: 12px; opacity: 0.8; }
 
 .panel { margin-top: 16px; }
-.panel-title { font-size: 17px; margin: 0 0 14px; }
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.panel-title { font-size: 17px; margin: 0; }
+/* 地图页定位入口：与「当前实践季」同色，属于数据页的功能色而非品牌主色 */
+.map-locate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--c-season);
+  border-radius: 999px;
+  background: var(--c-season-soft);
+  color: var(--c-season);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease-standard), opacity var(--dur-2);
+}
+.map-locate:hover:not(:disabled) { background: var(--c-season-soft); filter: brightness(0.98); }
+.map-locate:disabled { opacity: 0.55; cursor: progress; }
+.map-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.map-pick {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-card);
+  color: var(--c-text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.map-pick:focus-visible { outline: 2px solid var(--c-season); outline-offset: 1px; }
+.map-geo-note {
+  margin: -4px 0 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--c-text-soft);
+}
 .map-note { font-size: 12px; color: var(--c-text-soft); margin: 10px 0 0; }
 .disclaimer { font-size: 12px; color: var(--c-text-soft); margin-top: 14px; }
 .panel-sub {

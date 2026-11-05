@@ -186,18 +186,33 @@ export const useAuthStore = defineStore('auth', {
               verifyLevel: data.verify_level || 'l1'
             }
           : null
-        // user_kind 列就绪后从这里回写；没这列时 data.user_kind 为 undefined，不动本地值
-        if (data?.user_kind) {
-          this.userKind = data.user_kind
-          try { localStorage.setItem('sx:user-kind', data.user_kind) } catch { /* 忽略 */ }
-        }
-        // 联系方式：独立容错读取（迁移未执行时列不存在，忽略即可，不影响主资料）
+        // user_kind 独立容错读取：放进主 select 后，列缺失会导致整条资料读取失败（误判未完善资料）
         try {
-          const { data: cd } = await supabase
+          const { data: kindRow } = await supabase
             .from('profiles')
-            .select('wechat, qq, contact_public')
+            .select('user_kind')
             .eq('id', id)
             .maybeSingle()
+          if (kindRow?.user_kind) {
+            this.userKind = kindRow.user_kind
+            try { localStorage.setItem('sx:user-kind', kindRow.user_kind) } catch { /* 忽略 */ }
+          }
+        } catch { /* 列尚未迁移 */ }
+        // 联系方式只回读「本人」。收口迁移执行后整表 select 已撤销，只能走 RPC；
+        // 迁移未执行的老环境 RPC 会报错，退回直读表，保证不白屏。
+        try {
+          let cd = null
+          const { data: mine, error: rpcErr } = await supabase.rpc('get_my_contacts')
+          if (!rpcErr) cd = Array.isArray(mine) ? mine[0] : mine
+          if (!cd) {
+            // 收口迁移尚未执行（函数不存在）时退回直读，此时整表 select 仍开放
+            const { data: row } = await supabase
+              .from('profiles')
+              .select('wechat, qq, contact_public')
+              .eq('id', id)
+              .maybeSingle()
+            cd = row || null
+          }
           if (cd) {
             this.profile = {
               ...this.profile,
@@ -206,7 +221,7 @@ export const useAuthStore = defineStore('auth', {
               contactPublic: Boolean(cd.contact_public)
             }
           }
-        } catch { /* 列可能尚未迁移 */ }
+        } catch { /* 联系方式读取失败不影响主资料 */ }
       } catch (e) {
         console.warn('[auth] 资料读取失败，按未补全处理', e)
         this.profile = null

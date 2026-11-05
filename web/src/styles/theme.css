@@ -37,6 +37,13 @@
   --c-line-soft: #EFE8DA;
   --c-fill: #F2ECE0;       /* 轻填充：标签底、hover 底 */
 
+  /* 节气点缀色：只用于环境光、栏目圆点这类「氛围件」，
+     不动主色与按钮 —— 品牌红是识别资产，不能被季节改掉。
+     默认值取秋赭，splash-guard.js 会在首帧给 <html> 打上 data-season。 */
+  --c-season: #A9622B;
+  --c-season-soft: rgba(169, 98, 43, 0.08);
+  --c-season-glow: rgba(169, 98, 43, 0.055);
+
   /* 字体栈：展示（宋）/ 正文（黑）/ 数字（等宽衬线，用于数据与编号） */
   --font-display: 'SX Serif', 'Noto Serif SC', 'Source Han Serif SC',
     'Songti SC', 'STSong', 'SimSun', Georgia, serif;
@@ -99,6 +106,30 @@
      mobile-first；>=640px 小平板；>=768px 平板；>=1024px 桌面（汉堡菜单展开为横向导航） */
 }
 
+/* ---------- 节气主题色：四季各一档低饱和点缀 ----------
+   春青 / 夏绿 / 秋赭 / 冬灰蓝。都压在同明度附近，
+   换季时只是纸面环境光轻微转调，不会出现「换了个 App」的割裂感。 */
+:root[data-season="spring"] {
+  --c-season: #3F7A5E;
+  --c-season-soft: rgba(63, 122, 94, 0.08);
+  --c-season-glow: rgba(63, 122, 94, 0.055);
+}
+:root[data-season="summer"] {
+  --c-season: #2E6B45;
+  --c-season-soft: rgba(46, 107, 69, 0.08);
+  --c-season-glow: rgba(46, 107, 69, 0.06);
+}
+:root[data-season="autumn"] {
+  --c-season: #A9622B;
+  --c-season-soft: rgba(169, 98, 43, 0.09);
+  --c-season-glow: rgba(169, 98, 43, 0.06);
+}
+:root[data-season="winter"] {
+  --c-season: #3D5A73;
+  --c-season-soft: rgba(61, 90, 115, 0.08);
+  --c-season-glow: rgba(61, 90, 115, 0.055);
+}
+
 * { box-sizing: border-box; }
 
 html, body {
@@ -120,7 +151,7 @@ html, body {
 body {
   background-color: var(--c-bg);
   background-image:
-    radial-gradient(980px 620px at 6% -10%, rgba(200, 16, 46, 0.05), transparent 62%),
+    radial-gradient(980px 620px at 6% -10%, var(--c-season-glow), transparent 62%),
     radial-gradient(760px 520px at 96% 2%, rgba(46, 90, 67, 0.055), transparent 58%);
   background-attachment: fixed;
   background-repeat: no-repeat;
@@ -301,7 +332,7 @@ img { max-width: 100%; }
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--c-red);
+  background: var(--c-season);
   flex: none;
 }
 

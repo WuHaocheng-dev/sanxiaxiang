@@ -123,12 +123,18 @@ window.addEventListener('pagehide', () => {
 }, { once: true })
 
 /* ---------------- 开屏退场编排 ----------------
-   完整版动画约 1.55s 收尾，留 350ms 让人读完字标再揭开 → 最短 1900ms。
-   会话内二次进入走快速版（只有字标）→ 最短 620ms，不重复强迫观看。
-   上限由 index.html 的内联兜底脚本（2.6s）兜住，脚本异常也不会挡屏。
-   所有计时从「进入页面」起算，而不是从 mount 起算——否则慢网下动画会被拉长成 3 秒。 */
+   完整版动画收尾节奏（按 index.html 内联 CSS）：
+     梯田到 610ms、幼苗 780ms、萤火 3.4s 循环
+     字标 seal 动画 1660ms 开始 → seal+ripple 到 2400ms
+     所以 SPLASH_MIN 必须 ≥ 2400 才不会截断 seal
+   会话内二次进入走快速版（只有字标 + seal）→ 最短 780ms
+   上限由两个防线兜住：
+     main.js 硬上限 2600ms（load 事件没触发时的保险）
+     splash-guard.js 兜底 2800ms（整个 main.js 崩了也不会永久挡屏）
+   所有计时从「进入页面」起算，而不是从 mount 起算——
+   否则慢网下动画会被拉长成 3 秒，先让动画按时播完再等数据。 */
 const bootStart = performance.now()
-const SPLASH_MIN = document.documentElement.classList.contains('splash-fast') ? 620 : 1900
+const SPLASH_MIN = document.documentElement.classList.contains('splash-fast') ? 780 : 2400
 
 function dismissSplash() {
   const el = document.getElementById('boot-splash')
@@ -152,6 +158,6 @@ else window.addEventListener('load', scheduleDismiss, { once: true })
 // 极端情况：load 事件因某个资源挂住迟迟不触发，用 DOMContentLoaded 后的硬上限先揭开
 setTimeout(() => {
   if (document.getElementById('boot-splash')?.classList.contains('is-done') === false) {
-    if (performance.now() - bootStart > 2400) dismissSplash()
+    if (performance.now() - bootStart > 2600) dismissSplash()
   }
-}, 2400)
+}, 2600)

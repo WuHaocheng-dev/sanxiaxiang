@@ -7,7 +7,9 @@
 import { computed } from 'vue'
 
 const props = defineProps({
-  provinces: { type: Array, default: () => [] }
+  provinces: { type: Array, default: () => [] },
+  /** 用户定位到的省份名（中文全称/简称均可），有值就在该省落点画一圈波纹 */
+  highlight: { type: String, default: '' }
 })
 
 // 省会中心经纬度（简化定位用）
@@ -29,6 +31,7 @@ const px = ([lon, lat]) => ({ x: (lon - 73) * 13.2, y: (54 - lat) * 15.2 })
 function normName(name) {
   return String(name || '')
     .replace(/（[^）]*）/g, '')
+    .replace(/^中国/, '')
     .replace(/(省|市|自治区|特别行政区)$/g, '')
     .replace(/(壮族|回族|维吾尔)/g, '')
     .trim()
@@ -66,6 +69,15 @@ const dots = computed(() => {
   }
   return list
 })
+
+/** 我的定位落点：用户所在省的省会位置，画扩散波纹强化「我在这里」 */
+const mySpot = computed(() => {
+  const name = normName(props.highlight)
+  if (!name) return null
+  const c = CENTERS[name]
+  if (!c) return null
+  return { name, ...px(c) }
+})
 </script>
 
 <template>
@@ -92,10 +104,25 @@ const dots = computed(() => {
         </circle>
       </g>
       <text v-else x="390" y="280" text-anchor="middle" class="map-empty">暂无省级数据点</text>
+
+      <!-- 定位波纹：单独一层，不参与上面的 v-if/v-else 链 -->
+      <g
+        v-if="mySpot"
+        class="me-ripple"
+        :transform="`translate(${mySpot.x},${mySpot.y})`"
+        role="img"
+        :aria-label="`你的定位省份：${mySpot.name}`"
+      >
+        <title>你的定位省份：{{ mySpot.name }}</title>
+        <circle class="wave" r="7" />
+        <circle class="wave wave-2" r="7" />
+        <circle class="me-core" r="4.5" />
+      </g>
     </svg>
     <div class="map-legend">
       <span class="lg-item"><i class="lg-dot lg-dot-red" />已收录该省实践档案</span>
       <span class="lg-item"><i class="lg-dot lg-dot-size" />圆点越大 = 志愿者越多</span>
+      <span v-if="mySpot" class="lg-item"><i class="lg-ripple" />波纹 = 你的定位省份</span>
       <span class="lg-hint">鼠标悬停圆点看各省明细；发布档案即可点亮你的省份</span>
     </div>
   </div>
@@ -106,6 +133,33 @@ const dots = computed(() => {
 .map { min-width: 560px; width: 100%; height: auto; display: block; }
 .dot { cursor: pointer; }
 .map-empty { fill: var(--c-text-soft); font-size: 15px; }
+
+/* 我的定位：实心点 + 两圈错峰扩散的波纹。
+   只动 transform/opacity，合成层动画，不会拖慢整张 SVG。 */
+.me-ripple .me-core {
+  fill: var(--c-season);
+  stroke: var(--c-card);
+  stroke-width: 1.6;
+  filter: drop-shadow(0 1px 2px rgba(28, 26, 23, 0.25));
+}
+.me-ripple .wave {
+  fill: none;
+  stroke: var(--c-season);
+  stroke-width: 1.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-ripple 2.6s cubic-bezier(0.2, 0, 0.4, 1) infinite;
+}
+.me-ripple .wave-2 { animation-delay: 1.3s; }
+@keyframes map-ripple {
+  0% { transform: scale(0.55); opacity: 0.65; }
+  75%, 100% { transform: scale(2.5); opacity: 0; }
+}
+.lg-ripple {
+  display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none;
+  border: 1.5px solid var(--c-season);
+  box-shadow: 0 0 0 2px var(--c-season-soft);
+}
 .map-legend {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
   padding: 10px 2px 2px; font-size: 12.5px; color: var(--c-text-soft);

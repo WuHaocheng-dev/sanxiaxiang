@@ -1,5 +1,9 @@
 page {
-  background: #f6f7f4;
+  /* 纸感底：两层极淡径向色斑，避免纯色大平面 */
+  background:
+    radial-gradient(120% 80% at 12% 0%, rgba(47, 122, 77, 0.10), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, rgba(196, 160, 90, 0.10), transparent 62%),
+    #f6f7f4;
 }
 
 .page {
@@ -20,25 +24,77 @@ page {
   box-sizing: border-box;
   text-align: center;
   box-shadow: 0 12rpx 40rpx rgba(24, 42, 31, 0.06);
+  /* 开屏节奏：卡片先落位，内容随后淡入 */
+  animation: card-in 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(28rpx) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 印章式标识：外圈细线 + 内块，像盖在纸上的印，而不是普通 App 图标 */
+.seal {
+  width: 112rpx;
+  height: 112rpx;
+  margin: 0 auto 26rpx;
+  border-radius: 50%;
+  border: 2rpx solid rgba(47, 122, 77, 0.28);
+  padding: 8rpx;
+  box-sizing: border-box;
+  animation: seal-in 0.62s 0.06s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .mark {
-  width: 96rpx;
-  height: 96rpx;
-  line-height: 96rpx;
-  margin: 0 auto 24rpx;
-  border-radius: 28rpx;
-  background: #2f7a4d;
+  width: 100%;
+  height: 100%;
+  line-height: 88rpx;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #357f52, #235f3c);
   color: #fff;
-  font-size: 44rpx;
+  font-size: 40rpx;
   font-weight: 700;
+  box-shadow: 0 6rpx 16rpx rgba(35, 95, 60, 0.22);
+}
+
+@keyframes seal-in {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+  }
 }
 
 .title {
-  font-size: 36rpx;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif SC', serif;
+  font-size: 38rpx;
   font-weight: 600;
+  letter-spacing: 2rpx;
   color: #182a1f;
-  margin-bottom: 28rpx;
+  margin-bottom: 22rpx;
+}
+
+.rule {
+  width: 96rpx;
+  height: 2rpx;
+  margin: 0 auto 18rpx;
+  background: linear-gradient(90deg, transparent, rgba(47, 122, 77, 0.45), transparent);
+}
+
+.slogan {
+  font-size: 24rpx;
+  letter-spacing: 3rpx;
+  color: #86968a;
+  margin-bottom: 34rpx;
 }
 
 .desc {

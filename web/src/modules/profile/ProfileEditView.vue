@@ -192,7 +192,7 @@ async function save() {
       <label class="field">
         <span class="label">昵称 <i>*</i></span>
         <input v-model="form.nickname" maxlength="20" placeholder="例：静宁实践团·小林" />
-        <small class="hint">{{ form.nickname.length }}/20 · 你的真名不会被要求填写</small>
+        <small class="hint">{{ form.nickname.length }}/20 · 昵称随意起；真实姓名在学籍认证时登记，公开只显示「王＊」</small>
       </label>
 
       <div class="row">

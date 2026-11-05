@@ -20,6 +20,7 @@
 const LS_PROFILE = 'rec:profile' // { interests:[], province, school, role }
 const LS_EVENTS = 'rec:events' // [{ t, kind, theme, province, school, authorId }]
 const LS_GEO = 'rec:geo' // { province, provinceName, source, ts }
+const LS_HOME_CITY = 'rec:home-city' // { code, name, provinceCode, ts } 手动选的城市，非 GPS
 const MAX_EVENTS = 200
 const HALF_LIFE_DAYS = 30
 
@@ -30,6 +31,7 @@ const HALF_LIFE_DAYS = 30
    仍只是「你附近」区块的粗粒度判定，不做精确地理围栏；
    行政区划真值仍以 src/data/regions.json 为准。 */
 import { PROVINCE_ANCHORS as PROVINCE_CENTROIDS } from '../../data/geoAnchors.js'
+import { cityInfo, findCityByName, findProvinceCode, provinceCodeOf } from '../../data/cities.js'
 
 /* 邻省表：用于「邻省 +18」的次优匹配（手工维护，覆盖主要相邻关系） */
 const NEIGHBORS = {
@@ -242,6 +244,44 @@ export function clearGeo() {
   } catch { /* ignore */ }
 }
 
+/* ---------------- 我所在的城市（组队阶段） ----------------
+   组队不需要精确坐标：用户手动选一个城市，存在本地，用于「同城队伍优先」。
+   和 GPS 省份分开存，避免「定位到省」把用户明确选的城市覆盖掉。 */
+export function getHomeCity() {
+  const c = readJSON(LS_HOME_CITY, null)
+  if (!c?.code) return null
+  const info = cityInfo(c.code)
+  if (!info) return null
+  return {
+    code: info.code,
+    name: info.name,
+    short: info.short,
+    provinceCode: info.provinceCode,
+    provinceName: c.provinceName || '',
+    ts: c.ts || 0
+  }
+}
+
+export function setHomeCity(code) {
+  const info = cityInfo(code)
+  if (!info) return null
+  const city = {
+    code: info.code,
+    name: info.name,
+    provinceCode: info.provinceCode,
+    provinceName: '',
+    ts: Date.now()
+  }
+  writeJSON(LS_HOME_CITY, city)
+  return { ...city, short: info.short }
+}
+
+export function clearHomeCity() {
+  try {
+    localStorage.removeItem(LS_HOME_CITY)
+  } catch { /* ignore */ }
+}
+
 /* ---------------- 打分 ---------------- */
 
 function freshnessScore(ts) {
@@ -350,6 +390,83 @@ export function nearby(items, opt = {}) {
   }
 }
 
+/**
+ * 「同城 / 就近队伍」——组队阶段用城市码排序，不依赖用户经纬度。
+ *
+ * 排序权重：
+ *   同实践城市 100 > 队伍常驻你的城市 92 > 同省 45 > 邻省 12 > 其他 0
+ * 用户没选城市时退回 GPS/画像的省份；两者都没有就返回 null，让调用方引导选择。
+ * 旧队伍没有城市码时，用 province/city 文本反推一次，保证存量数据也能参与排序。
+ */
+function teamCityCodes(t) {
+  const practiceCode =
+    String(t.practiceCityCode || '') ||
+    (findCityByName(t.city || '', t.provinceCode || '')?.code || '')
+  const homeCode = String(t.homeCityCode || '')
+  return { practiceCode, homeCode }
+}
+
+export function nearbyTeams(teams, opt = {}) {
+  const manual = getHomeCity()
+  const geo = getGeo()
+  const profile = getProfile()
+  const cityCode = String(opt.cityCode || manual?.code || '')
+  const city = cityInfo(cityCode)
+  const provinceCode =
+    String(opt.provinceCode || '') ||
+    city?.provinceCode ||
+    (geo?.province ? `${geo.province}0000` : '') ||
+    (profile.province ? `${profile.province}0000` : '')
+  if (!cityCode && !provinceCode) return null
+
+  const p2 = provinceCode.slice(0, 2)
+  const nearProvinces = new Set([
+    p2,
+    ...(NEIGHBORS[Number(p2)] || []).map((n) => String(n).padStart(2, '0'))
+  ])
+
+  const scored = (Array.isArray(teams) ? teams : []).filter(Boolean).map((t) => {
+    const cities = teamCityCodes(t)
+    const teamProvince =
+      String(t.provinceCode || '') ||
+      provinceCodeOf(cities.practiceCode) ||
+      provinceCodeOf(cities.homeCode) ||
+      findProvinceCode(t.province || '')
+    let score = 0
+    let reason = ''
+    if (cityCode && cities.practiceCode === cityCode) {
+      score = 100
+      reason = '与你同城实践'
+    } else if (cityCode && cities.homeCode === cityCode) {
+      score = 92
+      reason = '队伍就在你的城市'
+    } else if (provinceCode && teamProvince === provinceCode) {
+      score = 45
+      reason = '同省队伍'
+    } else if (provinceCode && nearProvinces.has(teamProvince.slice(0, 2))) {
+      score = 12
+      reason = '邻近省份'
+    }
+    return { ...t, _distanceScore: score, _reason: reason || '来自全国组队大厅' }
+  })
+
+  scored.sort(
+    (a, b) =>
+      b._distanceScore - a._distanceScore ||
+      (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) ||
+      String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+  )
+
+  return {
+    cityCode: cityCode || '',
+    cityName: city?.short || '',
+    provinceCode,
+    provinceName: geo?.provinceName || profile.provinceName || '',
+    source: cityCode ? 'manual' : (geo?.source || 'profile'),
+    items: typeof opt.limit === 'number' ? scored.slice(0, opt.limit) : scored
+  }
+}
+
 /** 热门（兜底推荐位）：无画像、无定位时也能给出有说服力的排序 */
 export function trending(items, opt = {}) {
   const list = Array.isArray(items) ? items.filter(Boolean) : []
@@ -369,6 +486,7 @@ export function forgetMe() {
     localStorage.removeItem(LS_PROFILE)
     localStorage.removeItem(LS_EVENTS)
     localStorage.removeItem(LS_GEO)
+    localStorage.removeItem(LS_HOME_CITY)
   } catch { /* ignore */ }
 }
 
@@ -377,6 +495,7 @@ export function exportMyData() {
   return {
     profile: getProfile(),
     geo: getGeo(),
+    homeCity: getHomeCity(),
     events: readJSON(LS_EVENTS, []),
     exportedAt: new Date().toISOString()
   }
@@ -393,6 +512,10 @@ export default {
   clearGeoLocation: clearGeo,
   rankForYou: rank,
   recommendNearby: nearby,
+  recommendNearbyTeams: nearbyTeams,
+  getMyCity: getHomeCity,
+  setMyCity: setHomeCity,
+  clearMyCity: clearHomeCity,
   recommendTrending: trending,
   forgetRecommendation: forgetMe,
   exportRecommendationData: exportMyData

@@ -276,7 +276,12 @@ async function submit() {
       emit('done')
     } else {
       const res = await auth.sendPasswordReset(email.value)
-      if (!res.demo) notice.value = `重置邮件已发送至 ${auth.linkSentTo}，请到邮箱里点链接设置新密码（每小时限 2 封）`
+      if (res.demo) {
+        // 演示模式没有邮件服务：不给提示的话，点「发送」后页面毫无变化，像是按钮坏了
+        notice.value = '演示模式：不会真的发送重置邮件，可直接用任意密码登录'
+      } else {
+        notice.value = `重置邮件已发送至 ${auth.linkSentTo}，请到邮箱里点链接设置新密码（每小时限 2 封）`
+      }
     }
   } catch (e) {
     error.value = e?.message || '操作失败，请稍后重试'

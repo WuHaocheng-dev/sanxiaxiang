@@ -22,6 +22,7 @@ const nav = useNavStore()
 const items = ref([])
 const geo = ref(rec.getGeo())
 const geoAsking = ref(false)
+const geoError = ref('')
 const online = ref(0)
 
 async function load() {
@@ -99,10 +100,16 @@ function metaLine(it) {
 
 async function askGeo() {
   geoAsking.value = true
+  geoError.value = ''
   const g = await rec.requestGeo()
   geoAsking.value = false
   geo.value = g || rec.getGeo()
-  if (g) router.push(`/practices?province=${encodeURIComponent(g.provinceName || g.province)}`)
+  if (g) {
+    // 传 2 位省级码：档案行只稳定存 province_code，中文名在远端库里匹配不到
+    router.push(`/practices?province=${encodeURIComponent(g.province || g.provinceName)}`)
+  } else {
+    geoError.value = '定位未成功（可能未授权或当前网络不支持），可到实践档案页手动选择省份'
+  }
 }
 
 function forgetGeo() {
@@ -163,6 +170,7 @@ onUnmounted(() => offOnline?.())
           </span>
         </a>
       </div>
+      <p v-if="geoError" class="rail-geo-err" role="status">{{ geoError }}</p>
     </section>
 
     <!-- ② 为你推荐 -->

@@ -75,6 +75,28 @@ export async function onRequest(context) {
   const email = String(body?.email || '').trim().toLowerCase()
   if (!email) return json({ ok: false, reason: 'bad-input' }, 400)
 
+  // 半实名：真名必填，存私有表 user_real_names（RLS 全拒，仅此 service role 写入）。
+  // 公开展示走 get_user_public_card 的打码（王＊），全名只有审核员/追责场景可见。
+  const realName = String(body?.realName || '').trim()
+  if (!/^[\u4e00-\u9fa5·]{2,20}$/.test(realName) && !/^[A-Za-z·' -]{2,30}$/.test(realName)) {
+    return json({ ok: false, reason: 'bad-name' }, 400)
+  }
+  const upsertName = await fetch(`${env.SUPABASE_URL}/rest/v1/user_real_names`, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      'content-type': 'application/json',
+      prefer: 'resolution=merge-duplicates'
+    },
+    body: JSON.stringify({ user_id: user.id, real_name: realName, updated_at: new Date().toISOString() })
+  })
+  if (!upsertName.ok) {
+    const t = await upsertName.text().catch(() => '')
+    console.error('[school-email] real-name upsert failed', upsertName.status, t.slice(0, 200))
+    return json({ ok: false, reason: 'server' }, 500)
+  }
+
   // 1) 生成码（包含域名校验、频率限制、邮箱占用检查，全部在库里做，前端绕不过）
   const rpc = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/create_school_email_code`, {
     method: 'POST',

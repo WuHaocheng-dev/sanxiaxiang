@@ -1,7 +1,9 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { CalendarDays, Pin, Check, Plus, FolderOpen, Hourglass, SlidersHorizontal, X } from 'lucide-vue-next'
+import { CalendarDays, Pin, Check, Plus, FolderOpen, Hourglass, SlidersHorizontal, X, MapPin } from 'lucide-vue-next'
 import api from '../../services/api.js'
+import * as rec from '../../services/domains/recommend.js'
+import { PROVINCES, citiesOfProvince } from '../../data/cities.js'
 
 const all = ref([])
 const loading = ref(true)
@@ -15,6 +17,12 @@ const pendingIds = ref([])
 const joiningId = ref(null)
 const toastMsg = ref('')
 
+/* 组队阶段的「就近」= 我手动选的城市，不采集经纬度。 */
+const myCity = ref(rec.getHomeCity())
+const cityGroups = PROVINCES
+  .map(([code, name]) => ({ code, name, cities: citiesOfProvince(code) }))
+  .filter((g) => g.cities.length)
+
 const themes = computed(() => [...new Set(all.value.flatMap((t) => t.themes || []))])
 const provinces = computed(() =>
   [...new Set(all.value.map((t) => t.provinceName || t.province).filter(Boolean))]
@@ -24,7 +32,12 @@ const skills = computed(() => [...new Set(all.value.flatMap((t) => t.skillNeeds 
 
 // 状态归一化：真实数据 status='active' 视同招募中；契约种子的四种状态原样展示
 const statusLabel = (t) => (t.status === 'active' ? '招募中' : t.status)
-const displayRegion = (t) => `${t.provinceName || t.province || ''} ${t.cityName || t.city || ''}`.trim()
+const displayRegion = (t) =>
+  `${t.provinceName || t.province || ''} ${t.cityName || t.practiceCityName || t.city || ''}`.trim()
+
+const isSameCity = (t) =>
+  Boolean(myCity.value) &&
+  (t.practiceCityCode === myCity.value.code || t.homeCityCode === myCity.value.code)
 /* 学校与地区都可能为空，直接拼 ' · ' 会留下一个孤零零的分隔符 */
 const schoolLine = (t) => [t.school, displayRegion(t)].filter(Boolean).join(' · ')
 
@@ -35,7 +48,11 @@ const list = computed(() => {
   if (season.value) rows = rows.filter((t) => t.season === season.value)
   if (skill.value) rows = rows.filter((t) => (t.skillNeeds || []).includes(skill.value))
   if (onlyOpen.value) rows = rows.filter((t) => t.status === '招募中' || t.status === 'active')
-  // 置顶优先，求助标签次之
+
+  // 选了我所在的城市：同城 > 同省 > 邻省；未选时退回置顶优先
+  if (myCity.value) {
+    return rec.nearbyTeams(rows, { cityCode: myCity.value.code }).items
+  }
   rows.sort(
     (a, b) =>
       (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) ||
@@ -43,6 +60,15 @@ const list = computed(() => {
   )
   return rows
 })
+
+function pickCity(code) {
+  if (!code) {
+    rec.clearHomeCity()
+    myCity.value = null
+    return
+  }
+  myCity.value = rec.setHomeCity(code)
+}
 
 onMounted(async () => {
   all.value = await api.getTeams()
@@ -126,6 +152,20 @@ const STATUS_STYLE = {
       </div>
     </div>
     <p class="page-sub">找队友、找队伍、找过来人。建队之后把链接发到班群，同学点开就能加入。</p>
+
+    <!-- 同城优先：只选城市，不采集经纬度。 -->
+    <div class="near-row">
+      <MapPin :size="15" class="near-ic" />
+      <span class="near-label">我在</span>
+      <select class="near-select" :value="myCity?.code || ''" aria-label="选择我所在的城市" @change="pickCity($event.target.value)">
+        <option value="">选择城市（同城优先）</option>
+        <optgroup v-for="p in cityGroups" :key="p.code" :label="p.name">
+          <option v-for="c in p.cities" :key="c.code" :value="c.code">{{ c.name }}</option>
+        </optgroup>
+      </select>
+      <span v-if="myCity" class="near-on">{{ myCity.short }} · 同城置顶</span>
+      <button v-if="myCity" class="near-clear" @click="pickCity('')"><X :size="12" />清除</button>
+    </div>
 
     <!-- 筛选区：移动端不能把半屏让给筛选。
          结构改成「一行可横滑的主题 chip + 一个筛选入口」，省份/季节/技能
@@ -226,6 +266,7 @@ const STATUS_STYLE = {
       <article v-for="t in list" :key="t.id" class="card team-card">
         <div class="card-top">
           <span class="status-tag" :class="STATUS_STYLE[statusLabel(t)] || 'st-open'">{{ statusLabel(t) }}</span>
+          <span v-if="isSameCity(t)" class="same-tag">同城</span>
           <span v-if="t.pinned" class="pin-tag"><Pin :size="11" />置顶</span>
           <span v-if="t.isDemo" class="demo-flag">示例</span>
         </div>
@@ -306,6 +347,29 @@ const STATUS_STYLE = {
 .inline-link { color: var(--c-red); }
 .cal-link svg { color: var(--ink-4); }
 .page-sub { font-size: 13px; color: var(--c-text-soft); margin: 8px 0 16px; }
+
+/* 同城优先：一行放下，移动端自动换行；只存城市码，不碰经纬度 */
+.near-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 12px; margin: 0 0 14px;
+  border: 1px solid var(--c-line); border-radius: 10px; background: var(--c-card);
+}
+.near-ic { color: var(--c-red); flex: none; }
+.near-label { font-size: 13px; color: var(--ink-2); }
+.near-select {
+  flex: 1; min-width: 170px; min-height: 38px; padding: 0 8px;
+  border: 1px solid var(--c-line); border-radius: 8px;
+  background: var(--c-bg); color: var(--c-text); font-size: 13.5px;
+}
+.near-on {
+  font-size: 12px; color: var(--c-red); background: var(--c-red-soft);
+  border-radius: 999px; padding: 3px 9px; white-space: nowrap;
+}
+.near-clear {
+  display: inline-flex; align-items: center; gap: 3px;
+  border: none; background: none; color: var(--ink-4); font-size: 12px; cursor: pointer;
+}
+.near-clear:hover { color: var(--c-red); }
 
 /* ---------- 筛选条：一行 chip + 一个入口，把竖向空间还给队伍卡片 ---------- */
 .filter-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
@@ -461,6 +525,10 @@ const STATUS_STYLE = {
 .st-help { color: #fff; background: var(--c-gold); }
 .st-full { color: var(--c-text-soft); background: var(--c-line); }
 .st-done { color: var(--c-green); border: 1px solid var(--c-green); background: transparent; }
+.same-tag {
+  font-size: 11.5px; color: #8A5F1B;
+  border: 1px solid rgba(200, 135, 58, .45); border-radius: 4px; padding: 1px 6px;
+}
 .pin-tag {
   display: inline-flex; align-items: center; gap: 3px;
   font-size: 11.5px; font-weight: 500; color: #8A5F1B;

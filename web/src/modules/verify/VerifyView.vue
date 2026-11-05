@@ -223,6 +223,7 @@ function goLogin() {
    先给最快的路，没邮箱的再往下填学生证。 */
 const mailStep = ref('input')      // input | code
 const mailEmail = ref('')
+const mailRealName = ref('')
 const mailCode = ref('')
 const mailMasked = ref('')
 const mailSending = ref(false)
@@ -255,9 +256,15 @@ async function sendMailCode() {
     mailError.value = '邮箱格式不对，检查一下有没有漏掉 @'
     return
   }
+  // 半实名：真名必填，公开只展示打码（王＊）
+  const name = mailRealName.value.trim()
+  if (!/^[\u4e00-\u9fa5·]{2,20}$/.test(name) && !/^[A-Za-z·' -]{2,30}$/.test(name)) {
+    mailError.value = '请填写真实姓名（2 字以上，与学生证一致）'
+    return
+  }
   mailSending.value = true
   try {
-    const res = await api.sendSchoolEmailCode(addr)
+    const res = await api.sendSchoolEmailCode(addr, name)
     if (!res.ok) {
       if (res.reason === 'mail-not-configured') { mailReady.value = false; return }
       mailError.value = MAIL_REASON[res.reason] || '发送失败，稍后重试'
@@ -403,6 +410,17 @@ function resetMail() {
 
           <template v-else-if="mailStep === 'input'">
             <label class="field">
+              <span class="label">真实姓名 <i>*</i></span>
+              <input
+                v-model="mailRealName"
+                type="text"
+                maxlength="20"
+                placeholder="与学生证一致"
+                @keyup.enter="sendMailCode"
+              />
+              <small class="hint">认证通过后公开显示为「王＊」，审核员核对材料时可看全名。</small>
+            </label>
+            <label class="field">
               <span class="label">学校邮箱</span>
               <input
                 v-model="mailEmail"
@@ -458,7 +476,7 @@ function resetMail() {
           <label class="field">
             <span class="label">真实姓名 <i>*</i></span>
             <input v-model="form.realName" type="text" maxlength="20" placeholder="与学生证一致" />
-            <small class="hint">只用于核对，不会展示在公开页面</small>
+            <small class="hint">用于核对身份；认证通过后公开只显示「王＊」，审核员可看全名</small>
           </label>
 
           <label class="field">

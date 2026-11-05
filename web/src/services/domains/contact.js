@@ -32,6 +32,7 @@ export async function getUserCard(uid) {
       verifyStatus: data.verifyStatus || 'none',
       avatar: data.avatar || '',
       team: data.team || '',
+      maskedName: data.maskedName || '',
       contactPublic: Boolean(data.contactPublic),
       wechat: data.wechat || '',
       qq: data.qq || '',
