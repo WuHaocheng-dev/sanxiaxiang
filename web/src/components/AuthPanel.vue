@@ -18,6 +18,14 @@ const auth = useAuthStore()
 
 /* ---------- 模式切换 ---------- */
 const mode = ref('login') // 'login' | 'register' | 'reset'
+
+/* ---------- 注册开关 ----------
+ * 2026-11-05 起站点改为邀请制：Supabase 端已 disable_signup=true，
+ * 自助注册会被 422 signup_disabled 拒掉。前端必须同步隐藏入口，
+ * 否则用户点了「注册」只会看到一句英文报错，以为站点坏了。
+ * 将来若要重新开放：后端把 disable_signup 改回 false，这里改成 true 即可。
+ */
+const SIGNUP_OPEN = false
 const email = ref('')
 const password = ref('')
 const showPw = ref(false)   // 一律密文：教室里、宿舍里输密码，旁人一眼就能记住
@@ -284,7 +292,14 @@ async function submit() {
       }
     }
   } catch (e) {
-    error.value = e?.message || '操作失败，请稍后重试'
+    // 后端已关闭注册时，Supabase 会回 "Signups not allowed for this instance"。
+    // 直接把英文甩给用户太糟，翻成人话并指出下一步。
+    const msg = String(e?.message || '')
+    if (/signups? not allowed|signup_disabled/i.test(msg)) {
+      error.value = '本站不开放自助注册，需要账号请联系管理员开通'
+    } else {
+      error.value = msg || '操作失败，请稍后重试'
+    }
     refreshCaptcha()
   } finally {
     busy.value = false
@@ -307,7 +322,7 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
     <!-- 顶部分类切换 -->
     <div v-if="!altOpen && mode !== 'wx'" class="seg" role="tablist">
       <button class="seg-btn" :class="{ on: mode === 'login' }" role="tab" :aria-selected="mode === 'login'" @click="switchMode('login')">登录</button>
-      <button class="seg-btn" :class="{ on: mode === 'register' }" role="tab" :aria-selected="mode === 'register'" @click="switchMode('register')">注册</button>
+      <button v-if="SIGNUP_OPEN" class="seg-btn" :class="{ on: mode === 'register' }" role="tab" :aria-selected="mode === 'register'" @click="switchMode('register')">注册</button>
       <button class="seg-btn" :class="{ on: mode === 'reset' }" role="tab" :aria-selected="mode === 'reset'" @click="switchMode('reset')">找回密码</button>
     </div>
 
@@ -337,6 +352,11 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
     <template v-if="!altOpen && mode !== 'wx'">
       <p v-if="mode === 'login'" class="auth-note">
         邮箱 + 密码直接进，<b>不用去收信</b>。邮箱只当账号名，不会公开显示。
+      </p>
+      <!-- 邀请制说明：注册入口已隐藏，这里告诉没有账号的人该怎么办，
+           免得他们反复试注册、以为是网站坏了 -->
+      <p v-if="!SIGNUP_OPEN && mode === 'login'" class="auth-note invite-note">
+        本站不开放自助注册，账号由管理员开通。需要账号请直接联系发起人。
       </p>
       <p v-else-if="mode === 'register'" class="auth-note">
         邮箱只当<b>账号名</b>：注册完直接进，<b>不用收邮件</b>；只有忘了密码才靠它找回。
@@ -513,6 +533,16 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
 .auth-note { font-size: 13px; color: var(--c-text-soft); line-height: 1.7; margin: 0; }
 .auth-note.subtle { color: var(--c-text-mute); font-size: 12px; }
 .auth-note b { color: var(--c-text); }
+/* 邀请制提示：比普通说明更弱一档，避免抢走「登录」的注意力，
+   但要比 placeholder 显眼，否则等于没写。 */
+.auth-note.invite-note {
+  margin-top: -6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--c-bg-soft, #f6f3ec);
+  color: var(--c-text-mute);
+  font-size: 12.5px;
+}
 .fld { position: relative; display: block; }
 .fld-ic {
   position: absolute; left: 12px; top: 50%; transform: translateY(-50%);

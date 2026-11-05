@@ -172,13 +172,36 @@ async function handleConfirm({ request, env }) {
 /* ---------------- Supabase 用户与会话 ---------------- */
 
 /**
- * 找到或创建「微信用户」的 Supabase 账号。
+ * 找到「微信用户」的 Supabase 账号；默认不创建。
  * 用 openid 的哈希当邮箱前缀：openid 本身不落库到 auth.users 的明文邮箱里，
  * 也不依赖微信昵称（昵称会重名）。
+ *
+ * 2026-11-05 安全加固：
+ *   原实现是「先 POST 建号，失败再查列表」——等于任何人扫一次码就自动获得账号，
+ *   完全绕过 Supabase 的 disable_signup（站点已改为邀请制，真人都在库里）。
+ *   现在反过来：先按邮箱查，查到了才放行；查不到只有显式设置 WX_ALLOW_SIGNUP=1 才建号，
+ *   否则直接拒绝并提示联系管理员。这样“关注册”这道门对微信入口同样有效。
  */
 async function ensureUser(env, openid) {
   const hash = await sha256Hex(openid)
   const email = `wx-${hash.slice(0, 20)}@${WX_USER_DOMAIN}`
+
+  // 1. 先找（认证后台没有按邮箱查询的公开参数，只能分页过滤）
+  const list = await sbFetch(env, '/auth/v1/admin/users?page=1&per_page=200')
+    .then((r) => r.json())
+    .catch(() => ({}))
+  const hit = (list.users || []).find((u) => (u.email || '').toLowerCase() === email)
+  if (hit) return { userId: hit.id, isNew: false }
+
+  // 2. 没找到：确认没找到是因为翻页不够，而不是真的不存在
+  if (Number(list.total || 0) > (list.users || []).length) {
+    throw new Error('用户数量超出单页上限，无法确认账号是否存在，请改用邮箱登录')
+  }
+
+  // 3. 只有显式开启才允许注册新的微信账号
+  if (String(env.WX_ALLOW_SIGNUP || '') !== '1') {
+    throw new Error('该微信还没有开通账号，请联系管理员开通后再扫码登录')
+  }
 
   const created = await sbFetch(env, '/auth/v1/admin/users', {
     method: 'POST',
@@ -193,12 +216,7 @@ async function ensureUser(env, openid) {
     const u = await created.json().catch(() => ({}))
     return { userId: u.id || u.user?.id || null, isNew: true }
   }
-
-  // 已存在：从用户列表里按邮箱找（认证后台没有按邮箱查询的公开参数，分页过滤）
-  const list = await sbFetch(env, '/auth/v1/admin/users?page=1&per_page=200').then((r) => r.json()).catch(() => ({}))
-  const hit = (list.users || []).find((u) => (u.email || '').toLowerCase() === email)
-  if (!hit) throw new Error('无法定位微信用户账号')
-  return { userId: hit.id, isNew: false }
+  throw new Error('创建微信账号失败，请联系管理员')
 }
 
 /** 用 admin 签发一次性 magiclink，把 hashed_token 交给前端 verifyOtp —— 全程不发邮件 */
