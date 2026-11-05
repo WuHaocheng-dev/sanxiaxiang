@@ -40,6 +40,13 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.js',
       includeAssets: ['favicon.svg'],
+      /* 不让插件自动注入 registerSW.js（injectRegister: 'auto' 的默认行为）。
+         原因：main.js 里已经显式注册了一遍 /sw.js，两处都注册同一个 SW 时，
+         updatefound 可能被触发两次 —— 用户会看到「有更新」的弹窗连弹两次，
+         而且两处注册用的参数不同（插件的带 scope:'/'，main.js 的不带），
+         存在竞态：谁先完成注册、谁拿到 waiting 是不确定的。
+         统一由 main.js 注册，行为可预期，也便于在那一处挂更新提示。 */
+      injectRegister: null,
       manifest: {
         /* 这两个字段决定「装到手机桌面后叫什么名字」——
             之前 short_name 是「三下乡平台」、name 还带着「萤火·」，

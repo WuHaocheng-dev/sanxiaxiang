@@ -66,24 +66,44 @@ window.addEventListener('error', (e) => {
      离线缓存（offline.html 永远不会被自动使用）
      Background Sync 离线写队列（sync 事件没有接收方）
      新版本提示（永远检测不到 updatefound）
-   这里显式注册，注册失败也不影响任何业务功能。 */
+   这里显式注册，注册失败也不影响任何业务功能。
+
+   2026-11-05：vite.config.js 里已设 injectRegister: null，
+   插件不再自动注入 registerSW.js —— 两处都注册同一个 SW 时
+   updatefound 可能触发两次，「有更新」的弹窗会连弹两次。
+   现在这里是唯一的注册入口。 */
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  /* 同一次发版只提示一次。
+     updatefound 与「注册时 reg.waiting 已存在」这两条路径可能同时成立
+     （比如标签页开着的时候发了版），不去重用户会看到两个一样的弹窗。 */
+  let updateNotified = false
+  const notifyUpdate = () => {
+    if (updateNotified) return
+    updateNotified = true
+    window.dispatchEvent(new CustomEvent('sx:sw-update'))
+  }
+
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
+    navigator.serviceWorker.register('/sw.js', { scope: '/' })
       .then((reg) => {
         // 已经有新版本在等着 → 立刻通知页面弹提示
-        if (reg.waiting) {
-          window.dispatchEvent(new CustomEvent('sx:sw-update'))
-        }
+        if (reg.waiting) notifyUpdate()
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing
           if (!nw) return
           nw.addEventListener('statechange', () => {
             // 已安装且此前有 controller，说明是「更新」而非「首次安装」
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              window.dispatchEvent(new CustomEvent('sx:sw-update'))
+              notifyUpdate()
             }
           })
+        })
+        /* 标签页长时间开着时，浏览器不会自动发现新版本。
+           回到前台时主动查一次 —— 用户「切回来发现已经更新了」就靠这一下。
+           visibilitychange 比 polling 更省电，也比等浏览器周期检查更快。 */
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState !== 'visible') return
+          reg.update().catch(() => { /* 检查失败不影响使用 */ })
         })
       })
       .catch((e) => {
