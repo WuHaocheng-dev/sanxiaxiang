@@ -14,7 +14,10 @@ test.describe('profile 个人中心（MVP）', () => {
     await expect(page.locator('.role-badge')).toContainText('访客')
     await expect(page.locator('.nickname')).toContainText('未登录')
     await expect(page.locator('.login-btn').first()).toBeVisible()
-    expect(await page.locator('.stat-cell').count()).toBe(4)
+    // 未登录不显示数据栏（全 0 的统计只会让人觉得这里没人）
+    await expect(page.locator('.stat-cell')).toHaveCount(0)
+    // 隐私政策收在「更多」分组里
+    await page.locator('.menu-row.more-row').click()
     await expect(page.locator('.menu-row', { hasText: '隐私政策' })).toBeVisible()
     await expect(page.locator('.menu-row', { hasText: '用户协议' })).toBeVisible()
     // 去 AI 味：旧占位文案全部移除
@@ -25,12 +28,16 @@ test.describe('profile 个人中心（MVP）', () => {
 
     // 弹登录 sheet → 演示登录 → 昵称变为邮箱
     await page.locator('.login-btn').first().click()
-    await expect(page.locator('.sheet .auth-input')).toBeVisible()
-    await page.fill('.sheet .auth-input', 'student@stu.imust.edu.cn')
+    await expect(page.locator('.sheet .auth-input').first()).toBeVisible()
+    await page.locator('.sheet .auth-input').first().fill('student@stu.imust.edu.cn')
+    await page.locator('.sheet .auth-input').nth(1).fill('demo12345')
     await page.locator('.sheet .auth-btn').click()
-    await expect(page.locator('.nickname')).toContainText('student@stu.imust.edu.cn')
+    // 演示模式用邮箱前缀做昵称（student@… → student）
+    await expect(page.locator('.nickname')).toContainText('student')
     // 登录后出现 编辑团队名 / 退出登录
     await expect(page.locator('.menu-row', { hasText: '退出登录' })).toBeVisible()
+    // 登录后才有真实数据栏（4 格）
+    await expect(page.locator('.stat-cell')).toHaveCount(4)
     // 内嵌投稿列表 chips
     await expect(page.locator('.chip', { hasText: '待审核' })).toBeVisible()
 
@@ -42,6 +49,10 @@ test.describe('profile 个人中心（MVP）', () => {
 
   test('管理后台：演示模式登录流、通过一条待审、页面与 bundle 无明文口令', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
+    // 审核台要求已登录（演示模式下 canReview/isAdmin 均放行）
+    await page.addInitScript(() => {
+      localStorage.setItem('sx:mock-user', JSON.stringify({ id: 'mock-user-001', email: 'admin@demo.local' }))
+    })
     await page.goto(BASE + '/profile/admin')
     await expect(page.locator('.gate-card')).toBeVisible()
 

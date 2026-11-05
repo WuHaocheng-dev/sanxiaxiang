@@ -1,17 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  乡土青行 · Android Adaptive Icon 前景层
-  
-  设计：和 web/public/favicon.svg 同源的简化版 —
-    白色梯田横线 + 白色幼苗 + 金色光晕
-    红色渐变底在 ic_launcher_background.xml
-  
-  为什么不能直接复用 web favicon.svg：
-    Adaptive Icon 要求前景层是矢量 XML，且图标区域限制在中心 72x72dp
-    （viewBox 108x108 的安全圈），四周各留 18dp 给系统自动遮罩。
-  
-  口径同 Web：三层梯田 → 实践三阶段（筹备/在地/复盘）
-  中间幼苗 → 「乡土青行」的青，向上生长
+  乡土青行 · Adaptive Icon 前景层
+  与 public/brand/app-icon.svg 同一套几何：三级梯田（越靠下越实）
+  + 一株幼苗 + 一枚萤火，整体压进 108dp 的 21–87 安全圈内。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -19,52 +10,47 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- 金色光晕：幼苗上方的一点暖意 -->
+    <!-- 萤火光点 -->
     <path
-        android:pathData="M54,44
-                           M42,54 A12,12 0 1,0 66,54 A12,12 0 1,0 42,54Z"
-        android:fillColor="#F5C868"
-        android:fillAlpha="0.65" />
+        android:pathData="M72,32.4 A4.4,4.4 0 1,0 72,41.2 A4.4,4.4 0 1,0 72,32.4Z"
+        android:fillColor="#E8A33D" />
     <path
-        android:pathData="M54,46 A5,5 0 1,0 64,46 A5,5 0 1,0 54,46Z"
-        android:fillColor="#F5C868" />
+        android:pathData="M72,34.2 A1.8,1.8 0 1,0 72,37.8 A1.8,1.8 0 1,0 72,34.2Z"
+        android:fillColor="#FFF6E6" />
 
-    <!-- 三层梯田：从宽到窄，水平横线 -->
+    <!-- 三层梯田 -->
     <path
-        android:pathData="M24,70 H84"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="2.2"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000" />
-    <path
-        android:pathData="M32,60 H76"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="2.0"
+        android:pathData="M30,68 H78"
+        android:strokeColor="#FAF7F2"
+        android:strokeWidth="4.6"
         android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:fillAlpha="0.85" />
+        android:fillAlpha="0.55" />
     <path
-        android:pathData="M38,50 H70"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="1.8"
+        android:pathData="M33,75 H75"
+        android:strokeColor="#FAF7F2"
+        android:strokeWidth="4.6"
         android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:fillAlpha="0.65" />
-
-    <!-- 幼苗：茎 + 两叶，从中间梯田破土而出 -->
+        android:fillAlpha="0.78" />
     <path
-        android:pathData="M54,50 V36"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="2.0"
+        android:pathData="M37,82 H71"
+        android:strokeColor="#FAF7F2"
+        android:strokeWidth="5"
         android:strokeLineCap="round"
         android:fillColor="#00000000" />
 
+    <!-- 幼苗 -->
     <path
-        android:pathData="M54,40 C48,40 46,36 46,33 C50,33 54,36 54,40Z"
-        android:fillColor="#4E7A57" />
-
+        android:pathData="M54,74 V52"
+        android:strokeColor="#FAF7F2"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
     <path
-        android:pathData="M54,42 C60,42 62,38 62,35 C58,35 54,38 54,42Z"
-        android:fillColor="#3D6247" />
-
+        android:pathData="M54,58 C47,57 43.5,52.4 43.5,47.2 C49.5,47.2 53.7,50.9 54,58Z"
+        android:fillColor="#9ED3A8" />
+    <path
+        android:pathData="M54,54.5 C60.4,53.9 64,49.9 64,44.7 C58.6,44.7 54.4,47.9 54,54.5Z"
+        android:fillColor="#6FB57F" />
 </vector>

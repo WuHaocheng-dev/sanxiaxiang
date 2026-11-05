@@ -74,7 +74,8 @@ test.describe('实践过程时间线', () => {
   test('详情：过程配图点开是全屏灯箱，不是新标签页', async ({ page }) => {
     await page.goto(BASE + '/practices/1')
     const thumb = page.locator('.tl-thumb').first()
-    await expect(thumb).toBeVisible()
+    // 全套串跑时首个页面要在毫秒级完成首屏，给详情数据留更宽裕的加载窗口
+    await expect(thumb).toBeVisible({ timeout: 10000 })
     await thumb.click()
     // 灯箱由 Lightbox 统一实现：带计数与关闭按钮，且不跳离当前页
     await expect(page.locator('.lb-count')).toBeVisible()

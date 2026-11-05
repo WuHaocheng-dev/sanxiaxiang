@@ -15,6 +15,7 @@ import { useRouter } from 'vue-router'
 import api from '../../services/api.js'
 import * as rec from '../../services/domains/recommend.js'
 import { useNavStore } from '../../stores/nav.js'
+import { provinceList, citiesInProvince, provinceNameOf } from '../../services/domains/geo.js'
 import { MapPin, Flame, Sparkles, Navigation } from 'lucide-vue-next'
 
 const router = useRouter()
@@ -112,9 +113,34 @@ async function askGeo() {
   }
 }
 
+/* ---------- 切换地区：省 → 市 两级 ----------
+   旧实现只有一个「切换地区」按钮，点完直接清空定位——用户想改地区，
+   结果地区没了，还得重新走一遍定位流程，还是可能定不准。
+   现在两级选择：选到市就定死，且不会自动定位再覆盖。 */
+const showPicker = ref(false)
+const pickedProvince = ref('')
+const provinces = computed(() =>
+  provinceList().filter((p) => p.code !== '710000' && p.code !== '810000' && p.code !== '820000')
+)
+const cities = computed(() => (pickedProvince.value ? citiesInProvince(pickedProvince.value) : []))
+
+function togglePicker() {
+  showPicker.value = !showPicker.value
+  if (!showPicker.value) pickedProvince.value = ''
+}
+function pickProvince(code) {
+  pickedProvince.value = code
+  geo.value = rec.setManualProvince(code, provinceNameOf(code))
+}
+function pickCity(city) {
+  geo.value = rec.setManualCity(city.code)
+  pickedProvince.value = ''
+  showPicker.value = false
+}
 function forgetGeo() {
   rec.clearGeo()
   geo.value = null
+  showPicker.value = false
 }
 
 function go(to) {
@@ -138,12 +164,36 @@ onUnmounted(() => offOnline?.())
       <h3 class="rail-title">
         <span><MapPin :size="13" style="vertical-align: -2px" /> 你附近</span>
         <span v-if="near" class="more">
-          {{ near.provinceName }}
+          {{ near.cityName || near.provinceName }}
           <!-- 判错省时能改：定位漂到别的省（运营商出口 IP 常见）时，
                 没有这个按钮用户就只能一直看错的地方 -->
-          <button class="more-btn" @click="forgetGeo">切换地区</button>
+          <button class="more-btn" @click="togglePicker">
+            {{ showPicker ? '收起' : '切换地区' }}
+          </button>
         </span>
       </h3>
+
+      <!-- 切换地区：省 → 市 两级，选到市即定死 -->
+      <div v-if="showPicker" class="rail-picker">
+        <p class="rail-picker-hint">先选省份，再选城市</p>
+        <button
+          v-for="p in provinces"
+          :key="p.code"
+          class="rail-chip"
+          :class="{ on: p.code === (pickedProvince || near?.province) }"
+          @click="pickProvince(p.code)"
+        >{{ p.name }}</button>
+        <div v-if="cities.length" class="rail-city-list">
+          <p class="rail-picker-hint">{{ provinceNameOf(pickedProvince) }} · 选一个城市</p>
+          <button
+            v-for="c in cities"
+            :key="c.code"
+            class="rail-chip"
+            :class="{ on: c.code === geo?.cityCode }"
+            @click="pickCity(c)"
+          >{{ c.name }}</button>
+        </div>
+      </div>
 
       <div v-if="!near" class="rail-geo">
         <span class="rail-geo-text"><Navigation :size="14" />开启定位，优先看到你所在省份的实践动态</span>
@@ -152,8 +202,8 @@ onUnmounted(() => offOnline?.())
         </button>
       </div>
       <div v-else-if="!near.items.length" class="rail-geo">
-        <span class="rail-geo-text">{{ near.provinceName }} 暂无档案，先看看全国动态</span>
-        <button class="btn-mini" @click="forgetGeo">切换地区</button>
+        <span class="rail-geo-text">{{ near.cityName || near.provinceName }} 暂无档案，先看看全国动态</span>
+        <button class="btn-mini" @click="togglePicker">切换地区</button>
       </div>
       <div v-else class="rail-list">
         <a

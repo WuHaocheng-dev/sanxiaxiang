@@ -17,9 +17,11 @@ test.describe('teams 组队大厅与活动日历', () => {
     const filtered = await page.locator('.team-card').count()
     expect(filtered).toBeLessThan(total)
 
-    // 报名加入：按钮变「申请已发送」
+    // 报名加入：直接加入 →「已在队里」；需队长确认 →「等待队长确认」
     await page.locator('.join-btn').nth(0).click()
-    await expect(page.locator('.joined-btn').nth(0)).toContainText('申请已发送')
+    await expect(
+      page.locator('.joined-btn, .pending-btn').first()
+    ).toContainText(/已在队里|等待队长确认/)
     await page.screenshot({ path: 'screenshots/teams-e2e-list.png', fullPage: true })
   })
 

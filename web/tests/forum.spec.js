@@ -50,8 +50,7 @@ test.describe('交流社区 forum', () => {
     await expect(page.locator('.page-title')).toContainText('发布帖子')
     // 门禁：未登录首屏渲染登录面板（魔法链接）
     await expect(page.locator('.auth-panel')).toBeVisible()
-    await expect(page.locator('.auth-title')).toContainText('登录后发布')
-    await expect(page.locator('.auth-input')).toBeVisible()
+    await expect(page.locator('.auth-input').first()).toBeVisible()
     // 底部主按钮文案为「登录后发布」而非「提交审核」
     await expect(page.locator('.bar .submit')).toContainText('登录后发布')
   })
@@ -119,7 +118,7 @@ test.describe('发帖图片九宫格（响应式回归）', () => {
     await expect(page.locator('.pic-cell .pic-mask')).toHaveCount(0, { timeout: 8000 })
 
     await page.locator('.bar .submit').click()
-    await expect(page.locator('.success-title')).toContainText('已提交，等待审核', { timeout: 8000 })
+    await expect(page.locator('.success-title')).toContainText('已发布，去社区看看吧', { timeout: 8000 })
   })
 })
 

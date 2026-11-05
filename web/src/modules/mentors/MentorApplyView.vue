@@ -11,9 +11,10 @@
  */
 import { ref } from 'vue'
 import {
-  GraduationCap, ArrowLeft, ShieldCheck, Phone, School, UserRound, Mail,
+  ArrowLeft, ShieldCheck, Phone, School, UserRound, Mail,
   CheckCircle2, Info, Users
 } from 'lucide-vue-next'
+import { MentorPath } from '../../components/ui/fieldIcons.js'
 import api from '../../services/api.js'
 
 const ROLES = [
@@ -71,7 +72,7 @@ function goHome() { location.href = '/' }
     <header class="head">
       <button class="back" aria-label="返回" @click="$router.back()"><ArrowLeft :size="20" /></button>
       <div class="brand">
-        <GraduationCap :size="22" class="brand-icon" />
+        <MentorPath :size="22" class="brand-icon" />
         <div>
           <h1 class="page-title">师者同行 · 入驻申请</h1>
           <p class="page-sub">老师陪学生一起实践——知道学生去了哪、安不安全、干得怎么样</p>

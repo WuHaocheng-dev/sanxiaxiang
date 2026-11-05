@@ -179,6 +179,49 @@
   color: var(--c-text-soft);
 }
 
+/* ---------------- 右栏「切换地区」两级选择 ----------------
+   右栏只有 270px 宽，省份名本身已是 2~3 字，所以用小号胶囊按钮排成多行。 */
+.rail-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 4px;
+  padding: 9px 0 2px;
+  border-top: 1px dashed var(--c-line);
+}
+.rail-picker-hint {
+  width: 100%;
+  margin: 0 0 2px;
+  font-size: 11px;
+  color: var(--c-text-mute);
+}
+.rail-city-list {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--c-line);
+}
+.rail-chip {
+  border: 1px solid var(--c-line);
+  background: var(--c-bg);
+  color: var(--c-text);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rail-chip:hover { border-color: var(--c-red); color: var(--c-red); }
+.rail-chip.on {
+  border-color: var(--c-red);
+  background: var(--c-red-soft);
+  color: var(--c-red);
+  font-weight: 600;
+}
+
 /* ---------------- 移动发布 FAB（凸起大红钮） ---------------- */
 .fab-publish {
   position: fixed;

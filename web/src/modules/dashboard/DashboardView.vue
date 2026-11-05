@@ -5,7 +5,7 @@ import { Navigation } from 'lucide-vue-next'
 import ChinaMap from './components/ChinaMap.vue'
 import SubjectBars from './components/SubjectBars.vue'
 import { getGeo, requestGeo, setManualProvince } from '../../services/domains/recommend.js'
-import { PROVINCE_ANCHORS } from '../../data/geoAnchors.js'
+import { provinceList } from '../../services/domains/geo.js'
 
 // 用户上次定位/手动选择的省份（7 天内有效）；没有就让地图不画波纹。
 // 用 ref 而不是普通常量：地图页自己也要能定位，定位完成后波纹必须立刻出现。
@@ -28,21 +28,24 @@ async function locateMe() {
     return
   }
   myProvince.value = g.provinceName || ''
-  const srcText = g.source === 'gps' ? 'GPS' : g.source === 'network' ? '网络' : '手动选择'
-  geoNote.value = `已定位到 ${g.provinceName}（${srcText}，仅保留省份，不上传坐标）`
+  const srcText =
+    g.source === 'gps' ? 'GPS' : g.source === 'network' ? '网络' :
+    g.source === 'profile' ? '按学校推断' : '手动选择'
+  // IP 判定不可靠，必须说清楚——否则用户会以为地图真的把他定在上海
+  const caveat = g.source === 'network' ? '，网络判定可能不准，可在右侧改' : ''
+  geoNote.value = `已定位到 ${g.provinceName}（${srcText}，仅保留省份，不上传坐标）${caveat}`
 }
 
 /** 手动纠偏：IP 常漂到运营商出口城市，用户点一下就能改，不必反复授权定位 */
-const provinceOptions = [...new Map(PROVINCE_ANCHORS.map(([code, name]) => [name, { code, name }])).values()]
+const provinceOptions = provinceList()
+  .filter((p) => p.code !== '710000' && p.code !== '810000' && p.code !== '820000')
   .sort((a, b) => a.code.localeCompare(b.code))
 
-function pickProvince(name) {
-  if (!name || name === myProvince.value) return
-  const hit = provinceOptions.find((p) => p.name === name)
-  if (!hit) return
-  setManualProvince(hit.code, hit.name)
-  myProvince.value = hit.name
-  geoNote.value = `已切换为 ${hit.name}（手动选择，7 天内优先于自动定位）`
+function pickProvince(code, name) {
+  if (!code) return
+  setManualProvince(code, name)
+  myProvince.value = name
+  geoNote.value = `已切换为 ${name}（手动选择，7 天内优先于自动定位）`
 }
 
 const loading = ref(true)
@@ -164,7 +167,10 @@ async function onTouchEnd() {
                 class="map-pick"
                 :value="myProvince"
                 aria-label="手动选择定位省份"
-                @change="pickProvince($event.target.value)"
+                @change="pickProvince(
+                  provinceOptions.find((p) => p.name === $event.target.value)?.code,
+                  $event.target.value
+                )"
               >
                 <option value="" disabled>手动选省</option>
                 <option v-for="p in provinceOptions" :key="p.code" :value="p.name">{{ p.name }}</option>

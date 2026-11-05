@@ -10,34 +10,37 @@ async function mockLogin(page) {
 }
 
 test.describe('登录 / 注册真流程', () => {
-  test('登录页：品牌标识、价值点、协议勾选、域名快捷补全', async ({ page }) => {
+  test('登录页：品牌标识、价值点、域名快捷补全', async ({ page }) => {
     await page.goto(BASE + '/login')
     await expect(page.locator('.login-card')).toBeVisible()
 
-    // 品牌字标
-    await expect(page.locator('.wordmark .w-main')).toContainText('萤火')
-    await expect(page.locator('.wordmark .w-sub')).toContainText('乡土青行')
+    // 品牌标识与定位说明
+    await expect(page.locator('.login-card .lg-head')).toBeVisible()
+    await expect(page.locator('.lg-head img, .lg-head svg').first()).toBeVisible()
+    await expect(page.locator('.lg-title')).toContainText('登录后')
     // 讲清楚为什么登录（避免"被拦路"感）
     await expect(page.locator('.lg-benefits li').first()).toContainText('发布实践档案')
 
-    // 未勾选协议 → 拦截并给出明确提示
-    await page.fill('.lg-input', 'someone@stu.demo.edu.cn')
-    await page.click('.lg-btn')
-    await expect(page.locator('.lg-err')).toContainText('请先阅读并同意')
+    // 只填 QQ 号 → 出现补全建议，点一下才补全（不擅自改写用户输入）
+    const emailInput = page.locator('.auth-input').first()
+    await emailInput.fill('12345678')
+    const chip = page.locator('.suffix-chip', { hasText: '@qq.com' })
+    await expect(chip).toBeVisible()
+    await chip.click()
+    await expect(emailInput).toHaveValue('12345678@qq.com')
 
-    // 域名一键补全
-    await page.click('.dm-chip >> nth=1')
-    await expect(page.locator('.lg-input')).toHaveValue(/@/)
+    // 密码为空时按钮保持禁用：状态可预期，不是"点了没反应"
+    await expect(page.locator('.auth-btn')).toBeDisabled()
   })
 
-  test('登录页：演示模式发码后进入已发送态（含倒计时）', async ({ page }) => {
+  test('演示模式：邮箱 + 密码直接登录并进入资料补全', async ({ page }) => {
     await page.goto(BASE + '/login')
-    await page.fill('.lg-input', 'x@y.com')
-    await page.click('.lg-agree input')
-    await page.click('.lg-btn')
-    // 本地演示模式直接登录成功并跳走；远端模式停在「已发送」态
-    await page.waitForTimeout(600)
-    await expect(page.locator('.sent-box, .ob-card, .profile').first()).toBeVisible({ timeout: 8000 })
+    await page.locator('.auth-input').first().fill('x@y.com')
+    await page.locator('.auth-input').nth(1).fill('demo12345')
+    await page.locator('.auth-btn').click()
+    // 演示模式没有 profiles 行 → needsOnboarding 为真，进入引导页
+    await page.waitForURL(/\/onboarding$/, { timeout: 8000 })
+    await expect(page.locator('.ob-title')).toContainText('怎么称呼你')
   })
 
   test('onboarding：未登录访问会被重定向到登录页并带回跳参数', async ({ page }) => {

@@ -14,14 +14,40 @@
  * 隐私边界：只到省级；不返回经纬度，不返回城市名以外的任何信息。
  */
 
-/** 省级定位锚点：每个地级行政区一个锚点（~340 个），与 web/src/data/geoAnchors.js 同源拷贝。
+/**
+ * GET /api/geo —— 边缘粗定位（只在 GPS 不可用时兜底）
+ *
+ * 为什么需要它：
+ *   浏览器的 navigator.geolocation 在国内非常不可靠 —— Chrome 桌面版依赖 Google 的
+ *   定位服务（被墙，必定超时），部分安卓 WebView 没给定位权限，直接返回错误。
+ *   于是同一份代码「我这儿能用、别人那儿不能用」。
+ *
+ * 为什么不用第三方 IP 定位（高德/腾讯/ipapi）：
+ *   那等于把每个访客的 IP 送给第三方广告商。这里直接用 Cloudflare 边缘自带的
+ *   request.cf.latitude / longitude（请求已经过 CF，不额外泄露），在边缘换算成省级，
+ *   返回给前端的只有一个省份名。IP 不落库、不写日志。
+ *
+ * 隐私边界：只到省级；不返回经纬度，不返回城市名以外的任何信息。
+ *
+ * ⚠️ 可信度声明（2026-11-05）：
+ *   CF 的 IP 库对中国运营商出口 IP 的判定极不可靠——同一个省的大量用户
+ *   会被标成上海/北京（运营商骨干出口集中在这儿）。测评里「定位给我定位到上海」
+ *   就是这么来的。所以本接口的返回带 confidence:'low'，
+ *   前端拿到后必须提示用户核对，且不得覆盖用户自己选过的地区。
+ *   前端已把 network 来源排在信号优先级最低档（见 web/src/services/domains/geo.js）。
+ */
+
+/** 省级定位锚点：每个地级行政区一个锚点（~340 个），与 web/src/data/cityAnchors.js 同源拷贝。
  *  2026-11-03 从 31 个省质心升级：质心最近邻在省界城市必然算错
  *  （承德→内蒙古、汉中→四川、信阳→湖北、徐州→山东），地级市锚点间距 ~100km，几乎不再出错。
- *  注意：两处是手工同步的拷贝，改一处务必改另一处。 */
+ *  2026-11-05 再加投票纠偏：最近 3 个锚点按 1/d² 加权投票，单点最近邻在省界仍会翻车。
+ *  注意：两处是手工同步的拷贝，改一处务必改另一处（构建不跨目录打包）。 */
 const CENTROIDS = [
   ['110000', '北京', 39.90, 116.40], ['120000', '天津', 39.13, 117.20], ['310000', '上海', 31.23, 121.47],
   ['500000', '重庆', 29.56, 106.55], ['500000', '重庆', 30.81, 108.40], ['500000', '重庆', 29.53, 108.77],
-  ['710000', '中国台湾', 23.70, 121.00], ['810000', '中国香港', 22.30, 114.20], ['820000', '中国澳门', 22.20, 113.55],
+  ['710000', '中国台湾', 25.03, 121.56], ['710000', '中国台湾', 25.16, 121.40], ['710000', '中国台湾', 24.15, 120.82],
+  ['710000', '中国台湾', 24.15, 120.67], ['710000', '中国台湾', 22.63, 120.30], ['710000', '中国台湾', 23.00, 120.19],
+  ['710000', '中国台湾', 22.67, 120.48], ['810000', '中国香港', 22.30, 114.20], ['820000', '中国澳门', 22.20, 113.55],
   ['130000', '河北', 38.04, 114.51], ['130000', '河北', 39.63, 118.18], ['130000', '河北', 39.94, 119.60],
   ['130000', '河北', 36.63, 114.54], ['130000', '河北', 37.07, 114.50], ['130000', '河北', 38.87, 115.46],
   ['130000', '河北', 40.82, 114.88], ['130000', '河北', 40.95, 117.96], ['130000', '河北', 38.30, 116.84],
@@ -31,7 +57,7 @@ const CENTROIDS = [
   ['140000', '山西', 37.69, 112.75], ['140000', '山西', 35.03, 111.00], ['140000', '山西', 38.42, 112.73],
   ['140000', '山西', 36.08, 111.52], ['140000', '山西', 37.52, 111.14],
   ['150000', '内蒙古', 40.84, 111.75], ['150000', '内蒙古', 40.66, 109.84], ['150000', '内蒙古', 39.65, 106.79],
-  ['150000', '内蒙古', 42.26, 118.89], ['150000', '内蒙古', 43.65, 122.24], ['150000', '内蒙古', 39.61, 109.78],
+  ['150000', '内蒙古', 42.26, 118.89], ['210000', '辽宁', 43.65, 122.24], ['150000', '内蒙古', 39.61, 109.78],
   ['150000', '内蒙古', 49.21, 119.77], ['150000', '内蒙古', 40.74, 107.42], ['150000', '内蒙古', 41.00, 113.13],
   ['150000', '内蒙古', 46.08, 122.05], ['150000', '内蒙古', 43.93, 116.05], ['150000', '内蒙古', 38.85, 105.73],
   ['210000', '辽宁', 41.80, 123.43], ['210000', '辽宁', 38.91, 121.61], ['210000', '辽宁', 41.11, 122.99],
@@ -104,7 +130,7 @@ const CENTROIDS = [
   ['450000', '广西', 21.98, 108.65], ['450000', '广西', 23.11, 109.60], ['450000', '广西', 22.65, 110.18],
   ['450000', '广西', 23.90, 106.62], ['450000', '广西', 24.40, 111.57], ['450000', '广西', 24.70, 108.09],
   ['450000', '广西', 23.75, 109.23], ['450000', '广西', 22.38, 107.36],
-  ['460000', '海南', 20.04, 110.32], ['460000', '海南', 18.25, 109.51], ['460000', '海南', 19.52, 109.58],
+  ['460000', '海南', 20.04, 110.32], ['460000', '海南', 18.25, 109.51], ['460000', '海南', 16.83, 112.34],
   ['510000', '四川', 30.57, 104.07], ['510000', '四川', 29.34, 104.78], ['510000', '四川', 26.58, 101.72],
   ['510000', '四川', 28.87, 105.44], ['510000', '四川', 31.13, 104.40], ['510000', '四川', 31.47, 104.68],
   ['510000', '四川', 32.44, 105.84], ['510000', '四川', 30.51, 105.57], ['510000', '四川', 29.58, 105.06],
@@ -174,19 +200,52 @@ function json(body, status = 200) {
   })
 }
 
-function nearestProvince(lat, lng) {
-  let best = null
-  let bestD = Infinity
+/** 大圆距离（km），与 web/src/services/domains/geo.js 同一套公式 */
+const R = 6371
+const rad = (d) => (d * Math.PI) / 180
+function distanceKm(lat1, lon1, lat2, lon2) {
+  const dLat = rad(lat2 - lat1)
+  const dLon = rad(lon2 - lon1)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)))
+}
+
+/**
+ * 投票纠偏：取最近 3 个锚点，按 1/d² 加权投票选省。
+ * 单点最近邻在省界会翻车（承德→内蒙古、汉中→四川），3 点投票后稳得多。
+ */
+function voteProvince(lat, lon, k = 3) {
+  const list = []
   for (const [code, name, la, lo] of CENTROIDS) {
-    const dx = (lng - lo) * 111 * Math.cos((lat * Math.PI) / 180)
-    const dy = (lat - la) * 111
-    const d = dx * dx + dy * dy
-    if (d < bestD) {
-      bestD = d
-      best = { code, name }
+    list.push({ code, name, d: distanceKm(lat, lon, la, lo) })
+    list.sort((x, y) => x.d - y.d)
+    if (list.length > k) list.pop()
+  }
+  if (!list.length) return null
+
+  const score = new Map()
+  for (const a of list) {
+    const w = 1 / Math.max(a.d, 1) ** 2
+    score.set(a.code, (score.get(a.code) || 0) + w)
+  }
+  let best = ''
+  let bestW = -1
+  for (const [code, w] of score) {
+    if (w > bestW) {
+      bestW = w
+      best = code
     }
   }
-  return best
+  const total = [...score.values()].reduce((a, b) => a + b, 0)
+  const confidence = total > 0 ? bestW / total : 0
+  return {
+    code: best,
+    name: CENTROIDS.find((c) => c[0] === best)?.[1] || '',
+    confidence,
+    nearest: list[0]
+  }
 }
 
 export async function onRequestGet(context) {
@@ -199,10 +258,18 @@ export async function onRequestGet(context) {
   const isCN = !cf.country || cf.country === 'CN'
   if (regionName && isCN) {
     const hit = CENTROIDS.find((c) => c[1] === regionName)
-    return json({ ok: true, province: hit?.[0] || '', provinceName: regionName, source: 'network', precision: 'province' })
+    // cf.region 来自 IP 库，对中国运营商出口 IP 判定不可靠 → 标注低置信度
+    return json({
+      ok: true,
+      province: hit?.[0] || '',
+      provinceName: regionName,
+      source: 'network',
+      precision: 'province',
+      confidence: 'low'
+    })
   }
 
-  // 优先级 2：经纬度最近锚点（region 缺失时兜底）
+  // 优先级 2：经纬度最近锚点 + 投票纠偏（region 缺失时兜底）
   const lat = Number(cf.latitude)
   const lng = Number(cf.longitude)
   if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0) {
@@ -210,9 +277,17 @@ export async function onRequestGet(context) {
     if (!isCN) {
       return json({ ok: false, reason: 'outside_cn' })
     }
-    const p = nearestProvince(lat, lng)
+    const p = voteProvince(lat, lng, 3)
     if (p) {
-      return json({ ok: true, province: p.code, provinceName: p.name, source: 'network', precision: 'province' })
+      return json({
+        ok: true,
+        province: p.code,
+        provinceName: p.name,
+        source: 'network',
+        precision: 'province',
+        confidence: 'low',
+        voteConfidence: Number(p.confidence.toFixed(3))
+      })
     }
   }
 

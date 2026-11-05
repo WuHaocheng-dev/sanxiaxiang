@@ -8,12 +8,13 @@ test.describe('三下乡平台冒烟', () => {
   test('首页：200、快捷入口、内容量叙事渲染', async ({ page }) => {
     const res = await page.goto(BASE + '/')
     expect(res.status()).toBe(200)
-    await expect(page).toHaveTitle(/萤火/)
+    await expect(page).toHaveTitle(/乡土青行/)
     // 全国平台定位（《首页定位说明》：不再以单一团队/站点为首页主角）
     await expect(page.locator('.hero-eyebrow')).toContainText('全国大学生三下乡实践交流平台')
-    await expect(page.locator('.hero-title')).toContainText('下一次实践的起点')
-    // 主 CTA「我要投稿」跳转发帖页
-    await expect(page.locator('.hero-actions .hero-cta')).toContainText('我要投稿')
+    await expect(page.locator('.hero-title')).toContainText('把走过的路，变成后来人的地图')
+    // 主 CTA 跳到建队页
+    await expect(page.locator('.hero-actions .hero-cta')).toContainText('创建队伍')
+    await expect(page.locator('.hero-actions .hero-cta')).toHaveAttribute('href', '/teams/new')
     // 主 CTA 在深色 Hero 上必须是可读的：标题与按钮不能继承正文深色
     await expect(page.locator('.hero-title')).toHaveCSS('color', 'rgb(255, 255, 255)')
     // 快捷入口卡片（收窄后 4 个）

@@ -24,13 +24,17 @@ const LS_HOME_CITY = 'rec:home-city' // { code, name, provinceCode, ts } 手动�
 const MAX_EVENTS = 200
 const HALF_LIFE_DAYS = 30
 
-/* ---------------- 经纬度→省份：地级市锚点最近邻 ----------------
+/* ---------------- 经纬度→省份：地级市锚点 + 投票纠偏 ----------------
    2026-11-03 从 31 个省质心升级为 ~340 个地级市锚点（src/data/geoAnchors.js）：
    质心最近邻在省界城市必然算错（承德→内蒙古、汉中→四川、信阳→湖北），
    地级市锚点的城市间距 ~100km，边界判定几乎不再出错。
+   2026-11-05 再进一步：换成带**地级市六位码**的 cityAnchors.js，
+   并用「最近 3 锚点按 1/d² 加权投票」纠偏——单点最近邻在省界仍会翻车，
+   3 点投票后只要有 2 点在本省，结论就稳。
+   判定逻辑统一收敛到 domains/geo.js，这里只负责取数与缓存。
    仍只是「你附近」区块的粗粒度判定，不做精确地理围栏；
    行政区划真值仍以 src/data/regions.json 为准。 */
-import { PROVINCE_ANCHORS as PROVINCE_CENTROIDS } from '../../data/geoAnchors.js'
+import { voteProvince, schoolToRegion, resolveSignals, isReliable, SOURCE_TRUST } from './geo.js'
 import { cityInfo, findCityByName, findProvinceCode, provinceCodeOf } from '../../data/cities.js'
 
 /* 邻省表：用于「邻省 +18」的次优匹配（手工维护，覆盖主要相邻关系） */
@@ -133,25 +137,67 @@ function behaviorWeights() {
 /**
  * 请求定位 → 换算省级代码。
  *
+ * 四级信号，可信度递减（详见 domains/geo.js 的 SOURCE_TRUST）：
+ *   ① manual   用户手动选的（省→市两级）—— 最高，自动逻辑永远不覆盖
+ *   ② profile  平台已知信息：用户填的学校名反查城市——用户自己填的，比 IP 可靠
+ *   ③ gps      设备定位（真经纬度）→ 投票纠偏判省+市
+ *   ④ network  边缘粗定位（CF 按请求来源换算）—— 只作兜底，且标记为「可能不准」
+ *
+ * 关键改动（2026-11-05）：
+ *   旧逻辑把 network（IP）判定直接当作用户所在地，测评里因此「定位到上海」。
+ *   现在 IP 判定只写入 network 来源，且**优先级最低**——只要用户填过学校
+ *   或手动选过地区，就用那两个；IP 结果只在完全没有其它信号时才生效。
+ *
  * 三级降级，任何一步失败都不报错、只往下走：
  *   ① GPS / 系统定位（navigator.geolocation）—— 最准，但国内桌面浏览器依赖 Google 服务，经常直接超时
  *   ② 边缘粗定位（/api/geo，Cloudflare 按请求来源换算到省）—— 覆盖 ① 失败的全部场景
  *   ③ 返回 null，由调用方引导「手动选省」
- * 无论哪一级，最终只保留省份，不存经纬度。
- *
- * 手动优先：用户自己选过的省一律不再被自动定位覆盖（测评反馈「给我定位到上海了」——
- * 运营商出口 IP 常落在上海/北京，网络判定天生会漂，用户的选择比它可信）。
- * 只有显式 force:true（用户点了「重新定位」）才重新问一次。
+ * 无论哪一级，最终只保留省份与城市，不存经纬度。
  */
 export async function requestGeo(timeoutMs = 6000, opt = {}) {
   const force = opt?.force === true
   const cur = getGeo()
+  // 手动选过就不再自动定位覆盖（用户的选择永远最可信）
   if (!force && cur?.source === 'manual') return cur
+
+  const signals = []
+
+  // ① 平台已知信息：学校名反查城市（用户自己填的，比 IP 判定可靠得多）
+  const fromSchool = schoolToRegion(getProfile().school)
+  if (fromSchool) {
+    signals.push({
+      source: 'profile',
+      province: fromSchool.province,
+      provinceName: fromSchool.provinceName,
+      cityCode: fromSchool.cityCode,
+      cityName: fromSchool.cityName
+    })
+  }
+
+  // ② 设备定位：真经纬度 → 投票纠偏
   const gps = await gpsOnce(timeoutMs)
-  if (gps) return gps
-  const net = await networkGeo(force)
-  if (net) return net
-  return null
+  if (gps) signals.push(gps)
+
+  // ③ 边缘粗定位：IP 判定，可信度最低
+  if (!gps) {
+    const net = await networkGeo(force)
+    if (net) signals.push(net)
+  }
+
+  const resolved = resolveSignals(signals)
+  if (!resolved) return null
+
+  const geo = {
+    province: resolved.province,
+    provinceName: resolved.provinceName || '',
+    cityCode: resolved.cityCode || '',
+    cityName: resolved.cityName || '',
+    source: resolved.source,
+    confidence: resolved.confidence ?? null,
+    ts: Date.now()
+  }
+  writeJSON(LS_GEO, geo)
+  return geo
 }
 
 /** ① 系统定位：成功则写缓存，失败/超时/拒绝一律返回 null */
@@ -171,22 +217,17 @@ function gpsOnce(timeoutMs = 6000) {
         (pos) => {
           const { latitude, longitude } = pos.coords || {}
           if (typeof latitude !== 'number' || typeof longitude !== 'number') return done(null)
-          let best = null
-          let bestD = Infinity
-          for (const [code, name, la, lo] of PROVINCE_CENTROIDS) {
-            // 平面近似：纬度差按 111km/度，经度差按 111km×cos(纬度)
-            const dx = (longitude - lo) * 111 * Math.cos((latitude * Math.PI) / 180)
-            const dy = (latitude - la) * 111
-            const d = dx * dx + dy * dy
-            if (d < bestD) {
-              bestD = d
-              best = { code, name }
-            }
-          }
-          if (!best) return done(null)
-          const geo = { province: norm2(best.code), provinceName: best.name, source: 'gps', ts: Date.now() }
-          writeJSON(LS_GEO, geo)
-          done(geo)
+          // 投票纠偏：最近 3 个地级市锚点按 1/d² 加权选省，城市取最近的那个
+          const hit = voteProvince(latitude, longitude, 3)
+          if (!hit) return done(null)
+          done({
+            source: 'gps',
+            province: hit.province,
+            provinceName: hit.provinceName,
+            cityCode: hit.cityCode,
+            cityName: hit.cityName,
+            confidence: hit.confidence
+          })
         },
         () => done(null),
         { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: 600000 }
@@ -200,9 +241,12 @@ function gpsOnce(timeoutMs = 6000) {
 /**
  * ② 边缘粗定位：只问「我这个省」，请求体不带任何参数，服务端不落 IP。
  * 失败（离线 / 本地 dev / 境外）静默返回 null。
+ *
+ * 注意：CF 的 IP 库对中国运营商出口 IP 判定极不可靠（大量用户被标成上海/北京），
+ * 所以这里的 source 固定为 'network'，可信度最低，只在没有其它信号时才生效。
  */
 async function networkGeo(force = false) {
-  // 用户手动选过就不再用网络判定覆盖（见 requestGeo 的说明）
+  // 用户手动选过就不再用网络判定覆盖
   if (!force && getGeo()?.source === 'manual') return null
   try {
     const ctrl = new AbortController()
@@ -212,14 +256,14 @@ async function networkGeo(force = false) {
     if (!res.ok) return null
     const data = await res.json()
     if (!data?.ok || !data.provinceName) return null
-    const geo = {
+    return {
+      source: 'network',
       province: norm2(data.province || ''),
       provinceName: data.provinceName,
-      source: 'network',
-      ts: Date.now()
+      cityCode: data.cityCode || '',
+      cityName: data.cityName || '',
+      confidence: data.confidence ?? null
     }
-    writeJSON(LS_GEO, geo)
-    return geo
   } catch {
     return null
   }
@@ -232,16 +276,69 @@ export function getGeo() {
   return g
 }
 
-export function setManualProvince(code, name) {
-  const geo = { province: norm2(code), provinceName: name || '', source: 'manual', ts: Date.now() }
+/**
+ * 手动选择地区（省 + 市）。
+ *
+ * 这是「定不准」的终极兜底：只要用户能选到市，定位就不会再错。
+ * 选完写 source='manual'，此后任何自动定位都不会覆盖它。
+ */
+export function setManualProvince(code, name, cityCode = '', cityName = '') {
+  const geo = {
+    province: norm2(code),
+    provinceName: name || '',
+    cityCode: String(cityCode || ''),
+    cityName: cityName || '',
+    source: 'manual',
+    ts: Date.now()
+  }
   writeJSON(LS_GEO, geo)
+  // 同时把选定城市记为「我所在的城市」，组队大厅的同城匹配直接可用
+  if (cityCode) {
+    try {
+      setHomeCity(cityCode)
+    } catch { /* 城市码非法时忽略 */ }
+  }
   return geo
+}
+
+/** 手动选择城市（由 cityCode 反查省） */
+export function setManualCity(cityCode) {
+  const info = cityInfo(cityCode)
+  if (!info) return null
+  const provName = provinceNameOfCode(info.provinceCode)
+  return setManualProvince(info.provinceCode, provName, info.code, info.name)
+}
+
+/** 省级码 → 短省名 */
+function provinceNameOfCode(code) {
+  const map = {
+    110000: '北京', 120000: '天津', 130000: '河北', 140000: '山西', 150000: '内蒙古',
+    210000: '辽宁', 220000: '吉林', 230000: '黑龙江', 310000: '上海', 320000: '江苏',
+    330000: '浙江', 340000: '安徽', 350000: '福建', 360000: '江西', 370000: '山东',
+    410000: '河南', 420000: '湖北', 430000: '湖南', 440000: '广东', 450000: '广西',
+    460000: '海南', 500000: '重庆', 510000: '四川', 520000: '贵州', 530000: '云南',
+    540000: '西藏', 610000: '陕西', 620000: '甘肃', 630000: '青海', 640000: '宁夏',
+    650000: '新疆', 710000: '中国台湾', 810000: '中国香港', 820000: '中国澳门'
+  }
+  return map[String(code || '')] || ''
 }
 
 export function clearGeo() {
   try {
     localStorage.removeItem(LS_GEO)
   } catch { /* ignore */ }
+}
+
+/** 当前定位是否可信（network 来源的 IP 判定不可信，UI 必须提示） */
+export function geoIsReliable() {
+  const g = getGeo()
+  return g ? isReliable(g.source) : false
+}
+
+/** 当前定位的来源可信度分级，供 UI 决定提示措辞 */
+export function geoTrustLevel() {
+  const g = getGeo()
+  return g ? (SOURCE_TRUST[g.source] ?? 0) : 0
 }
 
 /* ---------------- 我所在的城市（组队阶段） ----------------
@@ -324,7 +421,7 @@ export function rank(items, opt = {}) {
     if (userProvince && itemProvince) {
       if (itemProvince === userProvince) {
         geoScore = 40
-        geoReason = `与你所在的${geo?.provinceName || profile.provinceName || '地区'}相同`
+        geoReason = `与你所在的${geo?.cityName || geo?.provinceName || profile.provinceName || '地区'}相同`
       } else if ((NEIGHBORS[Number(userProvince)] || []).includes(Number(itemProvince))) {
         geoScore = 18
         geoReason = '在邻近省份'
@@ -372,11 +469,16 @@ export function rank(items, opt = {}) {
 /**
  * 「你附近正在发生」——只保留与定位省份相关（同省优先、邻省次之）的内容。
  * 未授权定位时返回 null，由调用方展示「开启定位 / 手动选省」引导，绝不编造地区。
+ *
+ * 地区取值顺序（2026-11-05 修正）：**profile 优先于 geo**。
+ * 旧代码写的是 `geo?.province || profile.province`——把 IP 判定放在用户资料前面，
+ * 于是填了「内蒙古科技大学」的用户照样被 IP 判到上海。这里反过来：
+ * 用户自己填的资料比系统猜的更可信。
  */
 export function nearby(items, opt = {}) {
   const geo = getGeo()
   const profile = getProfile()
-  const province = geo?.province || profile.province
+  const province = profile.province || geo?.province
   if (!province) return null
   const near = new Set([Number(province), ...(NEIGHBORS[Number(province)] || [])])
   const list = (Array.isArray(items) ? items : []).filter((i) =>
@@ -385,7 +487,11 @@ export function nearby(items, opt = {}) {
   return {
     province,
     provinceName: geo?.provinceName || profile.provinceName || '',
+    cityCode: geo?.cityCode || '',
+    cityName: geo?.cityName || '',
     source: geo?.source || 'profile',
+    // IP 判定不可信，UI 要提示用户核对
+    reliable: geo ? isReliable(geo.source) : true,
     items: rank(list, { limit: opt.limit || 6 })
   }
 }
@@ -509,7 +615,10 @@ export default {
   requestGeoLocation: requestGeo,
   getGeoLocation: getGeo,
   setManualProvince,
+  setManualCity,
   clearGeoLocation: clearGeo,
+  geoIsReliable,
+  geoTrustLevel,
   rankForYou: rank,
   recommendNearby: nearby,
   recommendNearbyTeams: nearbyTeams,

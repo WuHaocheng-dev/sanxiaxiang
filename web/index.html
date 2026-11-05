@@ -227,8 +227,10 @@
       }
       /* 字的升起要被遮在框内（否则能看到字从下面钻出来），
          所以把 overflow:hidden 下放到包字的这层，h1 本身留给红印放量。 */
-      .sp-chars { display: inline-flex; gap: 0.04em; overflow: hidden; padding: 0 2px; }
-      .sp-wordmark span {
+      .sp-chars { position: relative; display: inline-flex; gap: 0.04em; overflow: hidden; padding: 0 2px; }
+      /* 只作用于「字」这一层：红印也是 wordmark 里的 span，
+         用后代选择器会把落印动画一起覆盖掉（实测会让红印在 0ms 就出现）。 */
+      .sp-chars span {
         display: inline-block;
         opacity: 0;
         transform: translate3d(0, 115%, 0);
@@ -270,14 +272,16 @@
       }
       /* 光带横扫：只在字标范围内，避免整屏泛白。
          宽度与亮度都刻意压得很低 —— 静态帧里它必须"几乎看不见"，只在运动中可感。 */
-      .sp-wordmark::before {
+      /* 光带挂在「字层」而不是整个 h1 上：h1 要留给红印放量，
+         不裁切，光带就会在收尾时飘到字外变成一块金色方块。 */
+      .sp-chars::before {
         content: '';
         position: absolute;
         top: -10%;
         left: -50%;
-        width: 30%;
+        width: 24%;
         height: 120%;
-        background: linear-gradient(100deg, rgba(216, 162, 66, 0) 0%, rgba(216, 162, 66, 0.5) 50%, rgba(216, 162, 66, 0) 100%);
+        background: linear-gradient(100deg, rgba(216, 162, 66, 0) 0%, rgba(216, 162, 66, 0.34) 50%, rgba(216, 162, 66, 0) 100%);
         transform: skewX(-18deg);
         animation: sp-sheen 820ms cubic-bezier(0.4, 0, 0.2, 1) 1480ms both;
         pointer-events: none;
@@ -354,17 +358,24 @@
         76% { transform: rotate(-4deg) scale(1.04); }
         100% { opacity: 1; transform: rotate(-4deg) scale(1); }
       }
+      /* 起始两帧保持透明：延迟期间 fill: both 会停在 0%，
+         若 0% 就是 0.75，涟漪会在红印落款之前先亮一圈。 */
       @keyframes sp-stamp-ripple {
-        0% { opacity: 0.75; transform: scale(0.9); }
+        0% { opacity: 0; transform: scale(0.9); }
+        4% { opacity: 0.75; }
         100% { opacity: 0; transform: scale(1.7); }
       }
       @keyframes sp-rise {
         from { opacity: 0; transform: translate3d(0, 8px, 0); }
         to { opacity: 1; transform: none; }
       }
+      /* 延迟阶段用 0% 帧（fill: both），所以两端必须是 0 透明度，
+         否则光带会在 1.48s 的等待里一直横在字标左侧。 */
       @keyframes sp-sheen {
-        from { left: -60%; }
-        to { left: 120%; }
+        0% { left: -60%; opacity: 0; }
+        18% { opacity: 1; }
+        82% { opacity: 1; }
+        100% { left: 120%; opacity: 0; }
       }
       @keyframes sp-sweep {
         0% { transform: translateX(-110%) scaleX(0.5); }

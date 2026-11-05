@@ -10,10 +10,12 @@
  *   import api from '@/services/api.js'
  *   const list = await api.getArticles({ page: 1, size: 6 })
  */
-const domainModules = import.meta.glob('./domains/*.js', {
-  eager: true,
-  import: 'default'
-})
+/* 这里不能写 import: 'default'：
+   那会编译成 `import { default as x } from './domains/geo.js'`，
+   只要 domains/ 下有一个文件没写默认导出（比如纯计算的 geo.js），
+   整个模块图就报 SyntaxError，main.js 不执行，开屏退场后直接白屏。
+   改成命名空间导入，缺少 default 的模块在下面跳过并提示。 */
+const domainModules = import.meta.glob('./domains/*.js', { eager: true })
 
 const api = {}
 
@@ -31,8 +33,16 @@ const api = {}
 export const apiConflicts = []
 const owners = {}
 for (const [path, mod] of Object.entries(domainModules)) {
-  if (!mod || typeof mod !== 'object') continue
-  for (const [name, fn] of Object.entries(mod)) {
+  const def = mod?.default
+  /* 纯工具模块（如 geo.js）没有默认导出，不算领域模块，跳过即可。
+     不要在这里抛错——它曾让整个应用白屏。 */
+  if (!def || typeof def !== 'object') {
+    if (import.meta.env.DEV) {
+      console.warn(`[services/api] ${path} 没有 default 导出，已跳过（非 API 领域模块请放到 utils/ 下）`)
+    }
+    continue
+  }
+  for (const [name, fn] of Object.entries(def)) {
     if (name in owners) {
       apiConflicts.push({ name, overridden: owners[name], winner: path })
       console.warn(

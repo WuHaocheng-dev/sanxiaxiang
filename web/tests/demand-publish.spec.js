@@ -18,6 +18,8 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('sx:splash-seen', '1')
     localStorage.setItem('sx:welcome-v1', '1')
+    // 发布需求要登录（演示模式下的准入只看 isAuthed）
+    localStorage.setItem('sx:mock-user', JSON.stringify({ id: 'mock-user-001', email: 'tester@stu.demo.edu.cn' }))
     if (!sessionStorage.getItem('sx:pub-cleaned')) {
       localStorage.removeItem('demands:local')
       localStorage.removeItem('demands:claims')

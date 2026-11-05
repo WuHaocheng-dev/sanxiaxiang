@@ -34,6 +34,12 @@ export default defineConfig({
     env: {
       // 集成测试用的本地管理口令（与 tests/profile.spec.js 注入值一致）
       VITE_SITE_ADMIN_TOKEN: 'e2e-admin-token',
+      // 集成测试固定走本地演示模式。
+      // 仓库里的 .env 带真实 Supabase 凭据，此时 isRemoteMode=true，
+      // localStorage 里的 sx:mock-user 会被忽略，所有依赖演示登录的用例都会掉进登录页。
+      // 清空这两个变量让 E2E 与线上数据彻底隔离，结果可复现、不产生真实写入。
+      VITE_SUPABASE_URL: '',
+      VITE_SUPABASE_ANON_KEY: '',
     },
   },
 })

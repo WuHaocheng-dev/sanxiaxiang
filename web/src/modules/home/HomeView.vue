@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { X, GraduationCap, ArrowRight, Compass } from 'lucide-vue-next'
+import { X, ArrowRight, Compass } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import Skeleton from '../../components/Skeleton.vue'
 import NearbySection from '../../components/ui/NearbySection.vue'
@@ -95,7 +95,7 @@ const heroStyle =
 // 「立项指南」不放这里：内容列只有 668px，五格会挤成 3+2，改在下面单独一条引导，
 // 位置也更对——它是"还没立项的人"该看到的第一个东西。
 // 图标用自绘乡土线稿（fieldIcons.js），与底部导航同一套——脸面要成套。
-import { ArchiveBook, VillageBoard, TeamFlags, LetterPost } from '../../components/ui/fieldIcons.js'
+import { ArchiveBook, VillageBoard, TeamFlags, LetterPost, MentorPath } from '../../components/ui/fieldIcons.js'
 const quickEntries = ref([
   { title: '实践档案', desc: '前人趟过的路，都留着脚印', path: '/practices', icon: ArchiveBook },
   { title: '乡约', desc: '村里发榜，等一支队伍来揭', path: '/demands', icon: VillageBoard },
@@ -197,14 +197,14 @@ const quickEntries = ref([
     <section class="container section">
       <div class="org-banner">
         <router-link to="/demands/new" class="org-item">
-          <span class="org-icon"><MapPin :size="20" /></span>
+          <span class="org-icon"><VillageBoard :size="20" /></span>
           <span class="org-body">
             <b>村委 / 乡政府 · 乡约</b>
             <span>村里要人干活？发一条需求，全国队伍看得见</span>
           </span>
         </router-link>
         <router-link to="/mentors/apply" class="org-item">
-          <span class="org-icon t"><GraduationCap :size="20" /></span>
+          <span class="org-icon t"><MentorPath :size="20" /></span>
           <span class="org-body">
             <b>老师 / 团委 · 师者同行</b>
             <span>入驻后实时掌握学生队伍去向、安全与成果</span>

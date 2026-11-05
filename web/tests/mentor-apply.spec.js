@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test'
 test.describe('师者同行入驻', () => {
   test('首页机构横幅通到入驻页，空表单被拦，合规提交进成功态', async ({ page }) => {
     await page.goto('/')
-    await expect(page.locator('.org-item:has-text("乡约计划")')).toHaveCount(1)
+    await expect(page.locator('.org-item:has-text("乡约")')).toHaveCount(1)
     await expect(page.locator('.org-item:has-text("师者同行")')).toHaveCount(1)
     await page.click('.org-item:has-text("师者同行")')
     await expect(page).toHaveURL(/\/mentors\/apply/)

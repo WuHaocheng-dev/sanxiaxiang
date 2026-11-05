@@ -18,7 +18,7 @@ test.describe('数据大屏 dashboard', () => {
     // 省级数据点至少渲染示例点
     await expect(page.locator('.dot').nth(0)).toBeAttached()
     // 数据口径说明
-    await expect(page.locator('.disclaimer')).toContainText('示例数据')
+    await expect(page.locator('.disclaimer')).toContainText('平台已收录')
     await page.screenshot({ path: SHOT('dashboard-test'), fullPage: true })
   })
 })

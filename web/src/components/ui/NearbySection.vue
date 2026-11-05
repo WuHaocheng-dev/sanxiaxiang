@@ -15,30 +15,20 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../../services/api.js'
 import * as rec from '../../services/domains/recommend.js'
-import { Navigation, X, ChevronRight } from 'lucide-vue-next'
+import { provinceList, citiesInProvince, provinceNameOf } from '../../services/domains/geo.js'
+import { Navigation, X, ChevronRight, MapPin } from 'lucide-vue-next'
 
 const router = useRouter()
 const items = ref([])
 const geo = ref(rec.getGeo())
 const asking = ref(false)
 const showPicker = ref(false)
+/** 两级选择：先选省，再选市。选定市之后定位就定死了，不再受任何自动判定影响 */
+const pickedProvince = ref('')
 
-// 手动选省的省份清单：从省质心表取，不下发/上传任何位置信息
-const provinces = [
-  '北京', '天津', '河北', '山西', '内蒙古', '辽宁', '吉林', '黑龙江',
-  '上海', '江苏', '浙江', '安徽', '福建', '江西', '山东', '河南',
-  '湖北', '湖南', '广东', '广西', '海南', '重庆', '四川', '贵州',
-  '云南', '西藏', '陕西', '甘肃', '青海', '宁夏', '新疆'
-]
-const PROVINCE_CODES = {
-  北京: '110000', 天津: '120000', 河北: '130000', 山西: '140000', 内蒙古: '150000',
-  辽宁: '210000', 吉林: '220000', 黑龙江: '230000', 上海: '310000', 江苏: '320000',
-  浙江: '330000', 安徽: '340000', 福建: '350000', 江西: '360000', 山东: '370000',
-  河南: '410000', 湖北: '420000', 湖南: '430000', 广东: '440000', 广西: '450000',
-  海南: '460000', 重庆: '500000', 四川: '510000', 贵州: '520000', 云南: '530000',
-  西藏: '540000', 陕西: '610000', 甘肃: '620000', 青海: '630000', 宁夏: '640000',
-  新疆: '650000'
-}
+// 省份清单与定位锚点表同源，改一处两处一致
+const provinces = computed(() => provinceList().filter((p) => p.code !== '710000' && p.code !== '810000' && p.code !== '820000'))
+const cities = computed(() => (pickedProvince.value ? citiesInProvince(pickedProvince.value) : []))
 
 onMounted(async () => {
   const ps = await api.getPractices({}).catch(() => [])
@@ -46,6 +36,24 @@ onMounted(async () => {
 })
 
 const near = computed(() => rec.nearby(items.value, { limit: 4 }))
+
+/** 定位来源的中文说明。IP 判定必须显式标注「可能不准」——用户有权知道这个省是怎么来的。 */
+const sourceLabel = computed(() => {
+  const s = geo.value?.source
+  if (s === 'gps') return 'GPS 定位'
+  if (s === 'profile') return '按学校推断'
+  if (s === 'network') return '网络定位'
+  if (s === 'manual') return '手动选择'
+  return ''
+})
+/** 只有用户自己选的、GPS 定的、资料推断的才算可信；IP 判定不可信 */
+const isReliable = computed(() => geo.value && geo.value.source !== 'network')
+/** 当前位置的展示文案：手动选到市就显示市，否则显示省 */
+const placeLabel = computed(() => {
+  if (geo.value?.cityName) return geo.value.cityName
+  if (geo.value?.provinceName) return geo.value.provinceName
+  return ''
+})
 
 async function askGeo(force = false) {
   asking.value = true
@@ -60,8 +68,15 @@ async function askGeo(force = false) {
   }
 }
 
-function pickProvince(name) {
-  geo.value = rec.setManualProvince(PROVINCE_CODES[name], name)
+function pickProvince(code) {
+  pickedProvince.value = code
+  // 只选了省没选市：先按省记下，等用户再选市时覆盖成市级
+  geo.value = rec.setManualProvince(code, provinceNameOf(code))
+}
+
+function pickCity(city) {
+  geo.value = rec.setManualCity(city.code)
+  pickedProvince.value = ''
   showPicker.value = false
 }
 
@@ -88,7 +103,8 @@ function seeAll() {
       <h3 class="nearby-title">
         <Navigation :size="14" class="ic" />
         你附近正在发生
-        <span v-if="geo" class="nearby-src">{{ geo.source === 'gps' ? 'GPS 定位' : geo.source === 'network' ? '网络定位' : '手动选择' }}</span>
+        <span v-if="placeLabel" class="nearby-place">{{ placeLabel }}</span>
+        <span v-if="geo" class="nearby-src" :class="{ warn: !isReliable }">{{ sourceLabel }}</span>
       </h3>
       <!-- 判错省的人必须有自救入口：运营商出口 IP 常落在上海/北京，
            网络判定天生会漂，「改一下」永远挂在标题栏，不藏进空状态里。 -->
@@ -105,15 +121,32 @@ function seeAll() {
       </div>
     </header>
 
-    <!-- 改省份：定位成功/失败任何时候都能打开，选中即写入并置顶展示 -->
+    <!-- IP 判定的结果必须显式说明：这是「猜」的，不是「测」的 -->
+    <p v-if="geo && !isReliable" class="geo-caution">
+      <MapPin :size="12" />
+      网络判定为{{ placeLabel }}，可能不准——点「不是这里？改一下」选到你的市，一次改准，以后不再变。
+    </p>
+
+    <!-- 改地区：定位成功/失败任何时候都能打开，选中即写入并置顶展示 -->
     <div v-if="geo && showPicker" class="province-picker">
+      <p class="picker-hint">先选省份，再选城市（选到市就定死了）</p>
       <button
         v-for="p in provinces"
-        :key="p"
+        :key="p.code"
         class="province-chip"
-        :class="{ on: p === geo.provinceName }"
-        @click="pickProvince(p)"
-      >{{ p }}</button>
+        :class="{ on: p.code === (pickedProvince || geo.province) }"
+        @click="pickProvince(p.code)"
+      >{{ p.name }}</button>
+      <div v-if="cities.length" class="city-list">
+        <p class="picker-hint">{{ provinceNameOf(pickedProvince) }} · 选一个城市</p>
+        <button
+          v-for="c in cities"
+          :key="c.code"
+          class="province-chip"
+          :class="{ on: c.code === geo.cityCode }"
+          @click="pickCity(c)"
+        >{{ c.name }}</button>
+      </div>
     </div>
 
     <!-- 未授权：引导开启或手动选省 -->
@@ -129,12 +162,22 @@ function seeAll() {
         <button class="btn-mini-line" @click="showPicker = !showPicker">手动选择省份</button>
       </div>
       <div v-if="showPicker" class="province-picker">
+        <p class="picker-hint">先选省份，再选城市（选到市就定死了）</p>
         <button
           v-for="p in provinces"
-          :key="p"
+          :key="p.code"
           class="province-chip"
-          @click="pickProvince(p)"
-        >{{ p }}</button>
+          @click="pickProvince(p.code)"
+        >{{ p.name }}</button>
+        <div v-if="cities.length" class="city-list">
+          <p class="picker-hint">{{ provinceNameOf(pickedProvince) }} · 选一个城市</p>
+          <button
+            v-for="c in cities"
+            :key="c.code"
+            class="province-chip"
+            @click="pickCity(c)"
+          >{{ c.name }}</button>
+        </div>
       </div>
     </div>
 
@@ -149,7 +192,7 @@ function seeAll() {
         </article>
       </div>
       <div v-else class="nearby-empty">
-        <p>{{ geo.provinceName }} 还没有实践档案</p>
+        <p>{{ placeLabel || geo.provinceName }} 还没有实践档案</p>
         <p class="sub">成为全国第一个记录者，让经验从这里开始</p>
         <button class="btn-mini-solid" @click="router.push('/practices/new')">上传实践档案</button>
         <button class="btn-mini-line" @click="clearGeo">
@@ -162,13 +205,33 @@ function seeAll() {
 
 <style scoped>
 .nearby { padding: 16px; }
-.nearby-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.nearby-title { display: flex; align-items: center; gap: 6px; font-size: 15px; margin: 0; }
-.nearby-title .ic { color: var(--c-red); }
+/* 窄屏时右侧操作区换行到下一行，标题行保持完整不被折断 */
+.nearby-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.nearby-title { display: flex; align-items: center; gap: 6px; font-size: 15px; margin: 0; white-space: nowrap; }
+.nearby-title .ic { color: var(--c-red); flex: 0 0 auto; }
+/* 当前定位到的具体地点（选到市就显示市），让人一眼知道「现在按哪儿给我推」 */
+.nearby-place {
+  font-size: 13px; font-weight: 600; color: var(--c-text);
+  max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .nearby-src {
   font-size: 10px; font-weight: 500; color: var(--c-text-soft);
   border: 1px solid var(--c-line); border-radius: 999px; padding: 1px 6px;
+  white-space: nowrap; flex: 0 0 auto;
 }
+/* IP 判定来源要显眼：这是「猜」的，用户得一眼看出它可能不准 */
+.nearby-src.warn {
+  color: var(--c-gold); border-color: var(--c-gold); background: rgba(201, 162, 39, .08);
+}
+/* 定位不准时的黄色提醒条 */
+.geo-caution {
+  display: flex; align-items: flex-start; gap: 5px;
+  font-size: 11.5px; line-height: 1.55; color: var(--c-text-soft);
+  background: rgba(201, 162, 39, .07);
+  border: 1px solid rgba(201, 162, 39, .35);
+  border-radius: 8px; padding: 7px 10px; margin: 0 0 10px;
+}
+.geo-caution svg { flex: 0 0 auto; margin-top: 2px; color: var(--c-gold); }
 .nearby-more {
   display: inline-flex; align-items: center; gap: 2px;
   font-size: 12px; color: var(--c-red); background: none; border: none; cursor: pointer;
@@ -178,8 +241,7 @@ function seeAll() {
 .op-link {
   font-size: 11.5px; color: var(--c-text-soft); background: none; border: 0;
   cursor: pointer; padding: 0; white-space: nowrap;
-}
-.op-link:hover { color: var(--c-red); }
+}.op-link:hover { color: var(--c-red); }
 .op-link.dim { color: var(--c-text-mute); }
 .op-link:disabled { opacity: .6; cursor: default; }
 
@@ -197,8 +259,16 @@ function seeAll() {
 
 .province-picker {
   display: flex; flex-wrap: wrap; gap: 6px;
-  max-height: 160px; overflow-y: auto;
+  max-height: 260px; overflow-y: auto;
   margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--c-line);
+}
+.picker-hint {
+  width: 100%; margin: 0 0 2px; font-size: 11px; color: var(--c-text-mute);
+}
+/* 城市列表：另起一块，避免和省份混在一起看不清层级 */
+.city-list {
+  width: 100%; display: flex; flex-wrap: wrap; gap: 6px;
+  margin-top: 8px; padding-top: 9px; border-top: 1px dashed var(--c-line);
 }
 .province-chip {
   border: 1px solid var(--c-line); background: var(--c-bg); color: var(--c-text);

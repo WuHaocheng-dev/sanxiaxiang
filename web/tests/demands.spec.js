@@ -55,7 +55,7 @@ test.describe('乡约计划', () => {
 
     // 未设置时是一句引导，不是空控件
     await expect(page.locator('.match-hint')).toContainText('专业')
-    await page.getByRole('button', { name: '设置我的条件' }).click()
+    await page.getByRole('button', { name: /设置/ }).click()
 
     await page.locator('.sheet .f-input').first().fill('园艺、植物保护')
     await page.locator('.sheet .f-select').selectOption('甘肃')

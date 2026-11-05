@@ -14,8 +14,10 @@ import { useRouter } from 'vue-router'
 import api from '../../services/api.js'
 import {
   Search, CornerDownLeft, Home, NotebookText, MessagesSquare, Images, User,
-  PenLine, MessageSquarePlus, ShieldCheck, MapPin
+  PenLine, MessageSquarePlus, ShieldCheck
 } from 'lucide-vue-next'
+// 乡约 / 师者同行用自绘线稿，跟底部导航、首页入口同一套图标语言
+import { VillageBoard, MentorPath } from './fieldIcons.js'
 
 const props = defineProps({
   open: { type: Boolean, default: false }
@@ -32,7 +34,8 @@ let timer = null
 const NAV = [
   { group: '导航', label: '首页', to: '/', icon: Home },
   { group: '导航', label: '实践档案', to: '/practices', icon: NotebookText },
-  { group: '导航', label: '乡约（需求对接）', to: '/demands', icon: MapPin },
+  { group: '导航', label: '乡约（需求对接）', to: '/demands', icon: VillageBoard },
+  { group: '导航', label: '师者同行（老师入驻）', to: '/mentors/apply', icon: MentorPath },
   { group: '导航', label: '交流社区', to: '/forum', icon: MessagesSquare },
   { group: '导航', label: '成果展厅', to: '/gallery', icon: Images },
   { group: '导航', label: '我的', to: '/profile', icon: User },

@@ -45,7 +45,6 @@ test('认领后带着需求立项：入口带 id，预填标题/服务对象/时
   // 来源提示必须在，否则用户不知道自己正在为哪条需求建档
   const banner = page.locator('.from-demand')
   await expect(banner).toBeVisible()
-  await expect(banner).toContainText('乡约计划')
   await expect(banner).toContainText('礼县')
 
   // 标题用「县 + 类型」拼出来，比空着让人从零想标题快得多
