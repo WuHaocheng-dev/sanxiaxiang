@@ -38,6 +38,26 @@ function baseList(env) {
     .filter(Boolean)
 }
 
+/**
+ * 兜底源：GitHub 仓库里的某个分支（raw.githubusercontent.com/<repo>/<branch>/<file>）。
+ *
+ * 为什么需要它（2026-11-05）：
+ *   Release 资产只能用 REST API 创建，而 API 要 personal access token。
+ *   但**推代码的 SSH 密钥是能用的**——git push 不需要 token。
+ *   所以留一条「用 git 把安装包推到仓库分支」的路：
+ *     发布 → git push 安装包到发布仓的 packages 分支 → 代理从这里取
+ *   Release 资产拿不到时自动回退到它，两条路互为备份。
+ *
+ *   用 raw.githubusercontent.com 而不是 github.com/.../raw/：
+ *   前者是纯 CDN 域名，边缘节点访问更稳。
+ */
+function fallbackBase(env) {
+  const repo = String(env.DL_REPO || '').trim()
+  if (!repo) return ''
+  const branch = String(env.DL_BRANCH || 'packages').trim()
+  return `https://raw.githubusercontent.com/${repo}/${branch}`
+}
+
 export async function onRequest(context) {
   const { request, env, params } = context
 
@@ -49,7 +69,12 @@ export async function onRequest(context) {
   if (!FILE_RE.test(file)) return json({ error: 'invalid file name', file }, 400)
 
   const bases = baseList(env)
-  if (!bases.length) return json({ error: 'DL_BASES 未配置（应指向 GitHub Releases 的 download 目录）' }, 500)
+  const fb = fallbackBase(env)
+  if (!bases.length && !fb) {
+    return json({ error: 'DL_BASES 未配置（应指向 GitHub Releases 的 download 目录）' }, 500)
+  }
+  // 主源（Release 资产）在前，兜底源（仓库分支）在后
+  const allBases = fb ? [...bases, fb] : bases
 
   const url = new URL(request.url)
   const range = request.headers.get('range')
@@ -62,10 +87,22 @@ export async function onRequest(context) {
   if (!range) {
     const hit = await cache.match(cacheKey)
     if (hit) {
-      const res = new Response(hit.body, hit)
-      res.headers.set('x-dl-cache', 'hit')
-      Object.entries(CORS).forEach(([k, v]) => res.headers.set(k, v))
-      return res
+      /* 缓存自愈：命中了一个空响应就丢掉重新回源。
+         为什么会缓存进空文件？旧版本代码把 upstream.body（stream）同时交给
+         响应和 clone()，clone 拿到的是已耗尽的流，写进缓存的就是 0 字节。
+         那批脏缓存不会自己过期（immutable 一年），所以这里必须显式识别并清除 ——
+         否则用户拿到的是一个「HTTP 200、内容为空」的安装包，装的时候才炸。 */
+      const len = Number(hit.headers.get('content-length') || 0)
+      if (len > 0) {
+        const res = new Response(hit.body, hit)
+        res.headers.set('x-dl-cache', 'hit')
+        Object.entries(CORS).forEach(([k, v]) => res.headers.set(k, v))
+        return res
+      }
+      // 空的：删掉，回源重取
+      try {
+        await cache.delete(cacheKey)
+      } catch { /* 删不掉就靠回源覆盖 */ }
     }
   }
 
@@ -77,7 +114,7 @@ export async function onRequest(context) {
 
   let lastStatus = 0
   let lastDetail = ''
-  for (const base of bases) {
+  for (const base of allBases) {
     const target = `${base}/${file}`
     let upstream
     try {
@@ -107,10 +144,34 @@ export async function onRequest(context) {
     if (upstream.status === 200 && !range) {
       out.set('cache-control', CACHE_OK)
       out.set('x-dl-cache', 'miss')
-      const res = new Response(upstream.body, { status: 200, headers: out })
-      // 90 MB 的响应体用 waitUntil 落缓存，不阻塞当前下载
+
+      /* 必须先把 body 读成字节，再分别构造「给用户的响应」和「进缓存的副本」。
+         踩过的坑：直接 `new Response(upstream.body)` 再 `res.clone()` 去写缓存 ——
+         upstream.body 是一个 stream，只能被读一次。clone() 拿到的是已被耗尽的流，
+         于是缓存里存进了一个 0 字节的响应（content-length: 0）。
+         表现是：第一次下载「成功」，之后所有用户拿到的都是空文件，
+         而且 x-dl-cache: hit，看起来一切正常 —— 直到用户装的时候才发现是坏包。
+         92MB 全读进内存是可接受的（Workers 内存上限 128MB），换来的是确定性。 */
+      let bytes
       try {
-        context.waitUntil(cache.put(cacheKey, res.clone()))
+        bytes = await upstream.arrayBuffer()
+      } catch (e) {
+        lastStatus = 502
+        lastDetail = `${target} → 读取响应体失败：${String(e?.message || e)}`
+        continue
+      }
+      if (!bytes || bytes.byteLength === 0) {
+        // 上游给了 200 但没内容：不当成功，继续试下一个源
+        lastStatus = 502
+        lastDetail = `${target} → 上游返回空内容`
+        continue
+      }
+
+      const res = new Response(bytes, { status: 200, headers: out })
+      // 用同一份字节写缓存，不碰 stream
+      try {
+        const cached = new Response(bytes, { status: 200, headers: out })
+        context.waitUntil(cache.put(cacheKey, cached))
       } catch { /* 缓存失败不影响下载 */ }
       return res
     }
