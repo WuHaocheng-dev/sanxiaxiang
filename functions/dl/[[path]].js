@@ -118,7 +118,11 @@ export async function onRequest(context) {
     const target = `${base}/${file}`
     let upstream
     try {
-      upstream = await fetch(target, { method: request.method, headers: fwd, redirect: 'follow' })
+      /* 上游一律用 GET，即使客户端发的是 HEAD。
+         踩过的坑：之前原样转发 request.method，而 GitHub raw 对 HEAD 直接回 502，
+         于是「检查链接」、下载器的预探测、以及未命中缓存的文件全都会拿到 502，
+         看起来像安装包挂了，其实文件好好的。头信息 GET 一样拿得到。 */
+      upstream = await fetch(target, { method: 'GET', headers: fwd, redirect: 'follow' })
     } catch (e) {
       lastStatus = 502
       lastDetail = `${target} → ${String(e?.message || e)}`
@@ -144,6 +148,14 @@ export async function onRequest(context) {
     if (upstream.status === 200 && !range) {
       out.set('cache-control', CACHE_OK)
       out.set('x-dl-cache', 'miss')
+
+      /* HEAD 只回头看，不下货：不读 body、不写缓存。
+         否则每个探测请求都会把一个 90MB+ 的安装包整块读进内存再丢掉，
+         既浪费边缘节点的内存，也让「检查一下链接通不通」这种动作变得很贵。
+         content-length 已经从上游抄进 out 了，探测方照样能拿到真实体积。 */
+      if (request.method === 'HEAD') {
+        return new Response(null, { status: 200, headers: out })
+      }
 
       /* 必须先把 body 读成字节，再分别构造「给用户的响应」和「进缓存的副本」。
          踩过的坑：直接 `new Response(upstream.body)` 再 `res.clone()` 去写缓存 ——
