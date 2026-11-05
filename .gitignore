@@ -83,3 +83,5 @@ materials/10-图片素材/
 # 数据库备份（backup-db.mjs 产出，体积会随数据增长）
 backups/
 .release-assets/
+# 运维存档（如批量删账号前的清单，含用户 email/id，不进仓库）
+.backup/
