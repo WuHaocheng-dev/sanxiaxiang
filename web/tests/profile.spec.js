@@ -1,10 +1,9 @@
-// profile 模块集成测试（MVP）：个人中心（免注册占位）/ 徽章墙 / tabs / 报告页 / 管理后台登录与审核
-// 注意：正确口令绝不写进页面文案；测试通过 E2E_ADMIN_TOKEN 环境变量注入，
-//       本地固定测试口令与启动 dev server 时注入的 VITE_SITE_ADMIN_TOKEN 保持一致。
+// profile 模块集成测试（MVP）：个人中心（免注册占位）/ 徽章墙 / tabs / 报告页 / 管理后台审核
+// 注意：旧的共享口令登录流只在 remote 模式且未登录时可达；本地演示模式
+//       auth.canReview 恒为 true，恒为角色直入，故本文件只验证直入后的审核台行为。
 import { test, expect } from '@playwright/test'
 
 const BASE = process.env.E2E_BASE || 'http://127.0.0.1:5173'
-const ADMIN_TOKEN = process.env.E2E_ADMIN_TOKEN || 'e2e-admin-token'
 
 test.describe('profile 个人中心（MVP）', () => {
   test('个人中心：未登录态身份区/数据栏/菜单，登录后昵称与投稿列表，报告页打印按钮', async ({ page }) => {
@@ -47,17 +46,18 @@ test.describe('profile 个人中心（MVP）', () => {
     await page.screenshot({ path: 'screenshots/profile-e2e-report.png', fullPage: true })
   })
 
-  test('管理后台：演示模式登录流、通过一条待审、页面与 bundle 无明文口令', async ({ page }) => {
+  test('管理后台：演示模式角色直入、驳回需理由、通过一条待审，页面与 bundle 无明文口令', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
-    // 审核台要求已登录（演示模式下 canReview/isAdmin 均放行）
+    // 演示模式下 auth.canReview 恒为 true：有角色即直进工作台，共享口令门禁不出现。
+    // gate-card 只在 remote 模式且未登录时可达，本地 E2E 覆盖不了那条路径，
+    // 所以这里不伪造一个已经不存在的登录界面。
     await page.addInitScript(() => {
       localStorage.setItem('sx:mock-user', JSON.stringify({ id: 'mock-user-001', email: 'admin@demo.local' }))
     })
     await page.goto(BASE + '/profile/admin')
-    await expect(page.locator('.gate-card')).toBeVisible()
-
-    // 无后端时落入演示模式横幅
-    await expect(page.locator('.demo-banner')).toContainText('演示模式')
+    await expect(page.locator('.gate-card')).toHaveCount(0)
+    await expect(page.locator('.workbench')).toBeVisible()
+    await expect(page.locator('.queue-row').nth(0)).toBeVisible()
 
     // 页面 HTML 与全部 JS bundle 不得出现旧硬编码口令 admin123
     const html = await page.content()
@@ -69,16 +69,6 @@ test.describe('profile 个人中心（MVP）', () => {
       const txt = await (await page.request.get(new URL(src, BASE).href)).text()
       expect(txt, `bundle ${src} 不得包含 admin123`).not.toContain('admin123')
     }
-
-    // 错误口令
-    await page.locator('.gate-input').fill('wrongpass')
-    await page.locator('.gate-btn').click()
-    await expect(page.locator('.gate-msg')).toContainText('口令')
-
-    // 正确口令（测试环境注入）
-    await page.locator('.gate-input').fill(ADMIN_TOKEN)
-    await page.locator('.gate-btn').click()
-    await expect(page.locator('.queue-row').nth(0)).toBeVisible()
 
     // 宽屏双栏工作台容器存在
     await expect(page.locator('.workbench')).toBeVisible()
