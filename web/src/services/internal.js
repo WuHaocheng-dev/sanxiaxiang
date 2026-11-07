@@ -15,7 +15,7 @@ const PROXY_PATH = '/sb'
 /** 离线壳（Capacitor / Electron）用的绝对反代地址，可留空表示直连 */
 const PROXY_BASE = (import.meta.env.VITE_SUPABASE_PROXY_BASE || '').replace(/\/+$/, '')
 
-/* ---------------- 接入通道选择：直连优先，不通再走同源反代 ---------------- */
+/* -------- 接入通道选择：默认同源反代，直连加速需显式开启 -------- */
 
 const isHttp = typeof location !== 'undefined' && /^https?:$/.test(location.protocol)
 const isLoopback =
@@ -34,25 +34,30 @@ const WEB_PROXY = isHttp && !isLoopback && !PROXY_OFF ? `${location.origin}${PRO
 
 /**
  * 通道策略：
- *   auto  —— 生产网页。首次请求前探测一次「直连 supabase.co 通不通」，
- *            通就直连（实测中位 741ms），不通才走同源 /sb 反代（中位 1753ms）。
+ *   auto  —— 生产网页。默认直接走同源 /sb 反代，不探测、不直连 supabase.co。
+ *            只有显式设 VITE_NET_PREFER_DIRECT=1 时才先探测一次直连：
+ *            带 apikey 的 /auth/v1/health 返回 2xx 才走直连，否则回落到反代。
  *   fixed —— 本地 dev / 原生壳 / 显式关闭反代。地址写死，不探测。
  *
- * 为什么改成直连优先（2026-11-09 实测）：
- *   反代链路是「浏览器 → pages.dev 边缘 → supabase.co」，两次跨境；
- *   直连只有一次。同一台机器连测 6 次，直连中位 741ms、最慢 1245ms，
- *   反代中位 1753ms、最慢 3439ms，还出现过 60s 挂死。
- *   而反代存在的理由（绕 SNI 阻断）只在部分运营商网络下才需要 ——
- *   那种网络下直连会秒失败（TLS RST），降级到反代的代价只有一次探测的超时。
+ * 2026-11-06 改回「反代优先」：
+ *   11-03 引入的直连优先确实更快（实测中位 741ms vs 反代 1753ms），但 health
+ *   端点不带 apikey 会返回 401，旧判据「任何 HTTP 响应都算通」把它当成直连可用，
+ *   于是在国内被 SNI 阻断的网络里仍会选直连 —— 随后真实请求 TLS RST，
+ *   控制台刷 ERR_CONNECTION_RESET，登录/列表时好时坏（11-04~11-06 冒烟连续复现）。
+ *   站点做 /sb 反代本来就是为了绕阻断，速度优势不值得拿可用性换。
+ *   海外或线路稳定的环境仍可显式开 VITE_NET_PREFER_DIRECT=1 走加速通道。
  */
+const PREFER_DIRECT = import.meta.env.VITE_NET_PREFER_DIRECT === '1'
 const ENGINE = WEB_PROXY ? 'auto' : 'fixed'
 const FIXED_BASE = IS_NATIVE || !isHttp ? PROXY_BASE || RAW_SUPABASE_URL : RAW_SUPABASE_URL
 
 /** 可用的同源/绝对反代地址；空串表示没有反代可用 */
 export const PROXY_URL = ENGINE === 'auto' ? WEB_PROXY : IS_NATIVE || !isHttp ? PROXY_BASE : ''
 
-/** 当前实际通道：'direct' | 'proxy'。探测完成前按 direct 处理（探测是并发的，见 warmUpNet） */
-let channel = ENGINE === 'auto' ? 'unknown' : FIXED_BASE === PROXY_BASE && PROXY_BASE ? 'proxy' : 'direct'
+/** 当前实际通道：'direct' | 'proxy'。未开启直连探测时一开始就是 proxy，没有 'unknown' 等待 */
+let channel = ENGINE === 'auto'
+  ? (PREFER_DIRECT ? 'unknown' : 'proxy')
+  : FIXED_BASE === PROXY_BASE && PROXY_BASE ? 'proxy' : 'direct'
 
 /**
  * supabase-js 用的 base 固定写成直连地址：
@@ -75,13 +80,14 @@ const PROBE_TIMEOUT = 4000
 const OP_TIMEOUT = 30000
 let probePromise = null
 
-async function reachable(url, ms) {
+async function reachable(url, ms, headers = {}) {
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(), ms)
   try {
-    // 任何 HTTP 响应都算「通」——401/404 说明 TLS 握上了，被阻断时连响应都拿不到
-    await fetch(url, { method: 'GET', signal: ctl.signal, cache: 'no-store' })
-    return true
+    // 只认 2xx，且探测要带 apikey：401/404 只说明对面回了话，
+    // 不能证明真实业务请求可用（11-04~11-06 就是被 health 的 401 骗过去走了直连）。
+    const r = await fetch(url, { method: 'GET', headers, signal: ctl.signal, cache: 'no-store' })
+    return r.ok
   } catch {
     return false
   } finally {
@@ -91,10 +97,10 @@ async function reachable(url, ms) {
 
 /** 探测并定下通道。多处并发调用共享同一个 promise，不会重复打。 */
 export function warmUpNet() {
-  if (ENGINE !== 'auto' || probePromise) return probePromise || Promise.resolve(channel)
+  if (!PREFER_DIRECT || ENGINE !== 'auto' || probePromise) return probePromise || Promise.resolve(channel)
   probePromise = (async () => {
     const t0 = Date.now()
-    const ok = await reachable(`${RAW_SUPABASE_URL}/auth/v1/health`, PROBE_TIMEOUT)
+    const ok = await reachable(`${RAW_SUPABASE_URL}/auth/v1/health`, PROBE_TIMEOUT, { apikey: SUPABASE_ANON_KEY })
     channel = ok ? 'direct' : 'proxy'
     if (ok) {
       console.info(`[net] 直连 Supabase 可用（探测 ${Date.now() - t0}ms），走直连`)

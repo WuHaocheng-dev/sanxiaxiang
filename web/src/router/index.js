@@ -102,11 +102,19 @@ const router = createRouter({
   }
 })
 
-router.afterEach((to) => {
+/**
+ * 预渲染页标记：scripts/prerender.mjs 会为详情页生成带正文与真实标题的静态 HTML。
+ * 首帧不能让通用路由标题（如「档案详情」）把它覆盖掉，否则搜索引擎与分享卡
+ * 拿到的就是一个所有页面都一样的标题；用户一旦在站内导航，就恢复常规逻辑。
+ */
+const PRERENDERED = typeof document !== 'undefined' && !!document.querySelector('meta[name="sx-prerender"]')
+
+router.afterEach((to, from) => {
   try {
     useNavStore().done()
     bus.emit('route:change', { path: to.fullPath, title: to.meta?.title || '' })
   } catch { /* pinia 未就绪时忽略 */ }
+  if (PRERENDERED && !from.name) return
   document.title = to.meta?.title
     ? `${to.meta.title} · 乡土青行`
     : '乡土青行——全国大学生三下乡实践交流平台'

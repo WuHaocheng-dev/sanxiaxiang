@@ -51,6 +51,38 @@ function pickOutDir() {
   }
 }
 
+/**
+ * 清理历史打包输出。
+ * pickOutDir 在 dist-win 被句柄占用时会退到 dist-win-{MMDD-HHMM}，每次 450MB 以上；
+ * 以前没人清，实测堆了 4 份共 1.8GB —— 不只是占磁盘，publish.js 按目录名挑产物时
+ * 还可能选中上一版。策略：同一类目录只留最新一份，其余删掉；删不掉的跳过并提示。
+ */
+function pruneOldBuilds() {
+  let entries
+  try {
+    entries = fs
+      .readdirSync(DESKTOP, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && (e.name.startsWith('dist-win-') || e.name.startsWith('dist-stale-')))
+      .map((e) => {
+        const full = path.join(DESKTOP, e.name)
+        return { full, name: e.name, at: fs.statSync(full).mtimeMs }
+      })
+      .sort((a, b) => b.at - a.at)
+  } catch {
+    return
+  }
+  if (entries.length <= 1) return
+  for (const old of entries.slice(1)) {
+    try {
+      fs.rmSync(old.full, { recursive: true, force: true })
+      console.log(`[dist] 清理历史产物：${old.name}`)
+    } catch {
+      console.log(`[dist] ⚠ 历史产物被占用，本次跳过：${old.name}（关闭资源管理器预览后重试）`)
+    }
+  }
+}
+
+pruneOldBuilds()
 const OUT = pickOutDir().dir
 
 function run(label, cmd, args) {

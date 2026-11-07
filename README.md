@@ -78,6 +78,15 @@ npm run build         # 产物输出 dist/
 npx playwright test   # 全量端到端测试
 ```
 
+> **发版前必跑一次** `npm run sitemap`：它会从线上库拉已发布的档案 / 队伍 / 需求 / 文章，
+> 重写 `web/public/sitemap.xml` 与 `robots.txt`（22 条起，随内容增长）。
+> 不跑的话，新档案不会进搜索引擎，而 sitemap 会一直是上次的旧快照。
+> 换域名时用 `node ../scripts/gen-sitemap.mjs --base https://新域名`，一次把两个文件改对。
+>
+> `npm run build` 已自动执行 `scripts/prerender.mjs`：为每条已发布内容生成
+> `dist/<栏目>/<id>/index.html`（真实标题 / 描述 / OG 卡 / 正文 / JSON-LD），
+> 爬虫和微信分享卡拿到的不再是空壳。拉取失败只会告警跳过，不会阻塞发版。
+
 ### 4. 上线
 
 ```powershell

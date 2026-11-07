@@ -549,5 +549,20 @@ export default {
 
   clearPrefs() {
     localStorage.removeItem(LS_PREFS)
+  },
+
+  /** 运营端：需求核实待审数（管理员仪表盘用的轻量查询） */
+  async getPendingDemandCount() {
+    if (!supabase) {
+      const all = JSON.parse(localStorage.getItem(LS_DEMANDS) || '[]')
+      return all.filter((d) => d.verify_status === 'pending').length
+    }
+    const { count, error } = await supabase
+      .from('demands')
+      .select('*', { count: 'exact', head: true })
+      .eq('verify_status', 'pending')
+      .limit(1)
+    if (error) throw error
+    return count || 0
   }
 }
