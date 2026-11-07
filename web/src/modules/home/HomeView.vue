@@ -52,21 +52,46 @@ function dismissIos() {
   localStorage.setItem('sx-ios-banner-dismissed', '1')
 }
 
-onMounted(async () => {
-  const [a, g, r] = await Promise.all([
-    api.getArticles({ page: 1, size: 4 }),
-    api.getGallery().catch(() => []),
-    api.getResources().catch(() => [])
-  ])
-  counts.value = {
-    articles: a.total,
-    gallery: (g || []).length,
-    resources: (r || []).length
+/** 首屏数据：web/scripts/prerender.mjs 在构建时把一份快照写进 <script id="sx-boot">。
+ *  有它就先渲染 —— 省掉「等 JS 下载完 → 发三个接口 → 再渲染」的串行等待，
+ *  弱网和国内跨境线路下这一段通常是 2~3 秒。后台仍会拉一次最新数据覆盖，不会一直看到旧快照。 */
+function readBoot() {
+  try {
+    const el = document.getElementById('sx-boot')
+    return el ? JSON.parse(el.textContent) : null
+  } catch {
+    return null
   }
-  latest.value = a.list
-  loading.value = false
-  countUp(counts.value)
+}
+
+onMounted(async () => {
+  const boot = readBoot()
+  if (boot?.counts) {
+    counts.value = { articles: 0, gallery: 0, resources: 0, ...boot.counts }
+    if (Array.isArray(boot.latest) && boot.latest.length) latest.value = boot.latest
+    loading.value = false
+    countUp(counts.value)
+  }
+  try {
+    const [a, g, r] = await Promise.all([
+      api.getArticles({ page: 1, size: 4 }),
+      api.getGallery().catch(() => []),
+      api.getResources().catch(() => [])
+    ])
+    counts.value = {
+      articles: a.total,
+      gallery: (g || []).length,
+      resources: (r || []).length
+    }
+    latest.value = a.list
+    loading.value = false
+    countUp(counts.value)
+  } catch (e) {
+    // 没有快照又拉不到：把骨架收掉，至少露出静态内容，别一直闪
+    if (!boot) loading.value = false
+  }
 })
+
 
 // 四季低语 + 四季首屏：跟 DashboardView 同一套实践季划分。
 // 意境文案的作用是让首屏「像个人」，而不是一台数据机器——

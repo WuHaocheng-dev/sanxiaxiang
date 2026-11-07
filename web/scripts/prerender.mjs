@@ -48,6 +48,33 @@ loadEnv(path.join(WEB, '..', '.env.cf'))
 
 const SB_URL = process.env.VITE_SUPABASE_URL
 const SB_KEY = process.env.VITE_SUPABASE_ANON_KEY
+/* 构建脚本跑在国内网络，直连 *.supabase.co 会被 SNI 阻断（时好时坏，13:03 能通、13:16 就 fetch failed）。
+   线上站点的 /sb 是同一套 REST 的同源反代（Cloudflare 边缘出口），拿它做兜底。 */
+const SB_PROXY = `${SITE}/sb`
+let sbBase = SB_URL
+let usingProxy = false
+
+async function sbFetch(pathAndQuery, init = {}) {
+  const url = `${sbBase.replace(/\/+$/, '')}${pathAndQuery}`
+  try {
+    return await fetch(url, init)
+  } catch (e) {
+    if (usingProxy || !SB_PROXY) throw e
+    usingProxy = true
+    sbBase = SB_PROXY
+    console.log(`   · 直连失败（${e.message}），改走同源反代 ${SB_PROXY}`)
+    return await fetch(`${sbBase}${pathAndQuery}`, init)
+  }
+}
+
+async function api(table, query) {
+  const res = await sbFetch(`/rest/v1/${table}?${query}`, {
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(25000)
+  })
+  if (!res.ok) throw new Error(`${table} ${res.status} ${(await res.text()).slice(0, 120)}`)
+  return res.json()
+}
 
 const esc = (s) =>
   String(s ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -56,15 +83,6 @@ const clip = (s, n) => {
   return t.length > n ? t.slice(0, n - 1) + '…' : t
 }
 const abs = (u) => (!u ? '' : /^https?:/.test(u) ? u : SITE + (u.startsWith('/') ? u : '/' + u))
-
-async function api(table, query) {
-  const res = await fetch(`${SB_URL.replace(/\/+$/, '')}/rest/v1/${table}?${query}`, {
-    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, Accept: 'application/json' },
-    signal: AbortSignal.timeout(25000)
-  })
-  if (!res.ok) throw new Error(`${table} ${res.status} ${(await res.text()).slice(0, 120)}`)
-  return res.json()
-}
 
 /** 段落化：把一段纯文本按空行/换行切成 <p>，全部转义 */
 function paragraphs(text, limit = 3) {
@@ -147,6 +165,156 @@ const fmtRange = (a, b) => {
   if (!y || y === x) return x
   return `${x} — ${y}`
 }
+
+/* ───────────── 首页 ─────────────
+ * 详情页那套「塞正文进 #app」搬到首页有个麻烦：首页首屏是 Hero + 卡片，
+ * 样式全在组件的 scoped CSS 里（编译后带 data-v hash），静态 HTML 命中不了。
+ * 所以这里自带一小段 .ph-* 样式，复刻 Hero 的关键尺寸与配色——
+ * 全局 CSS 变量（--fs-hero / --font-display / --c-red）由构建产物的 <link> 提供，
+ * 拿不到时用硬编码兜底值，保证离线也能看清。
+ *
+ * 另外把首屏数据写进 <script type="application/json" id="sx-boot">：
+ * 不是 type="text/javascript"，所以不会被 CSP 的 script-src 'self' 拦，也不会执行，
+ * 前端 HomeView 挂载时 JSON.parse 一下就能跳过三个接口的串行等待。
+ */
+const SEASONS = [
+  { key: 'spring', from: 3, to: 5, line: '春天下种，先组队，先立题' },
+  { key: 'summer', from: 6, to: 8, line: '盛夏，正是下乡的季节' },
+  { key: 'autumn', from: 9, to: 11, line: '秋收了，把田野的答案带回来' },
+  { key: 'winter', from: 12, to: 2, line: '冬藏经验，开春再出发' }
+]
+
+function currentSeason() {
+  const m = new Date().getMonth() + 1
+  return SEASONS.find((s) => (s.from <= s.to ? m >= s.from && m <= s.to : m >= s.from || m <= s.to)) || SEASONS[2]
+}
+
+/** 带 count 的 REST 查询：只取 1 行，从 Content-Range 里读总数 */
+async function countRows(table) {
+  const res = await sbFetch(`/rest/v1/${table}?select=id`, {
+    headers: {
+      apikey: SB_KEY,
+      Authorization: `Bearer ${SB_KEY}`,
+      Prefer: 'count=exact',
+      Range: '0-0'
+    },
+    signal: AbortSignal.timeout(25000)
+  })
+  if (!res.ok) throw new Error(`${table} count ${res.status}`)
+  const range = res.headers.get('content-range') || ''
+  const total = Number(range.split('/')[1])
+  return Number.isFinite(total) ? total : 0
+}
+
+const HOME_CSS = `
+      #app{opacity:1!important;transform:none!important}
+      .ph-hero{position:relative;overflow:hidden;color:#fff;background:#16241B;
+        padding:76px 0 0;isolation:isolate}
+      .ph-bg{position:absolute;inset:-3%;z-index:-2;background-position:center 58%;
+        background-size:cover;background-repeat:no-repeat;background-image:url('/content/gallery/hero-{season}-1600w.jpg')}
+      .ph-hero::after{content:'';position:absolute;inset:0;z-index:-1;
+        background:linear-gradient(100deg,rgba(13,18,13,.84) 0%,rgba(14,19,14,.64) 48%,rgba(13,20,14,.3) 100%)}
+      .ph-inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:2}
+      .ph-eyebrow{display:flex;align-items:center;gap:10px;margin:0 0 18px;font-size:12px;
+        letter-spacing:.2em;color:rgba(255,255,255,.72)}
+      .ph-eyebrow::before{content:'';width:6px;height:6px;flex:none;background:#C8102E;
+        box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 12px 2px rgba(200,16,46,.55)}
+      .ph-eyebrow::after{content:'';width:34px;height:1px;flex:none;
+        background:linear-gradient(90deg,rgba(255,255,255,.42),transparent)}
+      .ph-title{max-width:14em;margin:0 0 14px;color:#fff;font-weight:600;
+        font-family:'SX Serif','Noto Serif SC','Source Han Serif SC',serif;
+        font-size:clamp(30px,4.2vw,46px);line-height:1.34;letter-spacing:.02em;text-wrap:balance}
+      .ph-whisper{margin:0 0 14px;font-size:14px;letter-spacing:.14em;color:rgba(240,194,123,.78)}
+      .ph-slogan{margin:0 0 30px;font-size:14.5px;letter-spacing:.1em;color:rgba(255,255,255,.72)}
+      .ph-slogan i{color:#B5822F;font-style:normal;margin:0 6px}
+      .ph-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 44px}
+      .ph-cta,.ph-quiet{display:inline-flex;align-items:center;height:46px;border-radius:10px;
+        text-decoration:none;font-size:15px;padding:0 26px}
+      .ph-cta{background:#fff;color:#2A2620;font-weight:500}
+      .ph-quiet{border:1px solid rgba(255,255,255,.26);color:#fff;padding:0 22px;font-size:14.5px}
+      .ph-link{display:inline-flex;align-items:center;height:46px;padding:0 10px;
+        color:rgba(255,255,255,.76);text-decoration:none;font-size:14px}
+      .ph-stats{display:flex;flex-wrap:wrap;gap:0 44px;margin:0;padding:22px 0 26px;
+        border-top:1px solid rgba(255,255,255,.16);list-style:none}
+      .ph-stats div{display:flex;flex-direction:column;gap:4px}
+      .ph-stats dt{font-size:12.5px;letter-spacing:.12em;color:rgba(255,255,255,.56);margin:0}
+      .ph-stats dd{margin:0;font-size:26px;font-weight:600;color:#fff;
+        font-family:'SX Serif','Noto Serif SC',serif}
+      .ph-stats dd i{font-size:12.5px;font-style:normal;margin-left:3px;color:rgba(255,255,255,.6)}
+      @media (max-width:640px){
+        .ph-hero{padding:54px 0 0}
+        .ph-stats{gap:0 28px}
+        .ph-stats dd{font-size:22px}
+      }`
+
+function renderHome(tpl, { counts, latest, season }) {
+  // 防重入：dist/index.html 被本函数覆盖过之后，再跑一次会把静态块套进静态块。
+  // vite build 会清空 dist，正常流程不会发生；这里只是兜底。
+  if (tpl.includes('id="sx-boot"')) return tpl
+  const num = (n) => (Number.isFinite(n) ? String(n) : '—')
+  const cards = (latest || [])
+    .map(
+      (a) => `<a class="ph-card" href="/articles/${esc(a.id)}">
+          <span class="ph-date">${esc(a.date || '')}</span>
+          <b class="ph-t">${esc(clip(a.title, 46))}</b>
+          <span class="ph-s">${esc(clip(a.summary, 90))}</span>
+        </a>`
+    )
+    .join('\n        ')
+
+  const inner = `<div class="ph-home">
+      <section class="ph-hero">
+        <div class="ph-bg" aria-hidden="true"></div>
+        <div class="ph-inner">
+          <p class="ph-eyebrow">全国大学生三下乡实践交流平台</p>
+          <h1 class="ph-title">把走过的路，<br />变成后来人的地图</h1>
+          <p class="ph-whisper">${esc(season.line)}</p>
+          <p class="ph-slogan">找队友<i>·</i>找项目<i>·</i>找往届做法</p>
+          <div class="ph-actions">
+            <a class="ph-cta" href="/teams/new">创建队伍</a>
+            <a class="ph-quiet" href="/demands">找项目</a>
+            <a class="ph-link" href="/articles">看往届档案 →</a>
+          </div>
+          <dl class="ph-stats">
+            <div><dt>实践档案</dt><dd>${num(counts.articles)}<i>篇</i></dd></div>
+            <div><dt>展厅照片</dt><dd>${num(counts.gallery)}<i>张</i></dd></div>
+            <div><dt>资料模板</dt><dd>${num(counts.resources)}<i>份</i></dd></div>
+          </dl>
+        </div>
+      </section>
+      <section class="ph-list">
+        <h2>最新实践档案</h2>
+        <div class="ph-cards">
+        ${cards}
+        </div>
+        <a class="ph-more" href="/articles">查看全部 →</a>
+      </section>
+    </div>`
+
+  const boot = JSON.stringify({ counts, latest: latest || [] }).replace(/</g, '\\u003c')
+  const extraCss = `.ph-home{background:#FAF7F2;color:#2A2620}
+      .ph-list{max-width:1080px;margin:0 auto;padding:44px 24px 64px}
+      .ph-list h2{font-size:19px;margin:0 0 18px;font-weight:600}
+      .ph-cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+      .ph-card{display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:14px;
+        background:#fff;border:1px solid #EDE6D8;text-decoration:none;color:inherit}
+      .ph-date{font-size:12px;color:#8A7F6B;letter-spacing:.06em}
+      .ph-t{font-size:15.5px;line-height:1.5;font-weight:600}
+      .ph-s{font-size:13px;color:#6B6355;line-height:1.6;
+        display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+      .ph-more{display:inline-block;margin-top:18px;font-size:14px;color:#C8102E;text-decoration:none}
+      ${HOME_CSS.replace(/\{season\}/g, season.key)}`
+
+  let html = tpl
+  html = html.replace('</head>', `    <style>${extraCss}</style>
+  </head>`)
+  html = html.replace(
+    '<div id="app"></div>',
+    `<script type="application/json" id="sx-boot">${boot}</script><div id="app" class="is-live">${inner}</div>`
+  )
+  return html
+}
+
 
 async function main() {
   if (!SB_URL || !SB_KEY) throw new Error('缺少 VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY')
@@ -273,6 +441,25 @@ async function main() {
     n++
   }
   console.log(`✓ 预渲染 ${n} 个详情页（practices ${practices.length} · teams ${teams.length} · articles ${articles.length}）`)
+
+  /* 首页放在最后写：上面所有详情页都以 dist/index.html 为模板，
+     这里把它整份替换成「静态首屏 + 预注入数据」的版本。 */
+  try {
+    const [latest, cArticles, cGallery, cResources] = await Promise.all([
+      api('articles', 'select=*&order=date.desc&limit=4'),
+      countRows('articles').catch(() => 0),
+      countRows('gallery').catch(() => 0),
+      countRows('resources').catch(() => 0)
+    ])
+    const counts = { articles: cArticles, gallery: cGallery, resources: cResources }
+    const html = renderHome(tpl, { counts, latest, season: currentSeason() })
+    fs.writeFileSync(TEMPLATE, html, 'utf8')
+    console.log(
+      `✓ 首页已预渲染（首屏 Hero + 数据预注入：${counts.articles} 篇 / ${counts.gallery} 张 / ${counts.resources} 份，最新 ${latest.length} 条）`
+    )
+  } catch (e) {
+    console.warn(`⚠ 首页预渲染跳过：${e.message}`)
+  }
 }
 
 main().catch((e) => {
