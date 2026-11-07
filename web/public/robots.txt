@@ -1,3 +1,7 @@
 User-agent: *
 Allow: /
-Sitemap: https://example.com/sitemap.xml
+Disallow: /profile
+Disallow: /review
+Disallow: /api/
+
+Sitemap: https://sanxiaxiang-team.pages.dev/sitemap.xml

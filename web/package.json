@@ -6,14 +6,15 @@
   "description": "萤火·乡土青行——三下乡全国大学生实践交流平台 前端",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/prerender.mjs",
     "build:images": "node scripts/build-images.mjs",
     "build:apk": "node scripts/build-apk.cjs",
     "prebuild": "node scripts/prep-dist.mjs && node scripts/build-images.mjs",
     "preview": "vite preview",
     "test": "playwright test",
     "clean:stale": "node -e \"const fs=require('fs');for(const n of fs.readdirSync('..'))if(n.startsWith('.dist-stale-')){try{fs.rmSync('../'+n,{recursive:true,force:true});console.log('rm',n)}catch(e){console.log('locked',n)}}\"",
-    "audit": "node scripts/audit-all.mjs"
+    "audit": "node scripts/audit-all.mjs",
+    "sitemap": "node ../scripts/gen-sitemap.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.2",
