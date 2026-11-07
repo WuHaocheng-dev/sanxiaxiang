@@ -17,8 +17,12 @@
 
 ## SEO / 预渲染（2026-11-07）
 - `scripts/gen-sitemap.mjs` 生成 sitemap（域名取 SITE_URL）；`web/scripts/prerender.mjs` 在 build 后预渲染 practices/teams/articles 详情页，实测 14 页。
-- `web/public/robots.txt` 与 `sitemap.xml` 必须写真实域名，曾是 `example.com` 占位符。
-- 验收：`curl https://sanxiaxiang-team.pages.dev/practices/1/` 应直接返回带具体标题的 HTML（非空壳 SPA）。
+- **首页也预渲染了**（同日加）：Hero/数据带/最新 4 条写成静态 HTML 塞进 `#app`，样式自带 `.ph-*`（scoped CSS 带 data-v hash，静态 HTML 命中不了组件样式）。
+- **首屏数据预注入**：快照写在 `<script type="application/json" id="sx-boot">`，不是 `type="text/javascript"` 所以不被 CSP `script-src 'self'` 拦、也不执行；`HomeView` 挂载时先 `JSON.parse` 立渲染，后台再拉一次覆盖。
+- **构建脚本读库必须走 `sbFetch`**：直连 `*.supabase.co` 会被 SNI 阻断（同一天 13:03 能连、13:16 就 `fetch failed`），失败自动回退到站点同源反代 `/sb`。别在构建里赌网络。
+- 验收：`curl https://sanxiaxiang-team.pages.dev/practices/1/` 应直接返回带具体标题的 HTML；首页应含 `ph-hero` 与 `sx-boot` 且 HTML ≈ 33KB。
+- **首页静态块对真实用户不可见**：开屏动画（splash）遮罩在 JS 执行前一直盖着，静态首屏只在爬虫/分享卡/JS 失败时才露出——这是既有设计，不是 bug。
+- 拆首屏 JS 未做：`@supabase/supabase-js` 是 `internal.js` 顶层静态 import，改懒加载会牵动全部 domain 的调用方式，风险不划算（gzip 也就 57 KB）。
 
 ## 行尾符坑（2026-11-07）
 - 仓库内文件是 **LF**，某些编辑器会把整文件转成 CRLF，导致 `git diff` 显示上千行假改动（真实改动可能只有 15 行）。
