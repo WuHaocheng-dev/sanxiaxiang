@@ -1,0 +1,72 @@
+name: keep-alive
+
+# 为什么需要这个文件：
+#   Supabase 免费计划的项目，如果 7 天内数据库活动不足，会被自动暂停
+#   （官方文档：Free Plan projects that show low activity over a 7-day period）。
+#   本项目现在真实用户很少，淡季可能连续几天没人访问 —— 一旦暂停，
+#   下一个偶然点进来的同学看到的就是报错页，而这恰恰发生在最需要留存的时候。
+#   官方原话：每天几次数据库请求就足以避免暂停。所以这里每天读一行。
+#
+# 顺带兼职：站点首页可达性检查。任一环节失败，GitHub 会给你发邮件，
+#   等于免费得到一份「服务挂了」的告警，不需要额外监控服务。
+#
+# 启用前要做的（一次性，2 分钟）：
+#   GitHub 仓库 → Settings → Secrets and variables → Actions → New repository secret
+#     SUPABASE_URL      形如 https://xxxx.supabase.co
+#     SUPABASE_ANON_KEY 前端用的 anon key（本来就是公开的，放这里只是避免写进仓库）
+#
+# 注意：GitHub 的定时任务在仓库连续 60 天没有提交后会被自动停用。
+#   淡季正是最容易 60 天不动仓库的时候，记得隔一阵提交一次，
+#   或者到 Actions 页面点一下 "Enable workflow" 重新激活。
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  supabase:
+    name: 唤醒数据库
+    runs-on: ubuntu-latest
+    steps:
+      - name: 读取一行公开数据（产生数据库活动）
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ]; then
+            echo "::error::缺少仓库密钥 SUPABASE_URL / SUPABASE_ANON_KEY，见本文件顶部说明"
+            exit 1
+          fi
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+              -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+              "$SB_URL/rest/v1/articles?select=id&limit=1") || code=000
+            echo "第 $i 次：HTTP $code"
+            if [ "$code" = "200" ]; then
+              echo "✓ 数据库在线"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::数据库无响应。若 Dashboard 显示 Paused，点 Resume project 即可恢复（一年内可恢复）"
+          exit 1
+
+  site:
+    name: 站点可达性
+    runs-on: ubuntu-latest
+    steps:
+      - name: 请求首页
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+              https://sanxiaxiang-team.pages.dev/) || code=000
+            echo "第 $i 次：HTTP $code"
+            if [ "$code" = "200" ]; then
+              echo "✓ 站点在线"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::站点首页不可达，去 Cloudflare Pages 看最近一次部署"
+          exit 1
