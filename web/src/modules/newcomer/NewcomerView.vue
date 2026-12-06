@@ -16,11 +16,12 @@ import {
   ArrowRight, Printer, Copy, CheckCheck, HeartHandshake, School,
   Building2, Backpack, Sun, CloudRain, Home, UserCheck, ListChecks,
   BookOpen, Info, CalendarDays, HandCoins, Landmark, Stethoscope,
-  Utensils, Bug, Thermometer, MessageCircle
+  Utensils, Bug, Thermometer, MessageCircle, Rocket
 } from 'lucide-vue-next'
 
 const SECTIONS = [
   { id: 'understand', label: '先搞懂' },
+  { id: 'start', label: '刚知道' },
   { id: 'ask', label: '问团委' },
   { id: 'process', label: '全流程' },
   { id: 'money', label: '费用' },
@@ -362,6 +363,7 @@ const PACKING = [
 
 const FAQ = [
   { q: '我大一，谁也不认识，能参加吗？', a: '能，但先从学院团委入手。老师牵头的队伍通常更适合第一次参加，但也要看学院今年安排和你想做什么；报名后主动认领一项具体工作，比如拍照、记账、写推文。平台组队大厅可以看，但平台不是报名入口。' },
+  { q: '我刚知道要组队，学院还要选拔，现在来得及吗？', a: '先看今年通知的截止时间，别先假设来不及。学院先选人的，马上报名并准备 1 分钟自我介绍；自由组队的，先确认政策、找指导老师和缺的角色。已经截止就问补报、机动队员、其他队缺不缺人。不要付费买名额，也不要在结果出来前先买票、交大额费用。' },
   { q: '平台能帮我报名或立项吗？', a: '不能。本平台只用于交流、经验分享和资料参考，不组织三下乡，也不代办报名、立项、保险和评优。报名和立项找学院团委。' },
   { q: '学校不补贴，我还去吗？', a: '没有统一答案，也不该由平台替你们决定。把交通、住宿（按间/晚）、吃饭（食堂/外卖/自己做/搭伙）、保险、药品算清楚，和家里、队友商量；预算紧张可以选近处、短队或学校统一安排的队伍，或等下一次。不建议借钱硬撑。' },
   { q: '可以跨学院、跨专业组队吗？', a: '很多学校允许，但各校规定不同。跨学院可能涉及立项归属、保险、学分认定和安全责任，先问清楚两个学院的团委。' },
@@ -405,7 +407,8 @@ function printPage() {
         住哪、坐什么车、带什么药——这一页尽量一次讲清楚。
       </p>
       <div class="hero-actions">
-        <a href="#ask" class="btn-primary">先看要问团委的 10 件事</a>
+        <a href="#start" class="btn-primary"><Rocket :size="15" />刚知道要组队 / 选拔？先看这里</a>
+        <a href="#ask" class="btn-ghost">要问团委的 10 件事</a>
         <button type="button" class="btn-ghost" @click="printPage">
           <Printer :size="15" />打印这一页
         </button>
@@ -470,6 +473,101 @@ function printPage() {
         <b>不要默认参加就有学分/学时。</b>
         有的学校/学院给，有的只给证明、评优或经历，有的不认定；例如有同学反馈，内蒙古科技大学自动化与电气工程学院（自电学院）往届就没有认定学分学时。
         报名前直接问学院团委和教务，以你们这一年的文件为准。
+      </p>
+    </section>
+
+    <!-- 刚知道要组队 / 选拔 -->
+    <section id="start" class="block">
+      <div class="block-head">
+        <h2><Rocket :size="19" />刚知道要组队，或学院还要选拔？</h2>
+        <p>不是你一个人后知后觉。先弄清楚你们学院是“先选人再组队”，还是“自己组队再立项”，今天就能动起来。</p>
+      </div>
+
+      <div class="qs-compare">
+        <article class="qs-card qs-card--red">
+          <span class="qs-tag">情况一</span>
+          <h3>学院先选人，再组队</h3>
+          <p>通知里出现“报名”“面试/答辩”“选拔”“名额”的，通常是这种：学院先收人，再统一组队。</p>
+          <ul>
+            <li>先按通知报名，别等队友齐了再报。</li>
+            <li>准备 1 分钟自我介绍，再想清楚自己能承担哪项具体工作。</li>
+            <li>结果没出之前，不要先买票、先交大额费用。</li>
+          </ul>
+        </article>
+        <article class="qs-card">
+          <span class="qs-tag">情况二</span>
+          <h3>学生先组队，再立项</h3>
+          <p>通知里出现“自由组队”“自主申报”“自行联系实践地”的，通常是这种：队伍要你自己凑。</p>
+          <ul>
+            <li>先问学院允不允许自由组队、要几个人、要不要指导老师。</li>
+            <li>先找指导老师和核心队员，再谈选题、地点和日程。</li>
+            <li>没立项、没买保险之前，不要先收钱、先订票。</li>
+          </ul>
+        </article>
+      </div>
+      <p class="tip qs-extra">
+        <Info :size="15" />
+        也有的学院是老师直接建队、按班级或学生组织点名，不一定公开选拔。别自己猜，直接问辅导员或学院团委：“今年我们学院怎么进队？”
+        想找队友，可以看看平台组队大厅；但它只是交流，不是报名入口，最终报名、选拔和立项还是找学院团委。
+      </p>
+
+      <h3 class="sub-title"><ListChecks :size="17" />今天先做这 4 件事</h3>
+      <ol class="qs-steps">
+        <li>
+          <span class="qs-num">01</span>
+          <div>
+            <b>先找到“今年”的通知和负责老师</b>
+            <p>确认报名截止时间、选拔方式、要交什么材料。群文件、学院公众号、辅导员、团委老师，四个渠道一起找；不要拿往年的通知当今年用。</p>
+          </div>
+        </li>
+        <li>
+          <span class="qs-num">02</span>
+          <div>
+            <b>判断你在哪一步：等选拔，还是自己拉队</b>
+            <p>学院先选人的，马上报名并准备面试/答辩；自由组队的，先确认政策，再找指导老师和缺的角色。两条路都不要先买票、先收钱。</p>
+          </div>
+        </li>
+        <li>
+          <span class="qs-num">03</span>
+          <div>
+            <b>给负责老师发一条能让人记住的自我介绍</b>
+            <p>写清姓名、年级专业、能不能全程参加、会做什么具体工作、电话。不要只问“老师，带不带我”；老师需要知道你能干什么。</p>
+          </div>
+        </li>
+        <li>
+          <span class="qs-num">04</span>
+          <div>
+            <b>没选上，也要问清下一步</b>
+            <p>问能不能做机动队员、其他队缺不缺人、返家乡或个人实践怎么算、下一批什么时候报名。不要因为一次没选上就放弃，也不要相信“付费代报名”。</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="qs-grid">
+        <div class="qs-box">
+          <h4>学院选拔通常会看什么</h4>
+          <p>不是选“最厉害”的人，更多是看你能不能把一件事做完、能不能跟队伍配合。具体标准以学院通知为准。</p>
+          <ul class="qs-chips">
+            <li>能否全程参加</li>
+            <li>家长是否知情同意</li>
+            <li>摄影 / 剪辑 / 文案</li>
+            <li>调研 / 访谈</li>
+            <li>教学 / 活动执行</li>
+            <li>财务 / 后勤</li>
+            <li>能不能服从安全安排</li>
+          </ul>
+        </div>
+        <div class="qs-box">
+          <h4>给负责老师发这条（可直接改）</h4>
+          <p class="qs-script">老师您好，我是XX学院XX专业XX级XXX。看到今年三下乡通知，想报名。我能全程参加X月X日到X月X日；会拍照/剪视频/写推文/记账/做饭（选你真会的），也愿意做调研、后勤或机动。如果需要面试或补人，请告诉我时间地点。我的电话是XXX。</p>
+          <p class="qs-small">不要只发“老师，带带我”。把“我是谁、能干什么、能不能全程在”说清楚，比空泛表态有用。</p>
+        </div>
+      </div>
+
+      <p class="inline-warn">
+        <AlertTriangle :size="15" />
+        <b>如果报名已经截止：</b>先问能不能补报、做机动队员、随队或等下一批；也可以问其他已经立项的队伍缺不缺人。
+        不要相信“付费代报名”“付费保名额”，学院立项和选拔不收费。
       </p>
     </section>
 
@@ -826,7 +924,7 @@ function printPage() {
     <!-- 常见问题 -->
     <section id="faq" class="block">
       <div class="block-head">
-        <h2><BookOpen :size="19" />新人最常问的 10 个问题</h2>
+        <h2><BookOpen :size="19" />新人最常问的 11 个问题</h2>
         <p>如果这里没有你的问题，去交流社区发帖，把学校、专业和卡住的地方写清楚。</p>
       </div>
       <div class="faq">
@@ -954,6 +1052,54 @@ function printPage() {
   background: rgba(46, 107, 79, .07); color: var(--c-green);
   font-size: 12px; line-height: 1.7;
 }
+
+/* —— 刚知道要组队 / 选拔 —— */
+.qs-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.qs-card {
+  border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-card);
+  padding: 15px 16px;
+}
+.qs-card--red { border-top: 3px solid var(--c-red); }
+.qs-tag {
+  display: inline-block; font-size: 10.5px; color: var(--c-red);
+  background: var(--c-red-soft); border-radius: 3px; padding: 1px 6px;
+}
+.qs-card h3 { font-size: 16px; margin: 7px 0 7px; color: var(--c-text); }
+.qs-card p { font-size: 12.5px; line-height: 1.75; color: var(--c-text-soft); margin: 0 0 8px; }
+.qs-card ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+.qs-card li { font-size: 12.5px; line-height: 1.7; color: var(--c-text); }
+.qs-extra { margin-top: 10px; }
+.qs-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.qs-steps li {
+  display: flex; gap: 10px; align-items: flex-start;
+  border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-card);
+  padding: 13px 14px;
+}
+.qs-num {
+  flex: none; width: 28px; height: 28px; border-radius: 8px;
+  display: grid; place-items: center;
+  background: var(--c-red-soft); color: var(--c-red);
+  font-size: 11px; font-weight: 700;
+}
+.qs-steps b { font-size: 13.5px; color: var(--c-text); }
+.qs-steps p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.75; color: var(--c-text-soft); }
+.qs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.qs-box {
+  border: 1px solid var(--c-line); border-radius: 12px; padding: 14px 15px;
+  background: rgba(200, 16, 46, .02);
+}
+.qs-box h4 { margin: 0 0 7px; font-size: 14px; color: var(--c-text); }
+.qs-box p { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--c-text-soft); }
+.qs-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; }
+.qs-chips li {
+  font-size: 11.5px; color: var(--c-text-soft); border: 1px solid var(--c-line);
+  border-radius: 999px; padding: 3px 8px; background: var(--c-card);
+}
+.qs-script {
+  margin: 8px 0 0 !important; padding: 10px 11px; border-left: 3px solid var(--c-red);
+  border-radius: 8px; background: var(--c-card); color: var(--c-text) !important;
+}
+.qs-small { margin: 8px 0 0 !important; font-size: 11.5px !important; color: var(--c-text-mute) !important; }
 
 /* —— 提示条 —— */
 .inline-warn {
@@ -1181,7 +1327,7 @@ function printPage() {
 @media (max-width: 720px) {
   .page.wide { padding: 20px 13px 64px; }
   .hero-title { font-size: 27px; }
-  .fact-grid, .forms, .funding, .contact-grid, .travel-grid, .med-grid, .safety-list, .pack-groups, .emergency-grid, .stay-grid { grid-template-columns: 1fr; }
+  .fact-grid, .forms, .funding, .contact-grid, .travel-grid, .med-grid, .safety-list, .pack-groups, .emergency-grid, .stay-grid, .qs-compare, .qs-steps, .qs-grid { grid-template-columns: 1fr; }
   .contact-chain { flex-direction: column; gap: 7px; }
   .contact-arrow { position: static; transform: rotate(90deg); align-self: center; }
   .budget-inputs { grid-template-columns: 1fr 1fr; }
@@ -1198,6 +1344,6 @@ function printPage() {
   .hero-note, .inline-warn, .tip { break-inside: avoid; }
   .hero-title { font-size: 24px; }
   .hero-sub { font-size: 12px; }
-  .fact, .form-card, .ask-card, .fund-card, .budget-card, .role-table, .contact-box, .travel-card, .med-card, .emergency-card, .faq { break-inside: avoid; }
+  .fact, .form-card, .ask-card, .fund-card, .budget-card, .role-table, .contact-box, .travel-card, .med-card, .emergency-card, .faq, .qs-card, .qs-steps li, .qs-box { break-inside: avoid; }
 }
 </style>
