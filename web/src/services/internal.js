@@ -6,6 +6,7 @@
  *  - 统一的 remoteOrLocal 异步桥
  */
 import { createClient } from '@supabase/supabase-js'
+import bus from '../utils/bus.js'
 
 const RAW_SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '')
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
@@ -167,7 +168,8 @@ async function fetchWithTimeout(input, init = {}, ms) {
  *   1. 非 Supabase 地址（例如直接上传到第三方）原样放行，不改写；
  *   2. 通道未定时先等探测结果（并发共享同一个探测）；
  *   3. 直连失败且判定为「连接层失败」→ 永久切到反代并重试一次；
- *   4. 反代失败 → 反过来回退直连一次。
+ *   4. 反代失败 → 默认网页只在反代上重试幂等请求，不回退直连
+ *      （回退直连只给显式开启加速的网页与原生壳，详见下方注释）。
  *
  * 安全性：写请求（POST/PATCH/DELETE）只在「连接层失败」时重试 ——
  * 那种失败发生在 TLS 阶段，请求根本没到服务器，重试不会造成重复写入；
@@ -188,6 +190,19 @@ export async function resilientFetch(input, init = {}) {
     } catch (e) {
       const retryable = isConnError(e) || (idempotent && isTimeout(e))
       if (!retryable) throw e
+      /**
+       * 生产网页的默认通道是同源 /sb，它存在的理由就是国内直连 supabase.co 会被 SNI 阻断。
+       * 11-22 冒烟暴露出这里的老逻辑：链路一抖就把 channel 永久切成 direct，
+       * 于是原本「零直连」的站点开始刷 supabase.co 的 ERR_CONNECTION_RESET。
+       * 所以默认网页只允许在反代上重试（且仅幂等请求），绝不回退直连；
+       * 只有显式开了 VITE_NET_PREFER_DIRECT=1（海外/稳定线路）或原生壳固定通道时，
+       * 才保留原样的双通道互备。
+       */
+      if (ENGINE === 'auto' && !PREFER_DIRECT) {
+        if (!idempotent) throw e
+        console.warn('[net] 反代读取失败，原通道重试一次：', e?.message || e)
+        return fetchWithTimeout(toProxy(input, PROXY_URL), init, OP_TIMEOUT)
+      }
       channel = 'direct'
       console.warn('[net] 反代不可用，回退直连：', e?.message || e)
       return fetchWithTimeout(input, init, OP_TIMEOUT)
@@ -357,6 +372,10 @@ export async function remoteOrLocal(remoteCall, localFallback) {
       return data
     } catch (e) {
       console.warn('[remoteOrLocal] 远端读取失败，降级本地数据：', e?.message || e)
+      /* 2026-12-03：降级不再完全静默。种子数据只是「看起来正常」的占位内容，
+         用户拿着它当真实数据用会误事（比如把示例队伍当成可加入的队）。
+         发一个全局事件，由 GlobalOverlays 弹低频横幅告知「当前是离线备用数据」。 */
+      try { bus.emit('net:degraded', { message: e?.message || String(e) }) } catch { /* 总线不可用则忽略 */ }
       return typeof localFallback === 'function' ? localFallback() : localFallback
     }
   }

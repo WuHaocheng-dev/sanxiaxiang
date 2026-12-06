@@ -1,11 +1,11 @@
 <script setup>
 /**
  * 全局浮层（独立于 App.vue 挂载，避免与并行开发的布局改动冲突）
- * 职责四件事，都挂在 body 顶层：
+ * 职责三件事，都挂在 body 顶层：
  *   1. 路由顶部进度条 —— 由 router 钩子经 nav.loading 驱动
  *   2. 「有新内容」气泡 —— Realtime 推来新发布内容时顶部下拉提示（小红书式回访钩子）
- *   3. 在线人数徽标 —— 右下角显示 Presence 在线数（>1 才显示，避免自嗨）
- *   4. 审核员实时提醒 —— 新投稿待审时提示（未来接管理员台）
+ *   3. 审核员实时提醒 —— 新投稿待审时提示（未来接管理员台）
+ * 在线人数已收进顶栏/右栏，不再做全局浮动徽标，避免压住正文。
  */
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useNavStore } from '../../stores/nav.js'
@@ -25,6 +25,22 @@ function isListPath() {
   const p = location.pathname
   return LIST_ROUTES.some((r) => (r === '/' ? p === '/' : p.startsWith(r)))
 }
+
+/* ④ 数据通道降级横幅：远端读失败、页面回退到种子数据时告知用户。
+   低频节流：60 秒内只弹一次，展示 6 秒自动消失；
+   不做成常驻条 —— 降级往往是几秒的网络抖动，常驻反而制造焦虑。 */
+const degraded = ref(false)
+let degradedTimer = null
+let lastDegradedAt = 0
+bus.on('net:degraded', () => {
+  const now = Date.now()
+  if (now - lastDegradedAt < 60000) return
+  lastDegradedAt = now
+  degraded.value = true
+  clearTimeout(degradedTimer)
+  degradedTimer = setTimeout(() => { degraded.value = false }, 6000)
+})
+onUnmounted(() => clearTimeout(degradedTimer))
 
 bus.on('realtime:content', ({ kind, title }) => {
   if (!isListPath()) return
@@ -68,10 +84,10 @@ onUnmounted(() => { offRoute?.(); clearTimeout(hintTimer) })
     </transition>
   </div>
 
-  <!-- ③ 在线人数徽标 -->
+  <!-- ④ 数据降级横幅 -->
   <transition name="gp">
-    <div v-if="nav.online > 1" class="online-badge" :title="`当前 ${nav.online} 人在线`">
-      <span class="dot"></span>{{ nav.online }} 人在线
+    <div v-if="degraded" class="net-degraded" role="status">
+      网络波动，部分内容暂时展示的是离线备用数据
     </div>
   </transition>
 </template>
@@ -100,29 +116,31 @@ onUnmounted(() => { offRoute?.(); clearTimeout(hintTimer) })
   max-width: 88vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-.online-badge {
-  position: fixed; right: 12px;
-  bottom: calc(72px + env(safe-area-inset-bottom));
-  z-index: var(--z-float);
-  display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid var(--c-line); border-radius: 999px;
-  padding: 4px 10px; font-size: 11.5px; color: var(--c-text-soft);
-  box-shadow: var(--shadow);
-  pointer-events: none;
-}
-.online-badge .dot {
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--c-green);
-  animation: mx-pulse-ring 2.4s var(--ease-standard) infinite;
-}
-
 .gp-enter-active, .gp-leave-active { transition: opacity var(--dur-2) var(--ease-standard), transform var(--dur-2) var(--ease-decelerate); }
 .gp-enter-from { opacity: 0; transform: translateY(-8px); }
 .gp-leave-to { opacity: 0; transform: translateY(-8px); }
 
 @media (min-width: 1024px) {
   .rt-wrap { top: 12px; }
-  .online-badge { bottom: 16px; right: 16px; }
+}
+
+/* 数据降级横幅：顶部居中；rt-hint 在其下方出现也不冲突（两者同时概率极低） */
+.net-degraded {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-float);
+  max-width: min(92vw, 420px);
+  display: inline-flex; align-items: center;
+  background: rgba(255, 253, 248, 0.96);
+  border: 1px solid var(--c-line);
+  border-left: 3px solid var(--c-gold);
+  border-radius: var(--r-sm);
+  padding: 8px 14px;
+  font-size: 12.5px;
+  color: var(--c-text-soft);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
 }
 </style>
