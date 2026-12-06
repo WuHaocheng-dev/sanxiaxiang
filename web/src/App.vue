@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import router, { modules } from './router'
 // 离线队列全局常驻：挂载 online/offline 监听并暴露 window.__offlineTest 供测试
@@ -63,8 +63,9 @@ const pinItems = TAB_DEFS.map(toNavItem)
 const moreItems = MORE_DEFS.map(toNavItem)
 const tabItems = [...pinItems, ...moreItems]
 
-// 移动端底部 Tab：4 个主入口 + 中间凸起的发布钮（组队/展厅等收进 ☰ 抽屉）
-const MOBILE_TABS = ['home', 'practices', 'forum', 'profile']
+// 移动端底部 Tab：4 个主入口 + 中间凸起的发布钮（乡约/交流社区等收进 ☰ 抽屉）
+// 组队是平台最高频的诉求，必须进 Tab；交流社区仍在抽屉与首页快捷入口里。
+const MOBILE_TABS = ['home', 'practices', 'teams', 'profile']
 const mobileTabItems = tabItems.filter((t) => MOBILE_TABS.includes(t.id))
 const drawerItems = [...pinItems.map((t) => ({ ...t, group: '主要' })), ...moreItems.map((t) => ({ ...t, group: '更多' }))]
 
@@ -85,6 +86,20 @@ const hideFab = computed(() => Boolean(pageRoute.meta?.hideFab))
 // 个人中心这类页面既不需要"发一条"，又必须留着 tabbar —— 而 hideFab 会把两者一起藏掉，
 // 于是那个红圆钮常常压在「身份认证」这行字上（实测遮住了一半文案）。
 const noFab = computed(() => Boolean(pageRoute.meta?.noFab))
+// 管理后台是工作台，不是阅读页：右侧「推荐 / 热榜」在这里只会分散注意力，
+// 还挤掉了一半队列宽度。这类路径收起右栏并放开内容区上限。
+const adminChrome = computed(() => String(pageRoute.path || '').startsWith('/profile/admin'))
+// 任务页不展示「附近 / 推荐 / 热榜」右栏：发帖、登录、新建、个人中心都把注意力留给当前动作。
+const NO_RAIL_PREFIXES = [
+  '/login', '/onboarding', '/auth', '/forum/new', '/practices/new',
+  '/teams/new', '/teams/mine', '/demands/new', '/demands/mine',
+  '/guide', '/newcomer', '/ai', '/profile'
+]
+const noRail = computed(() => {
+  const path = String(pageRoute.path || '')
+  return NO_RAIL_PREFIXES.some((p) => path === p || path.startsWith(p + '/'))
+})
+const showRail = computed(() => !adminChrome.value && !noRail.value)
 // bare 路由（如 /intake 小队录入页）是发给外部小队的工具页：
 // 站内导航和发布钮只会挡住表单、误导点击，整条隐藏
 const bareChrome = computed(() => Boolean(pageRoute.meta?.bare) || hideFab.value)
@@ -165,6 +180,37 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
 function backTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); haptics.tap() }
 function closeDrawer() { drawerOpen.value = false }
 
+/* 移动抽屉的焦点管理：打开后把焦点移入第一项，Tab 在抽屉内循环，Esc 关闭并回到汉堡按钮。
+   之前只补了 aria-expanded，键盘用户仍会 Tab 到被遮住的后台内容。 */
+const drawerEl = ref(null)
+function onDrawerKeydown(e) {
+  if (!drawerOpen.value) return
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    closeDrawer()
+    nextTick(() => document.querySelector('.hamburger')?.focus())
+    return
+  }
+  if (e.key !== 'Tab') return
+  const items = [...(drawerEl.value?.querySelectorAll('a[href], button:not([disabled])') || [])]
+  if (!items.length) return
+  const first = items[0]
+  const last = items[items.length - 1]
+  const active = document.activeElement
+  if (e.shiftKey && (active === first || !drawerEl.value?.contains(active))) {
+    e.preventDefault()
+    last.focus()
+  } else if (!e.shiftKey && active === last) {
+    e.preventDefault()
+    first.focus()
+  }
+}
+watch(drawerOpen, async (open) => {
+  if (!open) return
+  await nextTick()
+  drawerEl.value?.querySelector('a[href]')?.focus()
+})
+
 /* 导航触感：一级入口切换给一次极短震动，让"换页"在手里有落点。
    桌面鼠标点击不会有任何反应（haptics 内部只对触摸设备生效）。
    Tab 图标的上弹动画由 CSS 在 .active 出现时自动播放，不需要 JS 参与。 */
@@ -192,7 +238,7 @@ function openNotice() {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'admin-wide': adminChrome, 'no-rail': noRail && !adminChrome }">
     <!-- 桌面左侧导航（≥1024px） -->
     <aside class="sidebar">
       <router-link to="/" class="brand" @click="closeDrawer">
@@ -229,7 +275,7 @@ function openNotice() {
     <header class="dtop">
       <div class="dtop-search" @click="openSpotlight">
         <Search :size="16" class="sp-icon" />
-        <input :value="''" readonly placeholder="搜索实践档案、交流帖…" aria-label="打开搜索" />
+        <input :value="''" readonly placeholder="搜索档案、队伍、乡约、交流帖…" aria-label="打开搜索" />
         <span class="sp-kbd"><kbd>⌘</kbd><kbd>K</kbd></span>
       </div>
       <div class="dtop-actions">
@@ -260,6 +306,9 @@ function openNotice() {
           <span class="brand-text">乡土青行</span>
         </router-link>
         <div class="topbar-right">
+          <button class="topbar-icon" type="button" aria-label="搜索" @click="openSpotlight">
+            <Search :size="18" />
+          </button>
           <router-link to="/messages" class="topbar-icon" aria-label="我的私信">
             <MessageCircle :size="18" />
             <span v-if="nav.dm" class="topbar-dot">{{ nav.dm > 9 ? '9+' : nav.dm }}</span>
@@ -268,11 +317,17 @@ function openNotice() {
             <Bell :size="18" />
             <span v-if="unread" class="topbar-dot">{{ unread > 9 ? '9+' : unread }}</span>
           </router-link>
-          <button class="hamburger" aria-label="更多菜单" @click="drawerOpen = !drawerOpen"><Menu :size="20" /></button>
+          <button
+            class="hamburger"
+            aria-label="更多菜单"
+            aria-controls="mobile-drawer"
+            :aria-expanded="drawerOpen"
+            @click="drawerOpen = !drawerOpen"
+          ><Menu :size="20" /></button>
         </div>
       </div>
       <transition name="fade">
-        <nav v-if="drawerOpen" class="drawer">
+        <nav v-if="drawerOpen" id="mobile-drawer" ref="drawerEl" class="drawer" @keydown="onDrawerKeydown">
           <template v-for="(group, gi) in ['主要', '更多']" :key="group">
             <div v-if="gi > 0" class="drawer-soon-label">{{ group }}</div>
             <router-link
@@ -296,8 +351,8 @@ function openNotice() {
         </router-view>
       </main>
 
-      <!-- 桌面右信息栏（≥1024px，内部自持数据，不占据主内容流） -->
-      <RightRail class="rail-slot" />
+      <!-- 桌面右信息栏（≥1360px；任务页隐藏，内部自持数据，不占据主内容流） -->
+      <RightRail v-if="showRail" class="rail-slot" />
     </div>
 
     <!-- 移动端底部 Tab 栏（<1024px）：4 tab + 中间凸起发布钮 -->
@@ -649,7 +704,8 @@ function openNotice() {
   .sidebar { flex-direction: column; }
   /* 顶栏避开固定侧栏，与内容区左边界对齐 */
   .dtop { margin-left: var(--layout-sidebar); }
-  .rail-slot { display: block; }
+  /* 1024–1359 先不显示右栏：把 300px 还给正文，避免列表三列被压成窄条 */
+  .rail-slot { display: none; }
 
   .content-row {
     display: flex;
@@ -658,7 +714,7 @@ function openNotice() {
     margin-left: var(--layout-sidebar);
     padding: 24px;
     max-width: calc(
-      var(--layout-sidebar) + var(--layout-content) + var(--layout-rail) + var(--layout-gap) * 3
+      var(--layout-sidebar) + var(--layout-content) + var(--layout-gap) * 2 + var(--layout-pad) * 2
     );
   }
   /* 内容区恒定 max-width：宽屏下也不拉成"一望无际的文字墙" */
@@ -668,10 +724,28 @@ function openNotice() {
     min-width: 0;
     padding-bottom: 0;
   }
-  .rail-slot { flex: 0 0 var(--layout-rail); width: var(--layout-rail); }
+
+  /* 审核台 / 管理后台：让内容区吃满原本给右栏的空间 */
+  .admin-wide .content-row {
+    max-width: calc(var(--layout-sidebar) + 1160px + var(--layout-gap) * 3);
+  }
+  .admin-wide .main { max-width: 1160px; }
+
+  /* 登录、发帖、新建、个人中心等任务页：收起推荐位，专注当前任务 */
+  .no-rail .rail-slot { display: none !important; }
 
   .footer { margin-left: var(--layout-sidebar); }
   .back-top { bottom: 24px; }
+}
+
+/* 1360 起才恢复右信息栏：240 + 48 + 720 + 24 + 300 = 1332，留出 28px 余量 */
+@media (min-width: 1360px) {
+  .content-row {
+    max-width: calc(
+      var(--layout-sidebar) + var(--layout-content) + var(--layout-rail) + var(--layout-gap) + var(--layout-pad) * 2
+    );
+  }
+  .rail-slot { display: block; flex: 0 0 var(--layout-rail); width: var(--layout-rail); }
 }
 
 /* 平板：单列但卡片转双列，底部 Tab 保留 */

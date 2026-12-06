@@ -1,6 +1,11 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
+import {
+  FileText, BadgeCheck, House, GraduationCap, Link2, TriangleAlert, ScrollText,
+  RefreshCw, ArrowLeft, LogOut, Inbox, ArrowUpRight, Loader2, ShieldAlert,
+  ChevronUp, ChevronDown, ChevronRight
+} from 'lucide-vue-next'
 import api from '../../services/api.js'
 import bus from '../../utils/bus.js'
 import { useAuthStore } from '../../stores/auth.js'
@@ -21,7 +26,7 @@ const roleLabel = ref('管理员')
 
 const pwd = ref('')
 const gateMsg = ref('')
-const demoConfigured = api.demoTokenConfigured()
+const demoConfigured = ref(false)
 
 const items = ref([])
 const loading = ref(true)
@@ -40,27 +45,83 @@ const reason = ref('')
 const reasonError = ref('')
 const lightboxSrc = ref('')
 
+/* ---- 移动端「列表 → 详情抽屉」 ----
+   手机上审核路径必须是一次点击之内完成：点条目 → 全屏看校样 → 底部动作。
+   原来校样栏排在队列下面，点完条目要滚半屏去找按钮，等于没做移动端。 */
+const isMobile = ref(false)
+const mobileDetail = ref(false)
+let mq = null
+function syncMobile() {
+  isMobile.value = !!mq?.matches
+  if (!isMobile.value) mobileDetail.value = false
+}
+watch(mobileDetail, (v) => {
+  // 抽屉打开时锁住底层滚动，否则拇指一滑两层一起动
+  document.body.style.overflow = v ? 'hidden' : ''
+})
+const mobileIdx = computed(() => filtered.value.findIndex((i) => rowKey(i) === activeKey.value))
+function mobileNav(dir) {
+  const list = filtered.value
+  if (list.length < 2) return
+  const idx = mobileIdx.value < 0 ? 0 : mobileIdx.value
+  activeKey.value = rowKey(list[(idx + dir + list.length) % list.length])
+  rejectingKey.value = ''
+  reason.value = ''
+  reasonError.value = ''
+}
+/** 手机上处理完一条直接推进到下一条未处理的；队列清空就收回抽屉 */
+function advanceMobile(fromKey) {
+  if (!isMobile.value || !mobileDetail.value) return
+  const list = filtered.value
+  const idx = list.findIndex((i) => rowKey(i) === fromKey)
+  const open = (it) => it && !doneMap.value[rowKey(it)]
+  for (let k = idx + 1; k < list.length; k++) if (open(list[k])) { activeKey.value = rowKey(list[k]); return }
+  for (let k = 0; k < idx; k++) if (open(list[k])) { activeKey.value = rowKey(list[k]); return }
+  mobileDetail.value = false
+}
+
 const auditLogs = ref([])
 const verifyPending = ref(0)
 const mentorPending = ref(0)
 const errCount = ref(0)
 const demandPending = ref(0)
 const lastRefreshAt = ref(null)
+const nowTick = ref(Date.now())
 let refreshTimer = null
+let clockTimer = null
+
+// 二次确认：批量通过、以及任何「不可撤回」的动作都走这里
+const confirmState = ref(null)
 
 /* ---- Tab 导航：持久化到 localStorage，管理员下次进来直接回到上次做的事 ---- */
 const TABS = [
-  { key: 'content',  label: '内容审核',  icon: '📝', count: () => items.value.filter((i) => !doneMap.value[rowKey(i)]).length },
-  { key: 'verify',   label: '身份认证',  icon: '🪪', count: () => verifyPending.value, link: '/profile/admin/verify' },
-  { key: 'demands',  label: '需求核实',  icon: '🏘',  count: () => demandPending.value, link: '/profile/admin/demands' },
-  { key: 'mentor',   label: '导师入驻',  icon: '🎓',  count: () => mentorPending.value },
-  { key: 'intake',   label: '小队录入',  icon: '🔗',  count: () => intakeRows.value.length },
-  { key: 'errors',   label: '错误日志',  icon: '⚠️',  count: () => errCount.value },
-  { key: 'audit',    label: '审计记录',  icon: '📜',  count: () => auditLogs.value.length }
+  { key: 'content',  label: '内容审核',  icon: FileText,      count: () => items.value.filter((i) => !doneMap.value[rowKey(i)]).length },
+  { key: 'verify',   label: '身份认证',  icon: BadgeCheck,    count: () => verifyPending.value, link: '/profile/admin/verify', ext: true },
+  { key: 'demands',  label: '需求核实',  icon: House,         count: () => demandPending.value, link: '/profile/admin/demands', ext: true },
+  { key: 'mentor',   label: '导师入驻',  icon: GraduationCap, count: () => mentorPending.value },
+  { key: 'intake',   label: '小队录入',  icon: Link2,         count: () => intakeRows.value.length },
+  { key: 'errors',   label: '错误日志',  icon: TriangleAlert, count: () => errCount.value, tone: 'error' },
+  { key: 'audit',    label: '审计记录',  icon: ScrollText,    count: () => auditLogs.value.length }
 ]
 const LS_TAB = 'sx:admin-active-tab'
 const activeTab = ref(localStorage.getItem(LS_TAB) || 'content')
 watch(activeTab, (v) => localStorage.setItem(LS_TAB, v))
+
+/* 「刚刚 N 秒前刷新」需要自己走时钟，模板里直接调 Date.now() 不会触发重渲染 */
+const refreshAgo = computed(() => {
+  if (!lastRefreshAt.value) return ''
+  const s = Math.max(0, Math.round((nowTick.value - lastRefreshAt.value) / 1000))
+  return s < 10 ? '刚刚刷新' : s < 60 ? `${s} 秒前刷新` : `${Math.round(s / 60)} 分钟前刷新`
+})
+
+/** 等待时长：审核台应该先处理等最久的，日期不能只是个装饰 */
+function waitLabel(item) {
+  const d = new Date(`${item.date}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return ''
+  const days = Math.floor((Date.now() - d.getTime()) / 86400000)
+  if (days <= 0) return '今日提交'
+  return `已等待 ${days} 天`
+}
 
 /* ---- 小队录入链接（发到微信群让别的小队自己交材料）---- */
 const showIntake = ref(false)
@@ -182,6 +243,14 @@ async function rotateIntake(row) {
 }
 
 
+// 驳回高频理由：把「写清楚缺什么」变成点一下，再补一句话
+const REJECT_PRESETS = [
+  '正文信息不足，请补充时间、地点与参与人',
+  '附图与正文不符，请重新上传现场照片',
+  '疑似含联系方式或广告，请移除后再投',
+  '内容与三下乡实践无关'
+]
+
 // 演示级敏感词命中（客户端启发式，正式版以服务端词库为准）
 const SENSITIVE = ['微信', 'QQ', '加我', '手机', '兼职', '刷单', '红包', '代购', '二维码']
 function hits(item) {
@@ -209,6 +278,8 @@ const activeItem = computed(() => items.value.find((i) => rowKey(i) === activeKe
 
 function setActive(item) {
   activeKey.value = rowKey(item)
+  // 手机上点条目 = 打开详情抽屉；桌面行为不变（右侧校样栏联动）
+  if (isMobile.value) mobileDetail.value = true
 }
 
 onMounted(async () => {
@@ -221,6 +292,19 @@ onMounted(async () => {
   try {
     await auth.waitReady()
   } catch { /* pinia 未就绪时按未登录处理 */ }
+
+  // api 领域是懒加载的：setup 阶段直接读会拿到转发函数（恒为真），
+  // 这里 await 一次，既兼容同步返回值，也等懒加载完成后再决定演示口令按钮。
+  demoConfigured.value = Boolean(await api.demoTokenConfigured())
+
+  // 顶栏刷新时间需要秒级跳字，否则「刚刚 300s 前刷新」会一直停在那儿
+  clockTimer = setInterval(() => { nowTick.value = Date.now() }, 15000)
+
+  // 移动端断点监听：与样式里的 720px 保持一致
+  mq = window.matchMedia('(max-width: 720px)')
+  syncMobile()
+  if (mq.addEventListener) mq.addEventListener('change', syncMobile)
+  else mq.addListener(syncMobile)
 
   if (auth.canReview) {
     mode.value = 'role'
@@ -249,13 +333,30 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('keydown', onKey)
   if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null }
+  if (clockTimer) { clearInterval(clockTimer); clockTimer = null }
+  if (mq) {
+    if (mq.removeEventListener) mq.removeEventListener('change', syncMobile)
+    else mq.removeListener(syncMobile)
+  }
+  document.body.style.overflow = ''
 })
 
 // 键盘快捷键：↑↓ 切换条目、A 通过、R 驳回、Enter 确认驳回、Esc 关闭弹层
 function onKey(e) {
+  if (confirmState.value) {
+    if (e.key === 'Escape') { confirmState.value = null; return }
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      const fn = confirmState.value.onOk
+      confirmState.value = null
+      fn?.()
+    }
+    return
+  }
   if (e.key === 'Escape') {
     if (lightboxSrc.value) { lightboxSrc.value = ''; return }
     if (rejectingKey.value) { rejectingKey.value = ''; reason.value = ''; return }
+    if (mobileDetail.value) { mobileDetail.value = false; return }
     return
   }
   const tag = e.target.tagName
@@ -312,7 +413,9 @@ async function load() {
   items.value = await api.getPendingItems()
   auditLogs.value = await api.getAuditLogs()
   loading.value = false
-  if (!activeKey.value && items.value.length) activeKey.value = rowKey(items.value[0])
+  // 自动刷新后条目可能已被别人处理掉：选中项失效就落到第一条，别让右侧空白
+  const stillThere = items.value.some((i) => rowKey(i) === activeKey.value)
+  if ((!activeKey.value || !stillThere) && items.value.length) activeKey.value = rowKey(items.value[0])
 
   // 并行拉所有队列的待审数——仪表盘卡片要一眼看清「还有多少事要做」
   await Promise.allSettled([
@@ -342,6 +445,7 @@ async function approve(item) {
     doneMap.value = { ...doneMap.value, [key]: 'published' }
     bus.emit('notify', `《${item.title}》已发布`)
     auditLogs.value = await api.getAuditLogs()
+    advanceMobile(key)
   } else {
     // 此前失败静默：审核员以为已通过，条目却还在队列里
     bus.emit('notify', res.message || '审核操作失败，请重试')
@@ -349,6 +453,9 @@ async function approve(item) {
 }
 
 function startReject(item) {
+  // 点列表行的「驳回」时也必须把该条设为选中：理由框长在右侧校样栏里，
+  // 不设选中就会出现「点了驳回却没有任何输入框」。
+  setActive(item)
   rejectingKey.value = rowKey(item)
   reason.value = ''
   reasonError.value = ''
@@ -369,6 +476,7 @@ async function confirmReject(item) {
     // 此前先清空 reason 再拼提示，审核员看到的永远是「已驳回：」后面空着
     bus.emit('notify', `《${item.title}》已驳回：${why}`)
     auditLogs.value = await api.getAuditLogs()
+    advanceMobile(rowKey(item))
   } else {
     reasonError.value = res.message || '驳回失败，请重试'
   }
@@ -381,7 +489,24 @@ function toggleSelect(key) {
   selected.value = s
 }
 
-async function batchApprove() {
+function confirmOk() {
+  const fn = confirmState.value?.onOk
+  confirmState.value = null
+  fn?.()
+}
+
+function batchApprove() {
+  if (!selected.value.size) return
+  confirmState.value = {
+    title: `批量通过 ${selected.value.size} 条内容？`,
+    desc: '通过后会立刻对全站可见，且无法在这里撤回。请确认已逐条看过正文与附图。',
+    okText: '确认通过',
+    danger: false,
+    onOk: doBatchApprove
+  }
+}
+
+async function doBatchApprove() {
   // 逐条调用并统计成败——此前复用 approve() 会静默吞掉单条失败，审核员无从知晓
   const targets = [...selected.value]
     .map((key) => items.value.find((i) => rowKey(i) === key))
@@ -421,62 +546,76 @@ async function batchApprove() {
 
     <!-- 工作台 -->
     <template v-else>
-      <!-- 顶栏：品牌 + 角色 + 刷新 + 退出 -->
-      <header class="admin-head">
-        <div class="admin-brand">
-          <span class="admin-seal">乡</span>
-          <div class="admin-brand-text">
-            <h1 class="admin-title">管理后台</h1>
-            <small class="admin-sub">
-              {{ roleLabel }} · {{ mode === 'demo' ? '演示模式' : '正式环境' }}
-              <span v-if="lastRefreshAt"> · 刚刚 {{ Math.round((Date.now() - lastRefreshAt) / 1000) }}s 前刷新</span>
+      <!-- 顶栏：印章 + 角色 / 环境 / 刷新时间 + 动作 -->
+      <header class="rv-head">
+        <div class="rv-brand">
+          <span class="rv-seal">审</span>
+          <div>
+            <h1 class="rv-title">管理后台</h1>
+            <small class="rv-sub">
+              {{ roleLabel }} · {{ mode === 'demo' ? '演示模式（无真实数据）' : '正式环境' }}
+              <template v-if="refreshAgo"> · {{ refreshAgo }}</template>
             </small>
+            <p class="rv-desc">
+              三个队列分开判断：内容能不能让人看、身份是不是本校学生、需求方是不是真实单位。
+            </p>
           </div>
         </div>
-        <div class="admin-head-right">
-          <button class="btn btn-ghost sm" :disabled="loading" @click="refresh">🔄 刷新</button>
-          <button class="btn btn-ghost sm" @click="router.push('/profile')">返回个人中心</button>
-          <button class="btn btn-ghost sm logout" @click="logout">退出</button>
+        <div class="rv-head-actions">
+          <button class="btn btn-quiet btn-sm" :disabled="loading" @click="refresh">
+            <RefreshCw :size="14" :class="{ spin: loading }" />刷新
+          </button>
+          <button class="btn btn-quiet btn-sm" @click="router.push('/profile')">
+            <ArrowLeft :size="14" />个人中心
+          </button>
+          <button class="btn btn-quiet btn-sm logout" @click="logout">
+            <LogOut :size="14" />退出
+          </button>
         </div>
       </header>
       <div v-if="mode === 'demo'" class="demo-banner">演示模式 · 无真实数据</div>
 
-      <!-- 仪表盘：四张统计卡片，一眼看到还有多少事要做 -->
-      <div class="dash-row">
-        <button class="dash-card" :class="{ active: activeTab === 'content' }" @click="activeTab = 'content'">
-          <span class="dash-ic">📝</span>
-          <span class="dash-num">{{ TABS[0].count() }}</span>
-          <span class="dash-lbl">内容待审</span>
+      <!-- 数字条：一眼看到还有多少事要做 -->
+      <div class="rv-kpis">
+        <button class="rv-kpi" data-tone="pending" :class="{ 'is-active': activeTab === 'content' }"
+          @click="activeTab = 'content'">
+          <span class="rv-kpi-num" :data-zero="TABS[0].count() ? '0' : '1'">{{ TABS[0].count() }}</span>
+          <span class="rv-kpi-lbl">内容待审</span>
+          <span class="rv-kpi-note">帖子 · 实践档案</span>
         </button>
-        <button class="dash-card" :class="{ active: activeTab === 'verify' }" @click="activeTab = 'verify'">
-          <span class="dash-ic">🪪</span>
-          <span class="dash-num">{{ verifyPending }}</span>
-          <span class="dash-lbl">认证待审</span>
+        <button class="rv-kpi" data-tone="pending" :class="{ 'is-active': activeTab === 'verify' }"
+          @click="activeTab = 'verify'">
+          <span class="rv-kpi-num" :data-zero="verifyPending ? '0' : '1'">{{ verifyPending }}</span>
+          <span class="rv-kpi-lbl">认证待审</span>
+          <span class="rv-kpi-note">学生证 · 学号</span>
         </button>
-        <button class="dash-card" :class="{ active: activeTab === 'demands' }" @click="activeTab = 'demands'">
-          <span class="dash-ic">🏘</span>
-          <span class="dash-num">{{ demandPending }}</span>
-          <span class="dash-lbl">需求核实</span>
+        <button class="rv-kpi" data-tone="pending" :class="{ 'is-active': activeTab === 'demands' }"
+          @click="activeTab = 'demands'">
+          <span class="rv-kpi-num" :data-zero="demandPending ? '0' : '1'">{{ demandPending }}</span>
+          <span class="rv-kpi-lbl">需求核实</span>
+          <span class="rv-kpi-note">单位 · 电话</span>
         </button>
-        <button class="dash-card" :class="{ active: activeTab === 'mentor' }" @click="activeTab = 'mentor'">
-          <span class="dash-ic">🎓</span>
-          <span class="dash-num">{{ mentorPending }}</span>
-          <span class="dash-lbl">导师入驻</span>
+        <button class="rv-kpi" data-tone="success" :class="{ 'is-active': activeTab === 'mentor' }"
+          @click="activeTab = 'mentor'">
+          <span class="rv-kpi-num" :data-zero="mentorPending ? '0' : '1'">{{ mentorPending }}</span>
+          <span class="rv-kpi-lbl">导师入驻</span>
+          <span class="rv-kpi-note">教工身份</span>
         </button>
       </div>
 
       <!-- Tab 导航 -->
-      <nav class="admin-tabs" role="tablist">
+      <nav class="rv-tabs" role="tablist">
         <button
           v-for="t in TABS"
           :key="t.key"
-          class="tab-btn"
+          class="rv-tab"
           :class="{ on: activeTab === t.key }"
           @click="t.link ? router.push(t.link) : (activeTab = t.key)"
         >
-          <span class="tab-ic">{{ t.icon }}</span>
-          <span class="tab-lbl">{{ t.label }}</span>
-          <span v-if="t.count()" class="tab-badge">{{ t.count() }}</span>
+          <component :is="t.icon" :size="15" class="rv-tab-ic" />
+          <span>{{ t.label }}</span>
+          <span v-if="t.count()" class="rv-badge" :data-tone="t.tone">{{ t.count() }}</span>
+          <ArrowUpRight v-if="t.ext" :size="12" class="ext-ic" />
         </button>
       </nav>
 
@@ -499,29 +638,46 @@ async function batchApprove() {
           <button class="btn btn-ghost batch-approve-btn" :disabled="!selected.size" @click="batchApprove">
             批量通过（{{ selected.size }}）
           </button>
-          <span class="kbd-hint">快捷键 ↑↓ 切换 · A 通过 · R 驳回</span>
+          <span class="rv-hint">
+            <kbd class="rv-kbd">↑</kbd><kbd class="rv-kbd">↓</kbd> 切换
+            <kbd class="rv-kbd">A</kbd> 通过
+            <kbd class="rv-kbd">R</kbd> 驳回
+          </span>
         </div>
 
         <!-- 双栏工作台 -->
         <div class="workbench">
           <div class="review-list">
-            <p v-if="loading" class="card state-line">加载中…</p>
-            <p v-else-if="filtered.length === 0" class="card state-line">没有匹配的条目。</p>
+            <p v-if="loading" class="rv-state">
+              <Loader2 :size="16" class="spin inline-ic" />正在读取队列…
+            </p>
+            <div v-else-if="filtered.length === 0" class="rv-empty">
+              <Inbox :size="34" :stroke-width="1.3" />
+              <b>{{ keyword.trim() ? '没有匹配的条目' : statusFilter === 'pending' ? '待审队列已清空' : '这个状态下还没有条目' }}</b>
+              <p>{{ keyword.trim() ? '换个关键词，或把筛选切回「全部」。' : '新的投稿会出现在这里，页面每 60 秒自动刷新。' }}</p>
+            </div>
             <div v-for="item in filtered" :key="rowKey(item)" class="card queue-row"
               :class="{ active: rowKey(item) === activeKey, done: !!doneMap[rowKey(item)] }"
               @click="setActive(item)">
-              <label class="row-check" @click.stop>
-                <input type="checkbox" :checked="selected.has(rowKey(item))" @change="toggleSelect(rowKey(item))" />
-              </label>
-              <span class="kind-tag" :class="{ practice: item.kind === 'practice' }">{{ item.kindLabel }}</span>
-              <div class="row-body">
-                <b class="row-title">{{ item.title }}</b>
-                <p class="row-summary">{{ item.summary }}</p>
-                <div v-if="hits(item).length" class="hit-row">
-                  <span v-for="h in hits(item)" :key="h" class="hit-tag">敏感词 · {{ h }}</span>
+              <div class="row-lead">
+                <label class="row-check" @click.stop>
+                  <input type="checkbox" :checked="selected.has(rowKey(item))" @change="toggleSelect(rowKey(item))" />
+                </label>
+                <div class="row-body">
+                  <div class="row-topline">
+                    <b class="row-title">{{ item.title }}</b>
+                    <span class="kind-tag" :class="{ practice: item.kind === 'practice' }">{{ item.kindLabel }}</span>
+                  </div>
+                  <p class="row-summary">{{ item.summary }}</p>
+                  <div v-if="hits(item).length" class="hit-row">
+                    <span v-for="h in hits(item)" :key="h" class="hit-tag">敏感词 · {{ h }}</span>
+                  </div>
+                  <span class="row-meta">
+                    {{ item.author }} · {{ item.date }}
+                    <template v-if="!doneMap[rowKey(item)] && waitLabel(item)"> · <em class="wait-tag">{{ waitLabel(item) }}</em></template>
+                  </span>
+                  <span v-if="item.source === 'intake'" class="src-tag">小队自填</span>
                 </div>
-                <span class="row-meta">{{ item.author }} · {{ item.date }}</span>
-                <span v-if="item.source === 'intake'" class="src-tag">小队自填</span>
               </div>
               <div class="row-actions">
                 <template v-if="!doneMap[rowKey(item)]">
@@ -531,6 +687,8 @@ async function batchApprove() {
                 <span v-else class="done-chip" :class="{ rejected: doneMap[rowKey(item)] === 'rejected' }">
                   {{ doneMap[rowKey(item)] === 'published' ? '已发布' : '已驳回' }}
                 </span>
+                <!-- 手机上的「点进来审」引导：桌面不显示 -->
+                <ChevronRight :size="16" class="row-go" />
               </div>
             </div>
           </div>
@@ -547,6 +705,10 @@ async function batchApprove() {
             </div>
 
             <div v-if="rejectingKey === rowKey(activeItem)" class="reason-box">
+              <div class="rv-chips">
+                <button v-for="r in REJECT_PRESETS" :key="r" type="button" class="rv-chip"
+                  @click="reason = r">{{ r }}</button>
+              </div>
               <textarea v-model="reason" class="big-input reason-input" rows="3"
                 placeholder="请填写驳回理由（必填，将写入 review_note 展示给投稿人）" />
               <p v-if="reasonError" class="reason-error">{{ reasonError }}</p>
@@ -683,6 +845,77 @@ async function batchApprove() {
       </section>
     </template>
 
+    <!-- 移动端详情抽屉：点列表项 → 全屏校样 → 底部固定动作（桌面不渲染） -->
+    <div v-if="isMobile && mobileDetail && activeItem" class="m-drawer" role="dialog" aria-modal="true" aria-label="审核详情">
+      <header class="m-bar">
+        <button type="button" class="m-back" @click="mobileDetail = false">
+          <ArrowLeft :size="17" /><span>队列</span>
+        </button>
+        <span class="m-pos">{{ mobileIdx + 1 }} / {{ filtered.length }}</span>
+        <div class="m-nav">
+          <button type="button" class="m-nav-btn" :disabled="filtered.length < 2" aria-label="上一条" @click="mobileNav(-1)">
+            <ChevronUp :size="18" />
+          </button>
+          <button type="button" class="m-nav-btn" :disabled="filtered.length < 2" aria-label="下一条" @click="mobileNav(1)">
+            <ChevronDown :size="18" />
+          </button>
+        </div>
+      </header>
+
+      <div class="m-scroll">
+        <span class="kind-tag" :class="{ practice: activeItem.kind === 'practice' }">{{ activeItem.kindLabel }}</span>
+        <h2 class="preview-title">{{ activeItem.title }}</h2>
+        <p class="preview-meta">提交人：{{ activeItem.author }} · {{ activeItem.date }}</p>
+        <p class="preview-meta">联系方式：{{ activeItem.contact || '未提供' }} · 地区：{{ activeItem.region || '未提供' }}</p>
+        <div v-if="hits(activeItem).length" class="hit-row">
+          <span v-for="h in hits(activeItem)" :key="h" class="hit-tag">敏感词 · {{ h }}</span>
+        </div>
+        <p class="preview-body">{{ activeItem.summary }}</p>
+        <div v-if="activeItem.images && activeItem.images.length" class="preview-pics">
+          <img v-for="(src, i) in activeItem.images" :key="i" :src="src" class="preview-pic"
+            alt="投稿附图" loading="lazy" @click="lightboxSrc = src" />
+        </div>
+        <template v-if="rejectingKey === rowKey(activeItem)">
+          <div class="rv-chips">
+            <button v-for="r in REJECT_PRESETS" :key="r" type="button" class="rv-chip"
+              @click="reason = r">{{ r }}</button>
+          </div>
+          <textarea v-model="reason" class="big-input reason-input" rows="4"
+            placeholder="请填写驳回理由（必填，将写入 review_note 展示给投稿人）" />
+          <p v-if="reasonError" class="reason-error">{{ reasonError }}</p>
+        </template>
+      </div>
+
+      <footer class="m-actions">
+        <template v-if="rejectingKey === rowKey(activeItem)">
+          <button type="button" class="btn btn-ghost" @click="rejectingKey = ''; reason = ''; reasonError = ''">取消</button>
+          <button type="button" class="btn" @click="confirmReject(activeItem)">确认驳回</button>
+        </template>
+        <template v-else-if="!doneMap[rowKey(activeItem)]">
+          <button type="button" class="btn btn-ghost reject-btn" @click="startReject(activeItem)">驳回</button>
+          <button type="button" class="btn approve-btn" @click="approve(activeItem)">通过</button>
+        </template>
+        <template v-else>
+          <span class="m-done done-chip" :class="{ rejected: doneMap[rowKey(activeItem)] === 'rejected' }">
+            {{ doneMap[rowKey(activeItem)] === 'published' ? '已发布' : '已驳回' }}
+          </span>
+          <button type="button" class="btn" @click="mobileNav(1)">下一条</button>
+        </template>
+      </footer>
+    </div>
+
+    <!-- 二次确认：批量通过 / 不可撤回的批量动作 -->
+    <div v-if="confirmState" class="rv-modal-mask" @click.self="confirmState = null">
+      <div class="rv-modal" role="dialog" aria-modal="true">
+        <h3>{{ confirmState.title }}</h3>
+        <p>{{ confirmState.desc }}</p>
+        <div class="rv-modal-actions">
+          <button class="btn btn-quiet" @click="confirmState = null">取消</button>
+          <button class="btn" @click="confirmOk">{{ confirmState.okText }}</button>
+        </div>
+      </div>
+    </div>
+
     <!-- lightbox -->
     <div v-if="lightboxSrc" class="lightbox" @click="lightboxSrc = ''">
       <img :src="lightboxSrc" alt="放大查看" />
@@ -699,80 +932,18 @@ async function batchApprove() {
   border-radius: 8px; padding: 10px 14px; margin-top: 12px; text-align: center;
 }
 
-/* ========== 顶栏 ========== */
-.admin-head {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 14px; padding: 10px 0 12px;
+/* ========== 顶栏补充 ========== */
+.btn-sm {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12.8px;
+  gap: 5px;
 }
-.admin-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.admin-seal {
-  flex-shrink: 0;
-  width: 40px; height: 40px; border-radius: 6px;
-  background: #C8102E; color: #FAF6ED;
-  display: grid; place-items: center;
-  font-family: 'SX Serif', 'Songti SC', serif;
-  font-size: 20px; font-weight: 600;
-  box-shadow: 0 2px 6px rgba(200, 16, 46, 0.25);
-}
-.admin-brand-text { min-width: 0; }
-.admin-title { font-size: 20px; margin: 0; letter-spacing: 0.02em; }
-.admin-sub { display: block; font-size: 12px; color: var(--c-text-mute); margin-top: 2px; }
-.admin-head-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.admin-head-right .btn { white-space: nowrap; }
-
-/* ========== 仪表盘 ========== */
-.dash-row {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
-  margin: 6px 0 14px;
-}
-.dash-card {
-  display: flex; flex-direction: column; align-items: flex-start;
-  gap: 4px; padding: 12px 14px;
-  border: 1px solid var(--c-line); border-radius: var(--r-md);
-  background: var(--c-card); cursor: pointer;
-  text-align: left; font: inherit;
-  transition: border-color .15s, box-shadow .15s, transform .1s;
-}
-.dash-card:hover { border-color: var(--c-red); box-shadow: 0 2px 8px rgba(200,16,46,0.12); }
-.dash-card:active { transform: scale(0.985); }
-.dash-card.active { border-color: var(--c-red); box-shadow: 0 0 0 2px rgba(200,16,46,0.1); }
-.dash-ic { font-size: 20px; line-height: 1; }
-.dash-num {
-  font-size: 26px; font-weight: 700;
-  color: var(--c-red); line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-.dash-lbl { font-size: 12px; color: var(--c-text-soft); }
-
-/* ========== Tab 导航 ========== */
-.admin-tabs {
-  display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto;
-  padding: 4px 4px 6px; margin-bottom: 14px;
-  border-bottom: 1px solid var(--c-line);
-  scrollbar-width: thin;
-}
-.admin-tabs::-webkit-scrollbar { height: 4px; }
-.admin-tabs::-webkit-scrollbar-thumb { background: var(--c-line); border-radius: 2px; }
-.tab-btn {
-  flex-shrink: 0;
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 14px;
-  border: none; border-radius: 8px;
-  background: transparent; color: var(--c-text-soft);
-  font-size: 14px; cursor: pointer; white-space: nowrap;
-  transition: background .15s, color .15s;
-}
-.tab-btn:hover { background: var(--c-fill); color: var(--c-text); }
-.tab-btn.on { background: var(--c-text); color: var(--c-bg); }
-.tab-btn.on .tab-badge { background: var(--c-red); color: #fff; }
-.tab-ic { font-size: 15px; }
-.tab-badge {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-width: 20px; height: 20px; padding: 0 6px;
-  font-size: 11px; font-weight: 600; line-height: 1;
-  background: var(--c-fill); color: var(--c-text-soft);
-  border-radius: 999px;
-}
+.logout { color: var(--c-text-mute) !important; border-color: transparent !important; }
+.logout:hover { color: var(--c-red) !important; border-color: rgba(200, 16, 46, 0.3) !important; background: var(--c-red-soft) !important; }
+.ext-ic { color: var(--c-text-mute); opacity: .7; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ========== Tab 面板 ========== */
 .admin-tab-panel { min-height: 320px; }
@@ -833,8 +1004,27 @@ async function batchApprove() {
 .workbench { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
 .review-list { width: 100%; display: flex; flex-direction: column; gap: 12px; }
 
-.queue-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-.queue-row.active { outline: 2px solid var(--c-red); outline-offset: 0; }
+.queue-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px 12px;
+  cursor: pointer; padding-left: 18px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.row-lead { display: flex; gap: 10px; min-width: 0; }
+.queue-row::before {
+  content: '';
+  position: absolute; inset: 0 auto 0 0; width: 3px;
+  border-radius: 12px 0 0 12px;
+  background: var(--c-pending);
+}
+.queue-row:hover { border-color: var(--ink-5); box-shadow: var(--shadow-sm); }
+.queue-row.active { border-color: var(--c-red); box-shadow: 0 0 0 2px rgba(200, 16, 46, 0.08); }
+.queue-row.active::before { background: var(--c-red); }
+.queue-row.done::before { background: var(--c-line); }
+.wait-tag { font-style: normal; color: var(--c-pending); font-weight: 500; }
 .row-check { flex-shrink: 0; padding-top: 4px; }
 .row-check input { width: 18px; height: 18px; cursor: pointer; }
 .kind-tag {
@@ -843,7 +1033,8 @@ async function batchApprove() {
 }
 .kind-tag.practice { color: #8a5a12; background: rgba(232, 163, 61, 0.15); }
 .row-body { flex: 1; min-width: 0; }
-.row-title { font-size: 15px; }
+.row-topline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row-title { font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
 .row-summary {
   font-size: 13px; color: var(--c-text-soft); margin: 4px 0; line-height: 1.6;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -858,8 +1049,8 @@ async function batchApprove() {
   font-size: 11px; padding: 1px 6px; margin-left: 6px; border-radius: 999px;
   background: rgba(46, 90, 67, .1); color: var(--c-green); vertical-align: middle;
 }
-.row-actions { display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
-.approve-btn, .reject-btn { min-height: 44px; padding: 8px 18px; }
+.row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.approve-btn, .reject-btn { min-height: 38px; padding: 6px 13px; font-size: 13px; }
 .approve-btn:disabled, .reject-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .done-chip { font-size: 13px; color: var(--c-green); font-weight: 600; }
 .done-chip.rejected { color: var(--c-text-soft); }
@@ -908,6 +1099,10 @@ async function batchApprove() {
 
 /* ========== 预览栏 ========== */
 .preview-pane { width: 100%; }
+@media (min-width: 1024px) {
+  /* 校样栏跟随滚动：长队列往下翻时，右侧不能翻成空白 */
+  .preview-pane { position: sticky; top: 16px; }
+}
 .preview-title { font-size: 18px; margin: 8px 0 6px; }
 .preview-meta { font-size: 13px; color: var(--c-text-soft); margin: 2px 0; }
 .preview-body {
@@ -948,17 +1143,58 @@ async function batchApprove() {
 }
 .lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 8px; }
 
+/* ========== 移动端详情抽屉 ========== */
+.row-go { display: none; }
+.m-drawer {
+  position: fixed; inset: 0; z-index: 120;
+  display: flex; flex-direction: column;
+  background: var(--c-bg);
+}
+.m-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-bottom: 1px solid var(--c-line); background: var(--c-card);
+}
+.m-back {
+  display: inline-flex; align-items: center; gap: 3px;
+  min-height: 44px; padding: 0 8px; border: 0; background: none;
+  color: var(--c-text); font: inherit; font-size: 14px; cursor: pointer;
+}
+.m-pos { margin-left: auto; font-size: 12.5px; color: var(--c-text-mute); font-variant-numeric: tabular-nums; }
+.m-nav { display: flex; gap: 6px; }
+.m-nav-btn {
+  min-width: 44px; min-height: 44px; display: grid; place-items: center;
+  border: 1px solid var(--c-line); border-radius: var(--r-sm);
+  background: var(--c-card); color: var(--c-text); cursor: pointer;
+}
+.m-nav-btn:disabled { opacity: 0.4; }
+.m-scroll { flex: 1; overflow: auto; padding: 14px 16px 18px; }
+.m-scroll .preview-pic { width: 108px; height: 108px; }
+.m-actions {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--c-line); background: var(--c-card);
+}
+.m-actions .btn { flex: 1; min-height: 48px; font-size: 15px; }
+.m-done { flex: 1; text-align: center; }
+
 /* ========== 响应式 ========== */
 @media (min-width: 1024px) {
-  .workbench { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+  /* 队列比校样栏更吃宽度：标题和两个动作要在一行里放得下 */
+  .workbench { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); align-items: start; }
   .row-summary { -webkit-line-clamp: 1; }
 }
 @media (max-width: 720px) {
-  .dash-row { grid-template-columns: repeat(2, 1fr); }
-  .dash-num { font-size: 22px; }
-  .admin-head { flex-direction: column; align-items: stretch; gap: 10px; }
-  .admin-head-right { justify-content: flex-end; }
-  .tab-btn { padding: 7px 10px; font-size: 13px; }
-  .tab-lbl { max-width: 4em; overflow: hidden; text-overflow: ellipsis; }
+  .rv-head-actions .btn-sm { flex: 1 1 auto; min-height: 44px; }
+  .queue-row { padding-left: 14px; }
+  /* 手机上校样栏收进详情抽屉，列表行只留入口与完成态 */
+  .preview-pane { display: none; }
+  .row-actions .approve-btn, .row-actions .reject-btn { display: none; }
+  .row-go { display: block; color: var(--ink-5); align-self: center; }
+  /* 触控目标：手机审核全靠拇指 */
+  .status-btn, .kind-btn { min-height: 44px; }
+  .btn.sm { min-height: 44px; padding: 6px 12px; font-size: 13px; }
+  .row-check { padding: 8px 6px 8px 0; }
+  .row-check input { width: 22px; height: 22px; }
+  .reason-actions .btn { min-height: 48px; }
 }
 </style>

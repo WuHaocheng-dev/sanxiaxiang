@@ -7,6 +7,8 @@ import './styles/theme.css'
 import './styles/motion.css'
 // 布局体系：四档断点、三栏栅格、命令面板、移动 FAB。须早于组件局部样式
 import './styles/desktop.css'
+// 审核台公共层：管理后台 / 认证审核 / 需求核实三页共用一套校样台视觉
+import './styles/review.css'
 import { useAuthStore } from './stores/auth.js'
 import GlobalOverlays from './components/ui/GlobalOverlays.vue'
 import { startRealtime, stopRealtime } from './composables/useRealtime.js'

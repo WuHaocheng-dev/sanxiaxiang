@@ -333,7 +333,10 @@
       }
       #app.is-live {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        /* 必须是 none 而不是 translate3d(0,0,0)：恒等矩阵也是 transform，
+           会让 #app 成为所有 fixed 后代的包含块——底部 TabBar、弹层、灯箱
+           会全部挂到文档流里而不是视口上（实测 tabbar 滚到文档中部）。 */
+        transform: none;
       }
     </style>
     <script src="/splash-guard.js"></script>

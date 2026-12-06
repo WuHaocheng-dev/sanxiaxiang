@@ -1,0 +1,414 @@
+/* ============================================================
+   审核台公共视觉层（管理后台 / 认证审核 / 需求核实 三页共用）
+
+   为什么要单独一层：
+   这三个页面是同一份「编辑校样台」的三种校样——同一个审核员会在这三处
+   来回切换。以前每页各写一套卡片、按钮、空状态，切过去像换了三个系统。
+   统一到这里之后，只保留「这一页特有」的局部样式，其余共用。
+
+   设计取向：纸本校样台。印章、铅笔细线、宋体标题、状态色只出现在
+   左侧一条细轨上——审核员的眼睛应该先落在内容，再落在动作。
+   ============================================================ */
+
+/* ---------- 页头：印章 + 标题 + 环境信息 + 动作 ---------- */
+.rv-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0 16px;
+  border-bottom: 1px solid var(--c-line);
+  margin-bottom: 16px;
+}
+
+.rv-brand { display: flex; align-items: flex-start; gap: 13px; min-width: 0; }
+
+.rv-seal {
+  flex: none;
+  width: 42px; height: 42px;
+  display: grid; place-items: center;
+  border-radius: 4px;
+  background: var(--c-red);
+  color: #FAF6ED;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 1px 3px rgba(200, 16, 46, 0.28);
+  transform: rotate(-2deg);
+}
+
+.rv-title { font-size: 21px; margin: 0; }
+.rv-sub {
+  display: block;
+  font-size: 12.5px;
+  color: var(--c-text-mute);
+  margin-top: 3px;
+  line-height: 1.6;
+}
+.rv-desc {
+  font-size: 13px;
+  color: var(--c-text-soft);
+  line-height: 1.7;
+  margin: 6px 0 0;
+  max-width: 46em;
+}
+
+.rv-head-actions { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+
+/* ---------- 数字条：一眼看清还有多少事 ---------- */
+.rv-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.rv-kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px 11px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--c-card);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color .16s ease, box-shadow .16s ease, transform .1s ease;
+}
+.rv-kpi::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--c-line);
+}
+.rv-kpi[data-tone="pending"]::before { background: var(--c-pending); }
+.rv-kpi[data-tone="success"]::before { background: var(--c-success); }
+.rv-kpi[data-tone="error"]::before { background: var(--c-error); }
+.rv-kpi:hover { border-color: var(--ink-5); box-shadow: var(--shadow-sm); }
+.rv-kpi:active { transform: scale(0.986); }
+.rv-kpi.is-active {
+  border-color: var(--c-red);
+  box-shadow: 0 0 0 2px rgba(200, 16, 46, 0.08);
+}
+.rv-kpi-num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.12;
+  color: var(--ink-1);
+}
+.rv-kpi-num[data-zero="1"] { color: var(--ink-5); }
+.rv-kpi-lbl { font-size: 12px; color: var(--c-text-soft); }
+.rv-kpi-note { font-size: 11px; color: var(--c-text-mute); margin-top: 2px; }
+
+/* ---------- Tab 导航：红线指示，不用反色块 ---------- */
+.rv-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--c-line);
+  margin-bottom: 14px;
+  scrollbar-width: thin;
+}
+.rv-tabs::-webkit-scrollbar { height: 4px; }
+.rv-tabs::-webkit-scrollbar-thumb { background: var(--c-line); border-radius: 2px; }
+
+.rv-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 13px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--c-text-soft);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color .15s ease, border-color .15s ease;
+}
+.rv-tab:hover { color: var(--c-text); background: var(--c-fill); }
+.rv-tab.on { color: var(--c-red); border-bottom-color: var(--c-red); font-weight: 600; }
+.rv-tab-ic { display: inline-flex; opacity: .75; }
+.rv-tab.on .rv-tab-ic { opacity: 1; }
+
+.rv-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px; height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: var(--c-fill);
+  color: var(--c-text-soft);
+}
+.rv-tab.on .rv-badge { background: var(--c-red); color: #fff; }
+.rv-badge[data-tone="warn"] { background: var(--bg-pending); color: var(--c-pending); }
+.rv-badge[data-tone="error"] { background: var(--bg-error); color: var(--c-error); }
+
+/* ---------- 工具条：搜索 + 分段筛选 + 快捷键提示 ---------- */
+.rv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.rv-search {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-sm);
+  background: var(--c-card);
+  color: var(--c-text);
+  font-size: 14px;
+}
+.rv-search::placeholder { color: var(--c-text-mute); }
+
+.rv-seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  background: var(--c-card);
+}
+.rv-seg-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-text-soft);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s ease, color .15s ease;
+}
+.rv-seg-btn:hover { color: var(--c-text); }
+.rv-seg-btn.on { background: var(--ink-1); color: var(--c-bg); }
+
+.rv-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--c-text-mute);
+  white-space: nowrap;
+}
+.rv-kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--c-line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--c-card);
+  color: var(--ink-3);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* ---------- 通用空状态 ---------- */
+.rv-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 44px 24px 48px;
+  border: 1px dashed rgba(28, 26, 23, 0.16);
+  border-radius: var(--r-md);
+  background: rgba(255, 253, 248, 0.55);
+  text-align: center;
+  color: var(--c-text-soft);
+}
+.rv-empty svg { color: var(--ink-5); }
+.rv-empty b { color: var(--c-text); font-size: 15px; margin-top: 4px; }
+.rv-empty p { margin: 0; font-size: 12.5px; color: var(--c-text-mute); line-height: 1.7; max-width: 30em; }
+.rv-empty .btn { margin-top: 10px; }
+
+.rv-state {
+  padding: 26px 20px;
+  text-align: center;
+  color: var(--c-text-soft);
+  font-size: 13.5px;
+}
+
+/* ---------- 快捷驳回理由 ---------- */
+.rv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.rv-chip {
+  padding: 4px 9px;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  background: var(--c-card);
+  color: var(--c-text-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.rv-chip:hover { border-color: var(--c-red); color: var(--c-red); background: var(--c-red-soft); }
+
+/* ---------- 弹层 ----------
+   重审通过/批量通过这类「不可撤回」的动作必须二次确认。
+   以前点一下就过，误触只能去向投稿人道歉。 */
+.rv-modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(28, 26, 23, 0.42);
+  backdrop-filter: blur(2px);
+}
+.rv-modal {
+  width: 100%;
+  max-width: 430px;
+  max-height: 88vh;
+  overflow: auto;
+  padding: 20px 22px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-lg);
+  background: var(--c-card);
+  box-shadow: var(--shadow-md);
+}
+.rv-modal h3 { font-size: 16px; margin: 0 0 6px; }
+.rv-modal p { font-size: 12.8px; color: var(--c-text-soft); line-height: 1.7; margin: 0 0 12px; }
+.rv-modal textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-sm);
+  background: var(--c-card);
+  color: var(--c-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.rv-modal textarea:focus { outline: none; border-color: var(--c-red); }
+.rv-modal .rv-error { margin: 6px 0 0; font-size: 12.5px; color: var(--c-red); }
+.rv-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* 核对清单：勾选后才能确认，防止「电话都没打就点通过」 */
+.rv-check-list { display: grid; gap: 6px; margin: 0 0 12px; }
+.rv-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--c-line-soft);
+  border-radius: var(--r-sm);
+  background: var(--c-bg);
+  font-size: 12.5px;
+  color: var(--c-text-soft);
+  cursor: pointer;
+  line-height: 1.5;
+}
+.rv-check input { margin-top: 2px; accent-color: var(--c-red); }
+
+/* ---------- 证据大图 ---------- */
+.rv-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(18, 17, 15, 0.9);
+}
+.rv-lightbox img {
+  max-width: 100%;
+  max-height: calc(100vh - 96px);
+  border-radius: var(--r-sm);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.rv-lightbox-actions {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+}
+.rv-lightbox-actions a,
+.rv-lightbox-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.rv-lightbox-actions a:hover,
+.rv-lightbox-actions button:hover { background: rgba(255, 255, 255, 0.2); text-decoration: none; }
+
+/* ---------- 状态印 ---------- */
+.rv-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.rv-mark[data-tone="pending"] { color: var(--c-pending); background: var(--bg-pending); }
+.rv-mark[data-tone="success"] { color: var(--c-success); background: var(--bg-success); }
+.rv-mark[data-tone="error"] { color: var(--c-error); background: var(--bg-error); }
+
+@media (max-width: 720px) {
+  .rv-head { flex-direction: column; align-items: stretch; }
+  .rv-head-actions { justify-content: flex-start; }
+  .rv-kpis { grid-template-columns: repeat(2, 1fr); }
+  /* 三格队列（认证审核）在窄屏也排一行，不留半格空白 */
+  .rv-kpis.three { grid-template-columns: repeat(3, 1fr); }
+  .rv-kpis.three .rv-kpi { padding: 10px 10px 9px; }
+  .rv-kpis.three .rv-kpi-num { font-size: 23px; }
+  .rv-hint { display: none; }
+  .rv-modal { padding: 18px; }
+
+  /* ---- 触控目标：手机审核全靠拇指，44px 是底线 ---- */
+  .rv-tab { min-height: 44px; padding: 10px 14px; }
+  .rv-seg-btn { min-height: 40px; padding: 0 14px; }
+  .rv-search { min-height: 44px; }
+  .rv-chip {
+    display: inline-flex; align-items: center;
+    min-height: 44px; padding: 8px 14px; font-size: 13px;
+  }
+  .rv-check { padding: 12px; }
+  .rv-check input { width: 20px; height: 20px; margin-top: 1px; }
+  .rv-modal-actions { gap: 10px; }
+  .rv-modal-actions .btn { flex: 1; min-height: 48px; }
+  .rv-lightbox-actions a, .rv-lightbox-actions button { min-height: 44px; padding: 10px 16px; }
+}
