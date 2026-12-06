@@ -39,7 +39,7 @@ const FACTS = [
   { icon: CalendarDays, title: '什么时候', desc: '多数学校 3–6 月宣传、组队、立项，7–8 月下乡，9 月结项。各校时间不同，以今年通知为准。' },
   { icon: MapPin, title: '去哪', desc: '学校或学院统一联系的实践地，或队伍自行对接的县、乡、村、学校、合作社。无论哪种，都要有接收单位。' },
   { icon: Wallet, title: '花多少钱', desc: '可能由学校/学院补贴、报销或包干，也可能完全自费。先问清经费类型和报销范围，再决定去多远、去几天。' },
-  { icon: HeartHandshake, title: '能带走什么', desc: '社会实践学分/学时、评优经历、一份能写进简历的作品，以及一群一起吃过苦的人。学分认定以学校规定为准。' }
+  { icon: HeartHandshake, title: '能带走什么', desc: '有的学校/学院给社会实践学分或学时，有的只给证明、评优或经历，有的不认定学分；不要默认一定有。报名前问清学院团委和教务。' }
 ]
 
 const FORMS = [
@@ -77,7 +77,7 @@ const ASK_QUESTIONS = [
   '实践地是学校统一安排，还是可以自己联系？接收证明有没有固定模板？',
   '经费是学校/学院补贴、实报实销，还是完全自费？报销范围、上限、发票抬头和截止时间是什么？',
   '保险由谁买？保额多少、保哪些内容、什么时候生效？',
-  '学分/学时怎么认定？结项要交哪些材料？评优按什么标准？',
+  '学院今年认不认学分/学时？如果认，怎么认定、什么时候公示；如果不认，有没有实践证明或评优？结项要交哪些材料？',
   '暑期安全报备、每日打卡、紧急联系人、家长知情书有什么要求？',
   '有没有官方通知群、文件下载链接和负责老师的联系方式？'
 ]
@@ -201,15 +201,15 @@ const STEPS = [
   },
   {
     month: '9–10 月',
-    title: '报销、学分认定、成果转化',
+    title: '报销、学分/学时（如学院有）、成果转化',
     lead: '别交完材料就解散群，后面还有手续。',
     todo: [
       '按学校财务要求整理发票、行程单、住宿清单',
-      '确认学分/学时认定名单和公示时间',
+      '确认学院是否认定学分/学时；如果有认定，关注名单和公示时间',
       '把报告改造成挑战杯、大创、社会实践论文等成果',
       '给下一届留一份“避坑版”经验'
     ],
-    output: '报销到账 + 学分认定 + 可复用成果',
+    output: '报销到账（如有）+ 学分/学时认定（如学院有）+ 可复用成果',
     pitfall: '发票抬头开错、票据丢失，往往只能自己承担。'
   }
 ]
@@ -217,7 +217,7 @@ const STEPS = [
 const FUNDING = [
   {
     title: '学校 / 学院报销',
-    tag: '最常见',
+    tag: '较常见',
     desc: '先垫付、后报销，或按额度实报实销。重点问清：哪些能报、上限多少、发票抬头、截止时间、要不要行程单。',
     good: '保留每一张车票、住宿发票和支付记录，拍照备份。'
   },
@@ -236,29 +236,33 @@ const FUNDING = [
 ]
 
 const budget = ref({
-  people: 8,
-  days: 7,
-  transport: 300,
-  lodging: 60,
-  food: 40,
-  insurance: 30,
-  materials: 80,
-  emergency: 100
+  transport: '',
+  localTransport: '',
+  lodging: '',
+  food: '',
+  insurance: '',
+  materials: '',
+  other: '',
+  emergency: ''
 })
 const num = (v) => {
   const n = Number(v)
   return Number.isFinite(n) && n >= 0 ? n : 0
 }
-const nights = computed(() => Math.max(num(budget.value.days) - 1, 1))
-const perPerson = computed(() =>
+const hasAnyCost = computed(() =>
+  ['transport', 'localTransport', 'lodging', 'food', 'insurance', 'materials', 'other', 'emergency']
+    .some((k) => num(budget.value[k]) > 0)
+)
+const totalBudget = computed(() =>
   num(budget.value.transport) +
-  num(budget.value.lodging) * nights.value +
-  num(budget.value.food) * num(budget.value.days) +
+  num(budget.value.localTransport) +
+  num(budget.value.lodging) +
+  num(budget.value.food) +
   num(budget.value.insurance) +
   num(budget.value.materials) +
+  num(budget.value.other) +
   num(budget.value.emergency)
 )
-const totalBudget = computed(() => perPerson.value * num(budget.value.people))
 const money = (n) => '¥' + Math.round(num(n)).toLocaleString('zh-CN')
 
 const MONEY_RULES = [
@@ -267,8 +271,8 @@ const MONEY_RULES = [
   '队长不要既管决策又管钱，财务至少两人互核。',
   '不要虚开发票、不要虚报人数、不要把补贴当成收入。',
   '不要向村民收费，也不要承诺“给钱、给项目、给名额”。',
-  '学校不补贴时，先问学院有没有实践专项、企业赞助或公益基金；所有赞助走学院审批，不私自拉赞助。',
-  '学校不补贴时，先选近处和短队；不要借钱下乡、不要超支硬撑。'
+  '学校不补贴时，可以问学院有没有实践专项、企业赞助或公益基金；所有赞助走学院审批，不私自拉赞助。',
+  '预算紧张时，可以优先考虑近处、短队或学校统一安排的队伍；不建议借钱硬撑，具体由你们和家里商量。'
 ]
 
 const ROLES = [
@@ -308,7 +312,9 @@ const TRAVEL = [
 ]
 
 const TRAVEL_NOTES = [
+  '队长按最终确认的名单买票；学院统一购票就按老师通知，不要自己重复买，也不要把还没确认的人先垫上。',
   '县城到乡镇、乡镇到村，往往是最容易出问题的一段：提前问班次、末班时间、能否到村口。',
+  '住宿订好后，出发前 3 天再确认房态、最晚到店时间、定金/尾款和退改规则；不要只留一张平台订单截图。',
   '不要夜间赶山路。天气不好就改住县城，第二天再进村，不差这半天。',
   '到村第一件事：报到、报平安、看住宿和逃生通道、确认最近卫生院/派出所/超市。',
   '行李里放一份纸质应急联络表，手机存离线地图和当地联系人电话。'
@@ -347,7 +353,7 @@ const SAFETY = [
 
 const PACKING = [
   { id: 'docs', title: '证件与手续', items: ['身份证、学生证', '介绍信、接收证明', '立项/报备截图', '保险单', '家长知情书/健康信息表'] },
-  { id: 'travel', title: '交通与住宿', items: ['车票、行程单', '住宿地址和联系人', '离线地图', '充电宝、充电线', '手电筒、雨具', '少量现金'] },
+  { id: 'travel', title: '交通与住宿', items: ['车票、行程单', '住宿地址和联系人', '住宿订单、定金凭证、退改规则', '离线地图', '充电宝、充电线', '手电筒、雨具', '少量现金'] },
   { id: 'clothes', title: '衣物', items: ['长袖长裤（防蚊防晒）', '运动鞋、拖鞋', '换洗衣物、外套', '帽子、防晒霜', '晾衣绳/衣架'] },
   { id: 'med', title: '药箱', items: ['感冒退烧药', '肠胃药、口服补液盐', '抗过敏药、驱蚊液', '晕车药', '外伤包（碘伏/纱布/创可贴）', '个人处方药'] },
   { id: 'work', title: '教学与调研', items: ['教案/课程表', '问卷、访谈提纲', '签到表、反馈表', '队旗、横幅', '文具、教具', '相机、存储卡'] },
@@ -355,16 +361,16 @@ const PACKING = [
 ]
 
 const FAQ = [
-  { q: '我大一，谁也不认识，能参加吗？', a: '能，但先从学院团委入手。优先选老师牵头的队伍，报名后主动认领一项具体工作，比如拍照、记账、写推文。平台组队大厅可以看，但平台不是报名入口。' },
+  { q: '我大一，谁也不认识，能参加吗？', a: '能，但先从学院团委入手。老师牵头的队伍通常更适合第一次参加，但也要看学院今年安排和你想做什么；报名后主动认领一项具体工作，比如拍照、记账、写推文。平台组队大厅可以看，但平台不是报名入口。' },
   { q: '平台能帮我报名或立项吗？', a: '不能。本平台只用于交流、经验分享和资料参考，不组织三下乡，也不代办报名、立项、保险和评优。报名和立项找学院团委。' },
-  { q: '学校不补贴，我还去吗？', a: '看你的预算和家庭情况，不要借钱下乡。可以选近处、短队、学校统一安排的队伍；出发前把交通、住宿、吃饭、保险、药品全部算一遍，再决定。' },
+  { q: '学校不补贴，我还去吗？', a: '没有统一答案，也不该由平台替你们决定。把交通、住宿（按间/晚）、吃饭（食堂/外卖/自己做/搭伙）、保险、药品算清楚，和家里、队友商量；预算紧张可以选近处、短队或学校统一安排的队伍，或等下一次。不建议借钱硬撑。' },
   { q: '可以跨学院、跨专业组队吗？', a: '很多学校允许，但各校规定不同。跨学院可能涉及立项归属、保险、学分认定和安全责任，先问清楚两个学院的团委。' },
   { q: '一定要有指导老师吗？', a: '多数学校要求，且需要老师签字、参加答辩或带队。具体以今年通知为准，不要先斩后奏。' },
   { q: '实践地必须学校安排吗？', a: '不一定。有的学校统一安排，有的允许自行联系。自行联系要先经学院团委同意，拿到接收证明，再买票。' },
   { q: '家长担心安全怎么办？', a: '把学校通知、行程、住宿地址、保险单、指导老师和队长电话给家长；每天报平安；不隐瞒风险。家长不同意时，不要硬来。' },
   { q: '保险怎么买？', a: '问学院团委是统一买还是自行买。一般要覆盖往返和整个实践期的意外伤害、意外医疗；确认保额、生效时间和理赔电话。' },
   { q: '到了村里没人理怎么办？', a: '先联系村委/乡镇团委，说明介绍信和对接人；不要硬闯、不要和村民争执。若确实无法对接，联系学院团委调整计划或撤回。' },
-  { q: '想评优、拿学分，要提前做什么？', a: '立项、报备、保险、结项材料一个都不能少；平时留照片原图、访谈记录、签到表和发票。评优和学分认定标准以学校文件为准。' }
+  { q: '想评优、拿学分，要提前做什么？', a: '先问学院今年认不认学分/学时，有的学院给、有的不给；不管认不认，立项、报备、保险、结项材料都尽量做全。平时留照片原图、访谈记录、签到表和发票。评优和学分认定标准以学校、学院文件为准。' }
 ]
 
 const openFaq = ref(0)
@@ -396,7 +402,7 @@ function printPage() {
       <h1 class="hero-title">先搞懂，再出发</h1>
       <p class="hero-sub">
         报名找谁、流程怎么走、学校不补贴要花多少钱、队伍怎么分工、到了当地找谁、
-        坐什么车、带什么药——这一页尽量一次讲清楚。
+        住哪、坐什么车、带什么药——这一页尽量一次讲清楚。
       </p>
       <div class="hero-actions">
         <a href="#ask" class="btn-primary">先看要问团委的 10 件事</a>
@@ -410,6 +416,10 @@ function printPage() {
           本页是往届经验整理，<b>不是学校通知，也不是报名入口</b>。三下乡由学校/学院团委组织，
           今年具体形式、时间、名额、经费、保险和学分认定，<b>以你们学校及学院最新通知为准</b>。
         </span>
+      </p>
+      <p class="tip hero-tip">
+        <Info :size="15" />
+        学院统一安排交通、住宿、实践地或吃饭时，这些由老师对接，队员按通知交信息、买票或等统一购票即可；本页的预算和订房部分可以跳过。
       </p>
     </header>
 
@@ -454,6 +464,12 @@ function printPage() {
       <p class="tip">
         <Info :size="15" />
         “返家乡”一般是个人实践，和团队“三下乡”不是同一套报名与认定，别混着报；具体以学校通知为准。
+      </p>
+      <p class="inline-warn">
+        <AlertTriangle :size="15" />
+        <b>不要默认参加就有学分/学时。</b>
+        有的学校/学院给，有的只给证明、评优或经历，有的不认定；例如有同学反馈，内蒙古科技大学自动化与电气工程学院（自电学院）往届就没有认定学分学时。
+        报名前直接问学院团委和教务，以你们这一年的文件为准。
       </p>
     </section>
 
@@ -517,7 +533,7 @@ function printPage() {
     <section id="money" class="block">
       <div class="block-head">
         <h2><Wallet :size="19" />钱的事：先问清，再出发</h2>
-        <p>三下乡不是都必须自费，也不是都有补贴。先把经费类型问清楚，再决定去多远、去几天；具体经费类型、报销范围和上限，以学校/学院今年最新通知为准。</p>
+        <p>三下乡不是都必须自费，也不是都有补贴。先把经费类型问清楚，再决定去多远、去几天；交通和住宿按你们的实际询价规划，不要照搬任何模板价；具体经费类型、报销范围和上限，以学校/学院今年最新通知为准。</p>
       </div>
       <div class="funding">
         <article v-for="f in FUNDING" :key="f.title" class="fund-card">
@@ -530,28 +546,101 @@ function printPage() {
       <div class="budget-card">
         <div class="budget-head">
           <div>
-            <h3><HandCoins :size="17" />算一笔账：学校不补贴时，大概要花多少</h3>
-            <p>下面是参考区间，不是学校标准。改数字就能看到人均和全队总额。</p>
+            <h3><HandCoins :size="17" />自己记一笔账：学院不统一安排时再填</h3>
+            <p>如果学院/老师统一安排交通、住宿、实践地或吃饭，这一段直接跳过，按老师通知走；需要自己安排的队伍，只把已经问到的总价记下来。我们不预设人数、天数、几人间，也不替你们选。</p>
           </div>
           <div class="budget-total">
-            <span>人均</span>
-            <b>{{ money(perPerson) }}</b>
-            <em>全队 {{ money(totalBudget) }}</em>
+            <span>全队合计（自己填）</span>
+            <b>{{ hasAnyCost ? money(totalBudget) : '待填' }}</b>
+            <em>只汇总你们填的金额</em>
           </div>
         </div>
+        <ol class="budget-steps">
+          <li>先看学院是否统一安排；统一安排就按老师通知交信息、买票或等统一购票，不用自己询价订房。</li>
+          <li>需要自己安排的队伍，队长先确认最终名单和行程，再买票；不要替还没确认的人先垫票。</li>
+          <li>住宿按你们实际人数、性别、预算和老师要求去问：两人间、多人间、整院、学校宿舍都可以问，具体住哪种由队内商量。</li>
+          <li>吃饭按食堂、团餐、外卖、自己做或搭伙的实际选择记总价；最后把各项相加，队内商量每人怎么分摊。</li>
+        </ol>
         <div class="budget-inputs">
-          <label>人数<input v-model.number="budget.people" type="number" min="1" inputmode="numeric" /></label>
-          <label>天数<input v-model.number="budget.days" type="number" min="1" inputmode="numeric" /></label>
-          <label>往返交通 / 人<input v-model.number="budget.transport" type="number" min="0" inputmode="numeric" /></label>
-          <label>住宿 / 人 / 晚<input v-model.number="budget.lodging" type="number" min="0" inputmode="numeric" /></label>
-          <label>吃饭 / 人 / 天<input v-model.number="budget.food" type="number" min="0" inputmode="numeric" /></label>
-          <label>保险 / 人<input v-model.number="budget.insurance" type="number" min="0" inputmode="numeric" /></label>
-          <label>药品物料 / 人<input v-model.number="budget.materials" type="number" min="0" inputmode="numeric" /></label>
-          <label>应急 / 人<input v-model.number="budget.emergency" type="number" min="0" inputmode="numeric" /></label>
+          <label>往返交通（全队总价）<input v-model.number="budget.transport" type="number" min="0" step="0.01" inputmode="decimal" placeholder="填总价" /></label>
+          <label>当地交通 / 包车（全队）<input v-model.number="budget.localTransport" type="number" min="0" step="0.01" inputmode="decimal" placeholder="填总价" /></label>
+          <label>住宿（全队总价）<input v-model.number="budget.lodging" type="number" min="0" step="0.01" inputmode="decimal" placeholder="填总价" /></label>
+          <label>吃饭（全队总价）<input v-model.number="budget.food" type="number" min="0" step="0.01" inputmode="decimal" placeholder="填总价" /></label>
+          <label>保险（全队总价）<input v-model.number="budget.insurance" type="number" min="0" step="0.01" inputmode="decimal" placeholder="填总价" /></label>
+          <label>药品 / 物料（全队）<input v-model.number="budget.materials" type="number" min="0" step="0.01" inputmode="decimal" placeholder="填总价" /></label>
+          <label>打印 / 快递 / 其他（全队）<input v-model.number="budget.other" type="number" min="0" step="0.01" inputmode="decimal" placeholder="填总价" /></label>
+          <label>应急机动（全队）<input v-model.number="budget.emergency" type="number" min="0" step="0.01" inputmode="decimal" placeholder="你们自己定" /></label>
         </div>
         <p class="budget-note">
-          住宿按 {{ nights }} 晚估算（天数减一晚）；如果提前一天到、延后一天走，自己加一晚。
-          这个数字只覆盖基本吃住行，不含设备、门票、打印和突发情况。
+          学院统一安排的部分不要重复填；自己安排的部分，按实际询价记总价即可。
+          这个表只是队内记录，不是学校标准，也不是平台报价；要不要预交、每人交多少、怎么多退少补，由你们队内和老师商量。
+        </p>
+      </div>
+
+      <div class="stay-box meal-box">
+        <h3><Utensils :size="17" />吃饭也可以灵活：食堂、团餐、外卖、自己做、搭伙</h3>
+        <p class="stay-lead">学院统一安排吃饭的，按老师通知走；下面只是需要自己解决时的选项，不是让你们照这个选。</p>
+        <div class="stay-grid">
+          <article class="stay-card">
+            <b>学校 / 村小食堂</b>
+            <p>先问暑期开不开、能不能接待团队、几点开饭、是否收现金或扫码、能不能错峰。</p>
+          </article>
+          <article class="stay-card">
+            <b>乡镇餐馆 / 团餐</b>
+            <p>问人均、几桌、能否少辣或清真、有没有素食、能不能开票；先看菜单和价格，再定。</p>
+          </article>
+          <article class="stay-card">
+            <b>点外卖</b>
+            <p>先看配送范围能不能到村/住宿点，问清起送价、配送费、最晚下单时间；雨天或偏远村可能送不到。</p>
+          </article>
+          <article class="stay-card">
+            <b>自己做 / 村民家搭伙</b>
+            <p>自己做要问厨房、锅具、食材采购和燃气电费；搭伙先问清伙食费、人数、忌口和卫生，不要默认免费。</p>
+          </article>
+        </div>
+        <p class="tip">
+          <Info :size="15" />
+          不要默认“每人每天固定餐标”，也不要替全队决定吃什么。把食堂、餐馆、外卖、自己做、搭伙的价格和条件发到队群，让大家按自己的情况选；外卖配送费、自己做饭的食材和锅具，记到上面的“打印 / 快递 / 其他”里即可。
+        </p>
+      </div>
+
+      <div class="stay-box">
+        <h3><Home :size="17" />住宿没有标准答案：先看学院是否统一安排</h3>
+        <p class="stay-lead">学院统一安排住宿的，跟着老师通知走，不用自己找民宿；需要自己订的，再看下面几种可能。两人间通常是为了省钱，也有人一间住多人、整院或住学校宿舍；具体住哪种、几人间，由你们队内和老师定。</p>
+        <div class="stay-grid">
+          <article class="stay-card">
+            <b>学校宿舍 / 实践基地</b>
+            <p>学院统一安排时最常见；如果自己联系，问清是否收费、几人间、被褥洗漱是否提供、洗澡和用电怎么解决、男女是否分区。</p>
+          </article>
+          <article class="stay-card">
+            <b>村委 / 村小安排</b>
+            <p>不是“到了就有”，要提前确认房间、床位、门锁、厕所、蚊虫和夜间安全，并让学院团委知情。</p>
+          </article>
+          <article class="stay-card">
+            <b>民宿 / 农家乐</b>
+            <p>两人间、多人间、整院都有可能；按你们人数、性别、预算和老师要求问，能不能接待团队、加床、含早、开票、退改。</p>
+          </article>
+          <article class="stay-card">
+            <b>县城酒店 / 宾馆</b>
+            <p>有人为了洗澡和安全住县城，有人为了省时间住村里；把每天往返时间和包车费算进去，再自己选。</p>
+          </article>
+        </div>
+        <h4>订之前，电话或微信问清这 10 句</h4>
+        <ol class="stay-ask">
+          <li>你们能接待 X 人团队吗？房间是几人间，能不能加床？</li>
+          <li>X 月 X 日住到 X 月 X 日，一共几晚，每晚多少钱，有没有清洁费、早餐费、空调费？</li>
+          <li>有没有独立卫浴、热水、门锁、消防通道？最近卫生院、派出所、超市在哪？</li>
+          <li>能不能开住宿发票？发票抬头和税点怎么开？学校报销需要入住清单吗？</li>
+          <li>定金多少、尾款怎么付、最晚什么时候可以免费取消？</li>
+          <li>团队入住要不要登记身份证、介绍信或接收证明？</li>
+          <li>晚上最晚几点到店？到村/到店有没有人接？能不能发定位和门头照片？</li>
+          <li>有没有停车位？包车能不能开到门口？山路夜间能不能走？</li>
+          <li>能不能代订早饭或团餐？附近有没有干净、价格透明的饭馆？</li>
+          <li>如果天气、路况或学校政策变化，能不能改期或退订？</li>
+        </ol>
+        <p class="tip">
+          <Info :size="15" />
+          不要只看平台图片就下单。让对方发房间视频、门头和定位，保留订单、聊天记录和付款凭证；尽量选退改规则清楚、能开票的住处。暑期旺季和节假日要更早问，出发前 3 天再确认一次房态和最晚到店时间。具体住哪种、几人间，由你们队内和老师定。
         </p>
       </div>
 
@@ -628,7 +717,7 @@ function printPage() {
     <section id="travel" class="block">
       <div class="block-head">
         <h2><Bus :size="19" />怎么去：大交通 + 最后一段</h2>
-        <p>最容易被低估的是“县城到村”的最后一段。提前问班次，别把队伍带到半路。</p>
+        <p>学院统一安排交通、住宿和实践地的，按老师通知走，不用自己订；需要自己走的，再看下面几种方式，最后一段最容易被低估。</p>
       </div>
       <div class="travel-grid">
         <div v-for="t in TRAVEL" :key="t.title" class="travel-card">
@@ -638,7 +727,7 @@ function printPage() {
         </div>
       </div>
       <div class="travel-notes">
-        <h3><MapPin :size="17" />出发前必须确认的 4 件事</h3>
+        <h3><MapPin :size="17" />出发前必须确认的 6 件事</h3>
         <ul>
           <li v-for="(t, i) in TRAVEL_NOTES" :key="i">{{ t }}</li>
         </ul>
@@ -880,6 +969,10 @@ function printPage() {
   margin: 12px 0 0; color: var(--c-text-mute); font-size: 12.5px; line-height: 1.75;
 }
 .tip svg { flex: none; margin-top: 2px; }
+.hero-tip {
+  margin-top: 10px; padding: 10px 12px; border: 1px solid var(--c-line);
+  border-radius: 10px; background: rgba(200, 16, 46, .03);
+}
 
 /* —— 问团委 —— */
 .ask-card { border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-card); overflow: hidden; }
@@ -956,7 +1049,21 @@ function printPage() {
   padding: 6px 7px; font-size: 12.5px; outline: none;
 }
 .budget-inputs input:focus { border-color: rgba(200, 16, 46, .45); }
+.budget-steps { margin: 0 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.budget-steps li { font-size: 11.5px; line-height: 1.65; color: var(--c-text-soft); }
 .budget-note { font-size: 11px; line-height: 1.65; color: var(--c-text-mute); margin: 10px 0 0; }
+
+.stay-box { margin-top: 14px; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-card); padding: 15px; }
+.stay-box h3 { display: flex; align-items: center; gap: 7px; font-size: 14.5px; margin: 0 0 5px; }
+.stay-box h3 svg { color: var(--c-red); }
+.stay-lead { font-size: 11.5px; line-height: 1.7; color: var(--c-text-mute); margin: 0 0 10px; }
+.stay-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin: 12px 0 14px; }
+.stay-card { border: 1px solid var(--c-line-soft, var(--c-line)); border-radius: 10px; padding: 10px 11px; background: rgba(200, 16, 46, .02); }
+.stay-card b { font-size: 12.5px; color: var(--c-text); }
+.stay-card p { margin: 4px 0 0; font-size: 11.5px; line-height: 1.7; color: var(--c-text-soft); }
+.stay-box h4 { font-size: 12.5px; margin: 0 0 5px; color: var(--c-text); }
+.stay-ask { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.stay-ask li { font-size: 11.5px; line-height: 1.65; color: var(--c-text-soft); }
 
 .money-rules { margin-top: 14px; border-left: 3px solid var(--c-green); padding: 2px 0 2px 13px; }
 .money-rules h3 { display: flex; align-items: center; gap: 6px; font-size: 14px; margin: 0 0 7px; }
@@ -1074,7 +1181,7 @@ function printPage() {
 @media (max-width: 720px) {
   .page.wide { padding: 20px 13px 64px; }
   .hero-title { font-size: 27px; }
-  .fact-grid, .forms, .funding, .contact-grid, .travel-grid, .med-grid, .safety-list, .pack-groups, .emergency-grid { grid-template-columns: 1fr; }
+  .fact-grid, .forms, .funding, .contact-grid, .travel-grid, .med-grid, .safety-list, .pack-groups, .emergency-grid, .stay-grid { grid-template-columns: 1fr; }
   .contact-chain { flex-direction: column; gap: 7px; }
   .contact-arrow { position: static; transform: rotate(90deg); align-self: center; }
   .budget-inputs { grid-template-columns: 1fr 1fr; }
