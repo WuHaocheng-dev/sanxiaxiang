@@ -7,7 +7,7 @@
  * 而不是"这里将来会有一个功能"——把 404 说成在建工程，
  * 既解释不了当前发生了什么，也帮不上用户一步。
  */
-import { onMounted } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Compass } from 'lucide-vue-next'
 
@@ -15,7 +15,21 @@ const route = useRoute()
 const router = useRouter()
 const tried = route.fullPath
 
-onMounted(() => { document.title = '页面不存在 · 乡土青行' })
+onMounted(() => {
+  document.title = '页面不存在 · 乡土青行'
+  /* 软 404 缓解：SPA 兜底路由对所有未知路径都返回 200 + 本页。
+     不主动声明 noindex 的话，爬虫可能把任意乱填路径当正常页面收进索引
+     （站点里已经出现过外站指到 /xxx 的死链被收录的案例）。
+     离开本页时移除，避免 SPA 前后导航残留影响正常页面收录。 */
+  const meta = document.createElement('meta')
+  meta.name = 'robots'
+  meta.content = 'noindex'
+  meta.dataset.sxNoindex = ''
+  document.head.appendChild(meta)
+})
+onUnmounted(() => {
+  document.head.querySelector('meta[data-sx-noindex]')?.remove()
+})
 </script>
 
 <template>

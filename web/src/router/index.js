@@ -80,7 +80,7 @@ routes.push({
   path: '/login',
   name: 'login',
   component: () => import('../views/LoginView.vue'),
-  meta: { title: '登录 / 注册' }
+  meta: { title: '登录' }
 })
 
 // 首次注册资料补全：昵称、学校、身份标签。未完成前不落盤发表权限
@@ -92,7 +92,7 @@ routes.push({
 })
 
 // 兜底路由：尚未由各模块注册的路径统一落到「模块建设中」
-routes.push({ path: '/:pathMatch(.*)*', name: 'not-found', component: NotFound, meta: { title: '建设中' } })
+routes.push({ path: '/:pathMatch(.*)*', name: 'not-found', component: NotFound, meta: { title: '页面未找到' } })
 
 const router = createRouter({
   history: createWebHistory(),
