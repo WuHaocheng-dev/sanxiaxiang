@@ -9,8 +9,8 @@ test.describe('三下乡平台冒烟', () => {
     const res = await page.goto(BASE + '/')
     expect(res.status()).toBe(200)
     await expect(page).toHaveTitle(/乡土青行/)
-    // 全国平台定位（《首页定位说明》：不再以单一团队/站点为首页主角）
-    await expect(page.locator('.hero-eyebrow')).toContainText('全国大学生三下乡实践交流平台')
+    // 校内试点定位：不再使用「全国平台」表述
+    await expect(page.locator('.hero-eyebrow')).toContainText('大学生三下乡实践交流平台')
     await expect(page.locator('.hero-title')).toContainText('把走过的路，变成后来人的地图')
     // 主 CTA 跳到建队页
     await expect(page.locator('.hero-actions .hero-cta')).toContainText('创建队伍')
@@ -19,8 +19,8 @@ test.describe('三下乡平台冒烟', () => {
     await expect(page.locator('.hero-title')).toHaveCSS('color', 'rgb(255, 255, 255)')
     // 快捷入口卡片（收窄后 4 个）
     await expect(page.locator('.entry-card')).toHaveCount(4)
-    // 内容量改为 Hero 内的一条数据带（3 组），不再用三个白卡片
-    await expect(page.locator('.hero-stats .hs')).toHaveCount(3)
+    // 内容量改为 Hero 内的一条数据带（4 组：档案、动态、展厅、资料）
+    await expect(page.locator('.hero-stats .hs')).toHaveCount(4)
     // 最新档案至少渲染 1 条
     await expect(page.locator('.article-card').nth(0)).toBeVisible()
     await page.screenshot({ path: SHOT('home'), fullPage: true })

@@ -64,8 +64,8 @@ test.describe('交流社区 forum', () => {
     await expect(page.locator('input[placeholder="如：静宁苹果实践团"]')).toBeVisible()
     await expect(page.locator('input[placeholder="手机号 / 微信，仅管理员可见"]')).toBeVisible()
     await expect(page.locator('.topic-row .tab')).toHaveCount(4)
-    // 主按钮文案变为「提交审核」
-    await expect(page.locator('.bar .submit')).toContainText('提交审核')
+    // 动态先发后审，主按钮文案是「发布动态」而不是「提交审核」
+    await expect(page.locator('.bar .submit')).toContainText('发布动态')
   })
 
   test('通知中心：200 且渲染', async ({ page }) => {

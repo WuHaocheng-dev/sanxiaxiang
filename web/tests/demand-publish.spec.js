@@ -202,10 +202,9 @@ test.describe('发布需求', () => {
     await page.locator('[data-test="demand-submit"]').click()
     await expect(page.locator('.success')).toBeVisible()
 
-    // 进核实台：演示口令门禁
+    // 演示模式下所有登录用户都具备审核权限，核实台会直接进入队列；
+    // 不再经过口令门禁（真实环境仍由 /api/admin 的会话校验兜底）。
     await page.goto(BASE + '/profile/admin/demands')
-    await page.locator('.gate-input').fill('e2e-admin-token')
-    await page.locator('.gate-btn').click()
 
     const item = page.locator('.item').first()
     await expect(item).toBeVisible()
@@ -215,7 +214,12 @@ test.describe('发布需求', () => {
     await expect(item.locator('.proof-value')).toContainText('91620826')
 
     await page.locator('[data-test="verify-pass"]').click()
-    await expect(page.locator('.empty')).toContainText('队列已清空')
+    const approveModal = page.locator('.rv-modal')
+    await expect(approveModal).toBeVisible()
+    await approveModal.locator('input[type="checkbox"]').nth(0).check()
+    await approveModal.locator('input[type="checkbox"]').nth(1).check()
+    await approveModal.getByRole('button', { name: '确认通过' }).click()
+    await expect(page.locator('.rv-empty')).toContainText('队列已清空')
 
     // 对外页面据此显示已核实
     await page.goto(BASE + '/demands')

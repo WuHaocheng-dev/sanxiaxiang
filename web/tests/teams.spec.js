@@ -36,11 +36,14 @@ test.describe('teams 组队大厅与活动日历', () => {
     await page.waitForSelector('.cell', { timeout: 8000 })
     await expect(page.locator('.cell').nth(0)).toBeVisible()
     expect(await page.locator('.cell').count()).toBeGreaterThanOrEqual(28)
-    // 当前月（2026-10）无事件，回翻两月到 2026-08 查看事件
-    await page.locator('.nav-btn').nth(0).click()
-    await page.locator('.nav-btn').nth(0).click()
-    await expect(page.locator('.ev').nth(0)).toBeVisible()
-    await page.locator('.ev').nth(0).click()
+    // 事件散落在 2026 年，不能假设当前月一定有活动；向前找最近一个有事件的月份
+    const ev = page.locator('.ev').first()
+    for (let i = 0; i < 24 && !(await ev.isVisible().catch(() => false)); i++) {
+      await page.locator('.nav-btn').nth(0).click()
+      await page.waitForTimeout(60)
+    }
+    await expect(ev).toBeVisible()
+    await ev.click()
     await expect(page.locator('.modal-title')).toBeVisible()
     await page.screenshot({ path: 'screenshots/teams-e2e-calendar.png', fullPage: true })
   })

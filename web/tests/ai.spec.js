@@ -11,8 +11,9 @@ test.describe('AI 材料助手', () => {
     await expect(page).toHaveTitle(/AI/)
     // 模式徽章（本地知识库模式）
     await expect(page.locator('.mode-badge')).toHaveText('本地知识库模式')
-    // 空态引导 + 至少 4 个建议问题 chips
+    // 空态引导 + 至少 4 个建议问题 chips（知识库异步加载，先等首个 chip 出现再计数）
     await expect(page.locator('.empty')).toBeVisible()
+    await expect(page.locator('.chip').first()).toBeVisible()
     expect(await page.locator('.chip').count()).toBeGreaterThanOrEqual(4)
     // 免责声明存在
     await expect(page.locator('.disclaimer')).toBeVisible()
