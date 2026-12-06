@@ -123,6 +123,11 @@ onUnmounted(() => {
             <Info :size="15" />
             <span>本平台只用于团队之间的交流、经验分享和资料参考，不是三下乡报名入口，也不替代团委的立项、审批、评优、保险和经费安排。</span>
           </p>
+
+          <router-link class="pn-more" to="/newcomer" @click="close">
+            第一次参加？去「新人专区」看流程、费用、分工和行前准备
+            <span aria-hidden="true">→</span>
+          </router-link>
         </div>
 
         <footer class="pn-foot">
@@ -261,6 +266,22 @@ onUnmounted(() => {
   color: var(--c-text-soft, #675F55);
 }
 .pn-note svg { flex: none; margin-top: 2px; color: var(--c-gold, #B5822F); }
+.pn-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px dashed rgba(200, 16, 46, 0.28);
+  border-radius: var(--r-sm, 8px);
+  color: var(--c-red, #C8102E);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  text-decoration: none;
+  background: rgba(200, 16, 46, 0.035);
+}
+.pn-more:hover { background: rgba(200, 16, 46, 0.06); text-decoration: none; }
 
 .pn-foot {
   display: flex;

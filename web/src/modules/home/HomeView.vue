@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { X, ArrowRight, Compass } from 'lucide-vue-next'
+import { X, ArrowRight, Sprout } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import Skeleton from '../../components/Skeleton.vue'
 import NearbySection from '../../components/ui/NearbySection.vue'
@@ -181,21 +181,25 @@ const quickEntries = ref([
       <NearbySection />
     </section>
 
-    <!-- 还没立项的人该看到的第一条：一条横幅，比塞进快捷入口第五格更显眼 -->
+    <!-- 还没参加的人该看到的第一条：先给一张从 0 到出发的路线图 -->
     <section class="container section" style="margin-top: 26px">
-      <router-link to="/guide" class="start-strip">
-        <span class="ss-ic"><Compass :size="18" /></span>
+      <router-link to="/newcomer" class="start-strip">
+        <span class="ss-ic"><Sprout :size="18" /></span>
         <span class="ss-main">
-          <b>第一次参加？先看立项指南</b>
+          <b>第一次参加？先看新人专区</b>
           <i class="ss-sub">
-            <span>几月该做什么</span>
-            <span>六个选题方向</span>
-            <span>申报书八问</span>
-            <span>硬指标清单</span>
+            <span>报名找谁</span>
+            <span>完整流程</span>
+            <span>费用预算</span>
+            <span>分工与当地对接</span>
+            <span>交通 / 药箱 / 安全</span>
           </i>
         </span>
         <ArrowRight :size="16" class="ss-arrow" />
       </router-link>
+      <p class="start-alt">
+        已经组队、准备写申报书？<router-link to="/guide">直接看立项指南 →</router-link>
+      </p>
     </section>
 
     <!-- 快捷入口：移动端横向滑动卡片流 -->
@@ -577,6 +581,10 @@ const quickEntries = ref([
   font-style: normal; font-size: 12.5px; color: var(--ink-3); line-height: 1.5;
 }
 .ss-arrow { flex: none; color: var(--c-red); }
+.start-alt {
+  margin: 7px 2px 0; font-size: 12px; color: var(--ink-4); line-height: 1.6;
+}
+.start-alt a { color: var(--c-red); font-weight: 500; }
 
 .article-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .article-card { color: var(--c-text); display: block; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }

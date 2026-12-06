@@ -21,7 +21,7 @@ import {
   FolderOpen, Images,
   ArrowUp, LayoutDashboard, Bot, Wrench,
   Plus, Search, Bell, PenLine, NotebookText, Newspaper, X, ClipboardList,
-  MessageCircle, Menu
+  MessageCircle, Menu, Sprout
 } from 'lucide-vue-next'
 
 // 主导航：5 个。判据不是"哪个模块开发得早"，而是"学生进来最常要去哪"。
@@ -43,6 +43,7 @@ const TAB_DEFS = [
 // 早前这里叫「筹备中」并灰显，但组队/大屏/资料库/AI 四个模块其实都实现并测过了——
 // 把做完的东西说成没做完，比不做更伤信任。
 const MORE_DEFS = [
+  { id: 'newcomer', label: '新人专区', icon: Sprout, path: '/newcomer' },
   { id: 'guide', label: '立项指南', icon: FieldCompass, path: '/guide' },
   { id: 'articles', label: '实践动态', icon: Newspaper, path: '/articles' },
   { id: 'gallery', label: '成果展厅', icon: Images, path: '/gallery' },
@@ -388,6 +389,8 @@ function openNotice() {
           内容由实践团队提交、志愿者初审后展示，如有差错将更正删除
         </p>
         <p class="foot-links">
+          <router-link to="/newcomer">新人专区</router-link>
+          <i aria-hidden="true">·</i>
           <router-link to="/privacy">隐私政策</router-link>
           <i aria-hidden="true">·</i>
           <router-link to="/agreement">用户协议</router-link>
