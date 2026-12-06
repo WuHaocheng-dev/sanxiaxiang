@@ -26,7 +26,12 @@ function markSeen() {
 }
 
 function focusCard() {
-  nextTick(() => rootEl.value?.focus?.())
+  nextTick(() => {
+    // preventScroll：不让 focus 把正文滚动到第二块；每次打开都从顶部读起
+    try { rootEl.value?.focus?.({ preventScroll: true }) } catch { rootEl.value?.focus?.() }
+    const body = rootEl.value?.querySelector('.pn-body')
+    if (body) body.scrollTop = 0
+  })
 }
 
 function show() {
