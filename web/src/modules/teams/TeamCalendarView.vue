@@ -12,6 +12,8 @@ const selected = ref(null)
 
 onMounted(async () => {
   events.value = await api.getEvents()
+  // 领域服务懒加载：等待一次再取季节，否则拿到的是代理转发函数。
+  currentSeason.value = await api.getCurrentSeason()
   loading.value = false
 })
 
@@ -45,7 +47,7 @@ const cells = computed(() => {
 })
 
 const monthLabel = computed(() => `${cursor.value.getFullYear()} 年 ${cursor.value.getMonth() + 1} 月`)
-const currentSeason = computed(() => api.getCurrentSeason())
+const currentSeason = ref('')
 
 function prevMonth() {
   cursor.value = new Date(cursor.value.getFullYear(), cursor.value.getMonth() - 1, 1)

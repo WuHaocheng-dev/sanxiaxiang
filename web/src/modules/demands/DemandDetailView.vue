@@ -44,7 +44,7 @@ const formError = ref('')
 const ucOpen = ref(false)
 
 onMounted(async () => {
-  prefs.value = api.getPrefs()
+  prefs.value = await api.getPrefs()
   const item = await api.getDemand(route.params.id)
   d.value = item
   loading.value = false

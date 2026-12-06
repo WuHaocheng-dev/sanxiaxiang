@@ -47,6 +47,8 @@ export default defineConfig({
          存在竞态：谁先完成注册、谁拿到 waiting 是不确定的。
          统一由 main.js 注册，行为可预期，也便于在那一处挂更新提示。 */
       injectRegister: null,
+      /* PWA 图标由浏览器按 manifest 请求，不塞进 Workbox 预缓存（4 个 PNG 约 248KB）。 */
+      includeManifestIcons: false,
       manifest: {
         /* 这两个字段决定「装到手机桌面后叫什么名字」——
             之前 short_name 是「三下乡平台」、name 还带着「萤火·」，
@@ -80,7 +82,9 @@ export default defineConfig({
       // injectManifest 模式下 runtimeCaching 配置不生效，
       // 运行时缓存（Supabase API / 同域图片 / 导航兜底）统一在 src/sw.js 手动 registerRoute。
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2,ico,png}']
+        /* 2026-12-03：去掉 png；并关闭 includeManifestIcons，避免插件仍把
+           4 个 PWA 图标塞回预缓存。 */
+        globPatterns: ['**/*.{js,css,html,svg,woff2,ico}']
       }
     })
   ],
