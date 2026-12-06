@@ -271,7 +271,7 @@ onMounted(() => {
 .hero-note {
   font-size: 12.5px;
   line-height: 1.7;
-  opacity: 0.78;
+  opacity: 0.92;
   margin: -10px 0 18px;
 }
 .hero-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
@@ -361,7 +361,7 @@ onMounted(() => {
 }
 .search-btn { min-height: 44px; padding: 10px 18px; }
 
-.grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 
 .state { text-align: center; padding: 36px 20px; }
 .empty-icon { color: var(--c-line); margin-bottom: 10px; }
@@ -373,8 +373,5 @@ onMounted(() => {
   .filters { flex-direction: row; align-items: center; }
   .select { width: 200px; }
   .search { flex: 1; }
-}
-@media (min-width: 1024px) {
-  .grid { grid-template-columns: repeat(3, 1fr); }
 }
 </style>

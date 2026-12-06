@@ -137,7 +137,7 @@ function isPractice(item) {
 
 .state { color: var(--c-text-soft); text-align: center; padding: 28px 16px; }
 
-.grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .res-card { padding: 18px; display: flex; flex-direction: column; }
 .badges { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
 .b { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
@@ -150,11 +150,4 @@ function isPractice(item) {
 .size { font-size: 12px; color: var(--c-text-soft); }
 .dl { padding: 8px 20px; min-height: 40px; font-size: 14px; }
 .contact { font-size: 13px; color: var(--c-text-soft); border: 1px dashed var(--c-line); border-radius: 999px; padding: 6px 14px; }
-
-@media (min-width: 768px) {
-  .grid { grid-template-columns: 1fr 1fr; }
-}
-@media (min-width: 1024px) {
-  .grid { grid-template-columns: 1fr 1fr 1fr; }
-}
 </style>

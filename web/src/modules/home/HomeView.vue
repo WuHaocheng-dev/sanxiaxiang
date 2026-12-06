@@ -6,9 +6,9 @@ import Skeleton from '../../components/Skeleton.vue'
 import NearbySection from '../../components/ui/NearbySection.vue'
 
 // 内容量叙事（不再暴露冷启动团队数等数字）
-const counts = ref({ articles: 0, gallery: 0, resources: 0 })
+const counts = ref({ practices: 0, articles: 0, gallery: 0, resources: 0 })
 // 屏幕上实际显示的数字：从 0 滚到目标值，而不是"啪"地出现
-const shown = ref({ articles: 0, gallery: 0, resources: 0 })
+const shown = ref({ practices: 0, articles: 0, gallery: 0, resources: 0 })
 const latest = ref([])
 const loading = ref(true)
 
@@ -24,6 +24,7 @@ function countUp(target) {
     const p = Math.min(1, (now - t0) / dur)
     const k = ease(p)
     shown.value = {
+      practices: Math.round(from.practices + (target.practices - from.practices) * k),
       articles: Math.round(from.articles + (target.articles - from.articles) * k),
       gallery: Math.round(from.gallery + (target.gallery - from.gallery) * k),
       resources: Math.round(from.resources + (target.resources - from.resources) * k)
@@ -67,18 +68,20 @@ function readBoot() {
 onMounted(async () => {
   const boot = readBoot()
   if (boot?.counts) {
-    counts.value = { articles: 0, gallery: 0, resources: 0, ...boot.counts }
+    counts.value = { practices: 0, articles: 0, gallery: 0, resources: 0, ...boot.counts }
     if (Array.isArray(boot.latest) && boot.latest.length) latest.value = boot.latest
     loading.value = false
     countUp(counts.value)
   }
   try {
-    const [a, g, r] = await Promise.all([
-      api.getArticles({ page: 1, size: 4 }),
+    const [p, a, g, r] = await Promise.all([
+      api.getPractices().catch(() => []),
+      api.getArticles({ page: 1, size: 6 }),
       api.getGallery().catch(() => []),
       api.getResources().catch(() => [])
     ])
     counts.value = {
+      practices: (p || []).length,
       articles: a.total,
       gallery: (g || []).length,
       resources: (r || []).length
@@ -154,13 +157,17 @@ const quickEntries = ref([
         <div class="hero-actions">
           <router-link to="/teams/new" class="hero-cta">创建队伍</router-link>
           <router-link to="/demands" class="hero-cta-quiet">找项目</router-link>
-          <router-link to="/articles" class="hero-link">看往届档案<ArrowRight :size="14" /></router-link>
+          <router-link to="/practices" class="hero-link">看往届档案<ArrowRight :size="14" /></router-link>
         </div>
 
         <!-- 内容量：不做三个白盒子抢戏，收进 Hero 底部一条数据带 -->
         <dl class="hero-stats" aria-label="平台内容量">
           <div class="hs">
             <dt>实践档案</dt>
+            <dd>{{ loading ? '—' : shown.practices }}<i>篇</i></dd>
+          </div>
+          <div class="hs">
+            <dt>实践动态</dt>
             <dd>{{ loading ? '—' : shown.articles }}<i>篇</i></dd>
           </div>
           <div class="hs">
@@ -245,7 +252,7 @@ const quickEntries = ref([
     <!-- 最新实践动态 -->
     <section class="container section">
       <div class="section-head">
-        <h2>最新实践档案</h2>
+        <h2>最新实践动态</h2>
         <router-link to="/articles">查看全部 →</router-link>
       </div>
       <div v-if="loading" class="article-grid" aria-hidden="true">
@@ -586,7 +593,7 @@ const quickEntries = ref([
 }
 .start-alt a { color: var(--c-red); font-weight: 500; }
 
-.article-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.article-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 .article-card { color: var(--c-text); display: block; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
 .article-card:hover {
   text-decoration: none;
@@ -611,7 +618,6 @@ const quickEntries = ref([
 
 @media (min-width: 768px) {
   .hero { padding-top: 92px; }
-  .article-grid { grid-template-columns: repeat(3, 1fr); }
   /* 内容列只有 ~668px，四格 flex 会掉成 3+1；改成 2×2 才对齐 */
   .entry-rail {
     display: grid; grid-template-columns: 1fr 1fr;
@@ -639,16 +645,16 @@ const quickEntries = ref([
 .org-item {
   flex: 1; display: flex; gap: 12px; align-items: flex-start;
   padding: 16px; border-radius: 14px; text-decoration: none;
-  background: var(--c-bg-card); border: 1px solid var(--c-border);
+  background: var(--c-card); border: 1px solid var(--c-line);
   transition: border-color 0.16s, transform 0.16s;
 }
-.org-item:hover { border-color: var(--c-primary); transform: translateY(-2px); }
+.org-item:hover { border-color: var(--c-red); transform: translateY(-2px); }
 .org-icon {
   flex: none; width: 38px; height: 38px; border-radius: 10px;
   display: grid; place-items: center;
-  background: color-mix(in srgb, var(--c-primary) 10%, transparent); color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-red) 10%, transparent); color: var(--c-red);
 }
-.org-icon.t { background: color-mix(in srgb, var(--c-accent, #2f6f4f) 12%, transparent); color: var(--c-accent, #2f6f4f); }
+.org-icon.t { background: color-mix(in srgb, var(--c-green) 12%, transparent); color: var(--c-green); }
 .org-body { display: flex; flex-direction: column; gap: 3px; }
 .org-body b { font-size: 14.5px; color: var(--c-text); }
 .org-body span { font-size: 12.5px; color: var(--c-text-soft); line-height: 1.5; }

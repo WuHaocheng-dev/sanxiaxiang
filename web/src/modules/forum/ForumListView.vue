@@ -5,7 +5,7 @@
  * 下拉刷新为本站自实现（触摸驱动），只在触摸设备上挂监听。
  */
 import { ref, onMounted, onUnmounted } from 'vue'
-import { Bell, Pin, MessageCircle, Flame, BadgeCheck } from 'lucide-vue-next'
+import { Pin, MessageCircle, Flame, BadgeCheck } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import Skeleton from '../../components/Skeleton.vue'
 import OfflineBanner from './components/OfflineBanner.vue'
@@ -24,7 +24,6 @@ const topic = ref('')
 const sort = ref('new')
 const list = ref([])
 const loading = ref(true)
-const unread = ref(0)
 
 /* 用户卡片：点头像/昵称看对方是谁、哪个小队（整卡是链接，必须 stop+prevent 防跳转） */
 const ucOpen = ref(false)
@@ -43,10 +42,6 @@ async function load() {
   })
   list.value = Array.isArray(rows) ? rows : []
   loading.value = false
-}
-async function loadUnread() {
-  const ns = await api.getNotifications()
-  unread.value = (Array.isArray(ns) ? ns : []).filter((n) => !n.read).length
 }
 function setTopic(t) {
   topic.value = t === '全部' ? '' : t
@@ -80,7 +75,6 @@ async function onTouchEnd() {
   if (ptrReady.value) {
     refreshing.value = true
     await load()
-    await loadUnread()
   }
   ptr.value = 0
   ptrReady.value = false
@@ -88,7 +82,7 @@ async function onTouchEnd() {
 }
 
 useReloadCurrent(load)
-onMounted(() => { load(); loadUnread() })
+onMounted(() => { load() })
 onUnmounted(() => { touching = false })
 </script>
 
@@ -108,10 +102,6 @@ onUnmounted(() => { touching = false })
     <div class="head">
       <h1 class="page-title">交流社区</h1>
       <div class="head-actions">
-        <router-link to="/notifications" class="bell" aria-label="通知中心">
-          <Bell :size="20" :stroke-width="1.5" />
-          <em v-if="unread > 0" class="badge">{{ unread > 99 ? '99+' : unread }}</em>
-        </router-link>
         <router-link to="/forum/new" class="btn publish">发布帖子</router-link>
       </div>
     </div>
@@ -233,33 +223,10 @@ onUnmounted(() => { touching = false })
 .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 .head-actions { display: flex; align-items: center; gap: 12px; }
 
-/* 桌面端顶栏已经有「发布」和「通知」，页面里再放一份就是两个同款红按钮抢焦点。
-   只在移动端保留（移动端没有顶栏发布入口）。 */
-@media (min-width: 1024px) {
+/* 移动端底部已有凸起发布钮，页头不再重复一个红色「发布帖子」。
+   桌面端顶栏与页头动作同时存在，但页头更靠近内容，保留。 */
+@media (max-width: 1023px) {
   .head-actions { display: none; }
-}
-.bell {
-  position: relative;
-  font-size: 20px;
-  min-width: 44px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-}
-.bell:hover { text-decoration: none; background: rgba(46, 90, 67, 0.08); }
-.badge {
-  position: absolute;
-  top: 4px;
-  right: 0;
-  background: var(--c-red);
-  color: #fff;
-  font-style: normal;
-  font-size: 11px;
-  line-height: 1;
-  padding: 3px 6px;
-  border-radius: 999px;
 }
 .publish { padding: 10px 18px; }
 

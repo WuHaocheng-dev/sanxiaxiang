@@ -8,9 +8,9 @@
 
 export default {
   id: 'demands',
-  name: '需求对接',
+  name: '乡约',
   order: 12,
-  navTitle: '需求对接',
+  navTitle: '乡约',
   routes: [
     {
       path: '/demands',

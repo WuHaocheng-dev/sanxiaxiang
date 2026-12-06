@@ -234,7 +234,7 @@ onUnmounted(() => { if (observer) observer.disconnect() })
   border-radius: 8px;
   font-size: 14px;
 }
-.article-list { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.article-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 .article-item {
   color: var(--c-text); display: block; padding: 0; overflow: hidden;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
@@ -254,9 +254,6 @@ onUnmounted(() => { if (observer) observer.disconnect() })
 }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .article-item .meta, .article-item .title, .article-item .summary, .article-item .foot { margin-left: 16px; margin-right: 16px; }
-@media (min-width: 1024px) {
-  .article-list { grid-template-columns: repeat(3, 1fr); }
-}
 .meta { display: flex; align-items: center; gap: 10px; }
 .date { font-size: 12px; color: var(--c-text-soft); }
 .title { font-size: 18px; margin: 8px 0; }

@@ -56,8 +56,8 @@ async function load() {
 onMounted(async () => {
   // 支持从首页/组队页带 ?type=支教助学 直达
   if (route.query.type) type.value = String(route.query.type)
-  prefs.value = api.getPrefs()
-  const seenAt = api.getSeenAt()
+  prefs.value = await api.getPrefs()
+  const seenAt = await api.getSeenAt()
   await load()
   if (seenAt) {
     newSince.value = new Date(seenAt).toISOString().slice(0, 10)
@@ -361,12 +361,19 @@ const toneClass = (s) => `mt-${matchTone(s)}`
       </router-link>
     </div>
 
-    <!-- 空状态：不写"暂无数据"，给出下一步 -->
+    <!-- 空状态：区分「真的还没有需求」与「筛选没筛到」，给出不同下一步 -->
     <div v-else class="card empty-state">
       <EmptyArt name="search" :size="104" />
-      <h2>没有对得上条件的需求</h2>
-      <p>换个类型或省份试试。也可以先把条件放宽，看看各地眼下都在要什么人。</p>
-      <button class="btn btn-quiet btn-sm" @click="resetAll">清空筛选</button>
+      <template v-if="all.length === 0">
+        <h2>还没有人发需求</h2>
+        <p>如果你是村委、乡政府或实践地负责人，可以发出第一条；学生队伍也可以把这里转给对接人。</p>
+        <router-link to="/demands/new" class="btn btn-sm">我要发需求</router-link>
+      </template>
+      <template v-else>
+        <h2>没有对得上条件的需求</h2>
+        <p>换个类型或省份试试。也可以先把条件放宽，看看各地眼下都在要什么人。</p>
+        <button class="btn btn-quiet btn-sm" @click="resetAll">清空筛选</button>
+      </template>
     </div>
 
     <!-- 偏好设置面板 -->

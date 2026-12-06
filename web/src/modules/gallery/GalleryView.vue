@@ -239,7 +239,7 @@ async function onTouchEnd() {
 .chip.on { background: var(--c-red); border-color: var(--c-red); color: #fff; }
 
 .state { text-align: center; color: var(--c-text-soft); }
-.grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 
 /* 整卡可点：重置 button 样式 */
 .cell {
@@ -282,11 +282,4 @@ async function onTouchEnd() {
 
 .fade { opacity: 0; transform: translateY(14px); transition: opacity 0.45s, transform 0.45s; }
 .fade.in { opacity: 1; transform: none; }
-
-@media (min-width: 640px) {
-  .grid { grid-template-columns: repeat(2, 1fr); }
-}
-@media (min-width: 1024px) {
-  .grid { grid-template-columns: repeat(3, 1fr); }
-}
 </style>

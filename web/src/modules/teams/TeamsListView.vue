@@ -506,7 +506,7 @@ const STATUS_STYLE = {
 
 .state-line { text-align: center; color: var(--c-text-soft); }
 
-.team-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 .team-card { display: flex; flex-direction: column; }
 .card-top { display: flex; gap: 8px; align-items: center; }
 /* 来源标记靠右：它是一条"免责说明"，不该和状态标签抢左边的主位 */
@@ -570,11 +570,7 @@ const STATUS_STYLE = {
 .fade-enter-active, .fade-leave-active { transition: opacity 0.25s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
-@media (min-width: 768px) {
-  .team-grid { grid-template-columns: repeat(2, 1fr); }
-}
 @media (min-width: 1024px) {
-  .team-grid { grid-template-columns: repeat(3, 1fr); }
   .filter-row.two { grid-template-columns: 220px 220px; }
 }
 </style>

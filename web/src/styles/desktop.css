@@ -4,8 +4,12 @@
  * 断点（只此四档，全站不得另立断点）：
  *   sm  手机竖屏      < 768    单列 + 底部 TabBar + 中间凸起发布钮
  *   md  平板 / 大手机  768-1023 单列加宽 + 双列卡片网格 + 底部 TabBar
- *   lg  桌面         1024-1439 左侧栏 240 + 内容 720 + 右信息栏 300
- *   xl  宽屏         ≥ 1440    左侧栏 260 + 内容 800 + 右信息栏 340
+ *   lg  桌面         1024-1359 左侧栏 240 + 内容 720，右信息栏隐藏
+ *   lg+ 桌面宽屏     1360-1479 左侧栏 240 + 内容 720 + 右信息栏 300
+ *   xl  宽屏         ≥ 1480    左侧栏 260 + 内容 800 + 右信息栏 340
+ *
+ * 之所以把右栏推迟到 1360 才出现：240 侧栏 + 48 内边距 + 720 正文 + 24 栏距 + 300 右栏
+ * 实际需要 1332px。1024–1331 强行三栏会把正文压到 400–670px，列表三列卡片不可读。
  *
  * 设计取向（对标 Linear / Notion / 小红书桌面版）：
  *   - 内容区永远有 max-width，1440 以上也不拉伸成"一望无际的文字墙"
@@ -20,11 +24,12 @@
   --layout-rail: 300px;
   --layout-content: 720px;
   --layout-gap: 24px;
+  --layout-pad: 24px;
   --topbar-h: 56px;
   --dtop-h: 60px;
 
   /* 栅格：卡片网格最小列宽，容器宽度自适应列数 */
-  --grid-min: 260px;
+  --grid-min: 240px;
 
   /* 桌面专属层级（与 motion.css 的 6 层 z-index 对齐） */
   --z-spotlight: 400;
@@ -33,7 +38,21 @@
   --shadow-rail: 0 1px 2px rgba(43, 43, 43, 0.04);
 }
 
-@media (min-width: 1440px) {
+@media (min-width: 1100px) and (max-width: 1359px) {
+  :root {
+    /* 右栏收起后把正文吃宽：1280 下三列卡片约 268px，不再留一大片空白 */
+    --layout-content: 860px;
+  }
+}
+
+@media (min-width: 1440px) and (max-width: 1479px) {
+  :root {
+    /* 240 + 48 + 788 + 24 + 300 = 1400，1440 下三列卡片回到 240px 以上 */
+    --layout-content: 788px;
+  }
+}
+
+@media (min-width: 1480px) {
   :root {
     --layout-sidebar: 260px;
     --layout-rail: 340px;

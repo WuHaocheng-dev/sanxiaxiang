@@ -273,17 +273,18 @@ function renderHome(tpl, { counts, latest, season }) {
           <div class="ph-actions">
             <a class="ph-cta" href="/teams/new">创建队伍</a>
             <a class="ph-quiet" href="/demands">找项目</a>
-            <a class="ph-link" href="/articles">看往届档案 →</a>
+            <a class="ph-link" href="/practices">看往届档案 →</a>
           </div>
           <dl class="ph-stats">
-            <div><dt>实践档案</dt><dd>${num(counts.articles)}<i>篇</i></dd></div>
+            <div><dt>实践档案</dt><dd>${num(counts.practices)}<i>篇</i></dd></div>
+            <div><dt>实践动态</dt><dd>${num(counts.articles)}<i>篇</i></dd></div>
             <div><dt>展厅照片</dt><dd>${num(counts.gallery)}<i>张</i></dd></div>
             <div><dt>资料模板</dt><dd>${num(counts.resources)}<i>份</i></dd></div>
           </dl>
         </div>
       </section>
       <section class="ph-list">
-        <h2>最新实践档案</h2>
+        <h2>最新实践动态</h2>
         <div class="ph-cards">
         ${cards}
         </div>
@@ -446,16 +447,16 @@ async function main() {
      这里把它整份替换成「静态首屏 + 预注入数据」的版本。 */
   try {
     const [latest, cArticles, cGallery, cResources] = await Promise.all([
-      api('articles', 'select=*&order=date.desc&limit=4'),
+      api('articles', 'select=*&order=date.desc&limit=6'),
       countRows('articles').catch(() => 0),
       countRows('gallery').catch(() => 0),
       countRows('resources').catch(() => 0)
     ])
-    const counts = { articles: cArticles, gallery: cGallery, resources: cResources }
+    const counts = { practices: practices.length, articles: cArticles, gallery: cGallery, resources: cResources }
     const html = renderHome(tpl, { counts, latest, season: currentSeason() })
     fs.writeFileSync(TEMPLATE, html, 'utf8')
     console.log(
-      `✓ 首页已预渲染（首屏 Hero + 数据预注入：${counts.articles} 篇 / ${counts.gallery} 张 / ${counts.resources} 份，最新 ${latest.length} 条）`
+      `✓ 首页已预渲染（首屏 Hero + 数据预注入：${counts.practices} 份档案 / ${counts.articles} 篇动态 / ${counts.gallery} 张 / ${counts.resources} 份，最新 ${latest.length} 条）`
     )
   } catch (e) {
     console.warn(`⚠ 首页预渲染跳过：${e.message}`)
