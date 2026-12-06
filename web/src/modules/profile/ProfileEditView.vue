@@ -226,7 +226,7 @@ async function save() {
         <small class="hint">{{ form.bio.length }}/200 · 写满 10 个字更容易被队友选中</small>
       </label>
 
-      <!-- 联系方式：用于「换微信/QQ 聊」，平台不托管聊天记录；默认不公开 -->
+      <!-- 联系方式：用于「换微信/QQ 聊」；站内私信仍存数据库、仅双方可见；默认不公开 -->
       <div class="contact-box">
         <div class="cb-head">
           <span class="label">联系方式</span>

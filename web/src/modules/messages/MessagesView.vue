@@ -193,7 +193,7 @@ onMounted(() => { load(false); publishUnread() })
           </div>
         </header>
         <p class="chat-tip">
-          平台不托管聊天记录 · 加微信 / QQ 聊更方便（点对方头像资料卡里的「联系TA」）
+          私信仅双方可见，账号注销时删除 · 加微信 / QQ 聊更方便（点对方头像资料卡里的「联系TA」）
         </p>
 
         <div ref="scroller" class="chat-body">
@@ -235,7 +235,7 @@ onMounted(() => { load(false); publishUnread() })
         <button class="x" aria-label="关闭" @click="showPact = false"><X :size="18" /></button>
         <p class="pact-title"><ShieldCheck :size="15" /> 文明交流公约</p>
         <p class="pact-text">
-          私信为站内辅助联系方式，平台不托管聊天记录、也不做内容留存。
+          私信保存在平台数据库中，仅你和对方可以读取，账号注销时删除；请勿发送身份证号、银行卡号等敏感信息。
           交换微信 / QQ 后，沟通移至站外更方便。我承诺：不发送骚扰、广告、诈骗信息；如遭骚扰可随时举报。
         </p>
         <label class="pact-check">

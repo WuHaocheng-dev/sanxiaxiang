@@ -161,7 +161,7 @@ const showContact = computed(() => {
         <div v-if="!agreed" class="pact">
           <p class="pact-title"><ShieldCheck :size="14" /> 文明交流公约</p>
           <p class="pact-text">
-            交换联系方式后，沟通将移至微信 / QQ，平台不托管聊天记录。
+            交换联系方式后，沟通可移至微信 / QQ；站内私信仍保存在平台数据库，仅双方可见，账号注销时删除。
             我承诺：不发送骚扰、广告、诈骗信息；如遭骚扰可随时举报。
           </p>
           <label class="pact-check">

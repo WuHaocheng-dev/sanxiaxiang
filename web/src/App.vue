@@ -438,10 +438,13 @@ function openNotice() {
           <span class="foot-brand">乡土青行</span>
         </div>
         <p class="foot-line">
-          全国大学生三下乡实践交流平台 · 公益项目，不向学生与乡村收取任何费用
+          大学生三下乡实践交流平台 · 公益项目，不向学生与乡村收取任何费用
         </p>
         <p class="foot-line muted">
-          内容由实践团队提交、志愿者初审后展示，如有差错将更正删除
+          社区动态先发后审，实践档案审核后展示；违规内容可举报下架，如有差错将更正删除
+        </p>
+        <p class="foot-line muted">
+          当前为校内试点，尚未完成 ICP/公安备案，暂不对外推广
         </p>
         <p class="foot-links">
           <router-link to="/newcomer">新人专区</router-link>
@@ -451,6 +454,8 @@ function openNotice() {
           <router-link to="/agreement">用户协议</router-link>
           <i aria-hidden="true">·</i>
           <button class="foot-linkbtn" type="button" @click="openNotice">平台说明</button>
+          <i aria-hidden="true">·</i>
+          <a href="mailto:3354819162@qq.com?subject=乡土青行联系与申诉">联系与申诉</a>
           <i aria-hidden="true">·</i>
           <span>© 2026</span>
         </p>
@@ -622,7 +627,7 @@ function openNotice() {
 
 /* 页脚：安静的「纸尾」，不再是整块绿底。
    收尾要像一页纸的末行——浅底、细线、小字、一枚小印，读完内容自然落到这里，
-   不抢戏也不压迫。合规信息（公益、免费、初审）保留但降为一行小字。 */
+   不抢戏也不压迫。合规信息（公益、免费、审核口径与试点状态）保留但降为一行小字。 */
 .footer {
   background: var(--c-card);
   border-top: 1px solid var(--c-line);
@@ -649,7 +654,7 @@ function openNotice() {
 .foot-brand { font-family: var(--font-serif, 'SX Serif', serif); font-size: 14px; font-weight: 600; color: var(--ink-1); letter-spacing: 0.08em; }
 .foot-line { margin: 0 0 5px; }
 .foot-line.muted { opacity: 0.72; }
-.foot-links { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; opacity: 0.85; }
+.foot-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; opacity: 0.85; }
 .foot-links i { font-style: normal; opacity: 0.5; }
 .foot-links a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--c-line); }
 .foot-links a:hover { color: var(--c-red); text-decoration-color: var(--c-red); }

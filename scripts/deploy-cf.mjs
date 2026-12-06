@@ -47,6 +47,7 @@ const PAGES_ONLY = args.includes('--pages-only')
 
 /**
  * 读 .env.cf（KEY=VALUE，忽略注释），不覆盖已有环境变量。
+ * 该文件只保留非敏感配置；CF_API_TOKEN 等密钥放 Windows 用户环境变量或 CI Secret。
  * 必须在 GH_REPO / GH_TAG 等常量之前执行 —— 否则 .env.cf 里的 GH_REPO 读不到，
  * 下载代理会退回写死的旧仓库，线上 /dl 全 404（2026-11-01 踩过）。
  */
@@ -143,6 +144,7 @@ function runWrangler(wrArgs, { capture = false } = {}) {
   env.NO_PROXY = '*'
   env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--dns-result-order=ipv4first'].filter(Boolean).join(' ')
   env.CLOUDFLARE_API_TOKEN = process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || ''
+  env.CLOUDFLARE_ACCOUNT_ID = process.env.CF_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID || ''
 
   const res = spawnSync(cmd, ['--yes', 'wrangler@4', ...wrArgs], {
     cwd: ROOT,
@@ -161,7 +163,7 @@ const CF_API = 'https://api.cloudflare.com/client/v4'
 const token = () => process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || ''
 
 async function cfApi(pathname, { method = 'GET', body } = {}) {
-  if (!token()) die('缺少 CF_API_TOKEN：请先写入 .env.cf（或在环境变量里提供）')
+  if (!token()) die('缺少 CF_API_TOKEN：请在 Windows 用户环境变量或 CI Secret 里提供（不要写回仓库）')
   const headers = { Authorization: `Bearer ${token()}` }
   let payload
   if (body !== undefined) {
@@ -186,7 +188,7 @@ async function ensureAccountId() {
   const r = await cfApi('/accounts')
   const first = r.json?.result?.[0]
   if (!r.ok || !first?.id) {
-    die(`读不到账号列表（HTTP ${r.status}）：请确认令牌包含 Account Settings:Read，或在 .env.cf 里填 CF_ACCOUNT_ID`)
+    die(`读不到账号列表（HTTP ${r.status}）：请确认令牌包含 Account Settings:Read，或显式设置 CF_ACCOUNT_ID / CLOUDFLARE_ACCOUNT_ID`) 
   }
   process.env.CF_ACCOUNT_ID = first.id
   ok(`Account ID 自动识别：${first.id}（${first.name || ''}）`)

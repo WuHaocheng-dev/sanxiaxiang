@@ -58,10 +58,16 @@ watch(() => auth.isAuthed, (v) => { if (v) afterLogin() }, { immediate: true })
       <ul class="lg-benefits">
         <li><span class="bft-icon"><PenLine :size="16" :stroke-width="1.8" /></span><span><b>发布实践档案</b>与图文动态</span></li>
         <li><span class="bft-icon"><Bell :size="16" :stroke-width="1.8" /></span><span>投稿审核结果、新回复<b>实时通知</b></span></li>
-        <li><span class="bft-icon"><ShieldCheck :size="16" :stroke-width="1.8" /></span><span><b>发出去就能看到</b>，违规内容才事后下架</span></li>
+        <li><span class="bft-icon"><ShieldCheck :size="16" :stroke-width="1.8" /></span><span><b>动态先发后审</b>，实践档案审核后展示</span></li>
       </ul>
 
       <AuthPanel @done="afterLogin" />
+
+      <p class="lg-consent">
+        登录即表示你已阅读并同意
+        <router-link to="/agreement">《用户协议》</router-link>与
+        <router-link to="/privacy">《隐私政策》</router-link>
+      </p>
 
       <div class="lg-foot">
         <router-link to="/" class="lg-guest">先以游客身份逛逛 →</router-link>
@@ -81,6 +87,10 @@ watch(() => auth.isAuthed, (v) => { if (v) afterLogin() }, { immediate: true })
 .lg-benefits li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--c-text-soft); padding: 4px 0; }
 .bft-icon { display: inline-flex; align-items: center; color: var(--c-green); }
 .lg-benefits b { color: var(--c-text); font-weight: 600; }
+
+.lg-consent { margin: 12px 0 0; text-align: center; font-size: 12px; line-height: 1.7; color: var(--c-text-soft); }
+.lg-consent a { color: var(--c-text-soft); text-decoration: underline; text-underline-offset: 2px; }
+.lg-consent a:hover { color: var(--c-green); }
 
 .lg-foot { margin-top: 16px; text-align: center; }
 .lg-guest { font-size: 13px; color: var(--c-text-soft); }

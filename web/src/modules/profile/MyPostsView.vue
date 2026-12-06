@@ -45,7 +45,7 @@ onMounted(async () => {
   <div class="container page">
     <router-link to="/profile" class="back">← 返回个人中心</router-link>
     <h1 class="page-title">我的投稿</h1>
-    <p class="page-note">帖子和实践档案均实行「先审后发」，审核预计 24 小时内完成；驳回会给出理由，修改后可重新提交。</p>
+    <p class="page-note">社区动态发布后立即公开；实践档案提交后进入审核队列，通常 24 小时内处理，驳回会给出理由，修改后可重新提交。</p>
 
     <div v-if="!auth.isAuthed" class="card login-card">
       <AuthPanel @done="load" />

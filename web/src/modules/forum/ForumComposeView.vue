@@ -6,7 +6,7 @@
  *          未登录/离线时先本地预览，发布时补传；离线仅支持纯文字（入队重放）
  *  - 草稿：文本字段 800ms 防抖自动保存（IndexedDB），进入页面自动恢复
  *  - 记忆：团队名称 / 联系方式 localStorage 记住上次填写
- *  - 提交：一律 status=pending 先审后发；成功后展示成功态（审核进度去「我的投稿」看）
+ *  - 提交：动态按「先发后审」立即发布；敏感词前置、举报下架与每日额度兜底
  */
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -564,7 +564,7 @@ onUnmounted(() => {
       <!-- 拇指热区：移动端底部固定发布栏 -->
       <div class="bar">
         <button class="btn submit" :disabled="submitting || picsBusy" @click="submit">
-          {{ submitting ? '提交中…' : picsBusy ? '图片处理中…' : (auth.isAuthed ? '提交审核' : '登录后发布') }}
+          {{ submitting ? '提交中…' : picsBusy ? '图片处理中…' : (auth.isAuthed ? '发布动态' : '登录后发布') }}
         </button>
       </div>
     </template>

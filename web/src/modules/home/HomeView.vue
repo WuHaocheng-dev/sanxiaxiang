@@ -148,7 +148,8 @@ const quickEntries = ref([
            不认识 image-set 的环境自动用 jpg，两不耽误。 -->
       <div class="hero-bg" :style="heroStyle" aria-hidden="true"></div>
       <div class="container hero-inner">
-        <p class="hero-eyebrow">全国大学生三下乡实践交流平台</p>
+        <p class="hero-eyebrow">大学生三下乡实践交流平台</p>
+        <p class="hero-pilot">校内试点 · 尚未完成 ICP/公安备案</p>
         <h1 class="hero-title">把走过的路，<br />变成后来人的地图</h1>
         <p v-if="whisper" class="hero-whisper">{{ whisper }}</p>
         <p class="hero-slogan">
@@ -288,8 +289,12 @@ const quickEntries = ref([
           以轻量化技术方案运行，把资源真正留给田野。
         </p>
         <p>
-          所有投稿内容经志愿者初审与事实核对后发布，我们承诺保护采访对象隐私、
+          社区动态与回帖先发后审：发布后立即公开，靠敏感词前置、人工抽检和举报下架兜底；
+          实践档案、队伍资料和乡约需求先审后发：审核通过后展示。我们承诺保护采访对象隐私、
           对未成年人内容做脱敏处理，内容如有差错将及时更正删除。
+        </p>
+        <p>
+          当前为校内试点版本，尚未完成 ICP 备案和公安联网备案，暂不面向校外公开推广。
         </p>
         <p>
           三下乡的参加形式各学院不同：有的由老师牵头建队、带队下乡，有的由学生自由组队。
@@ -385,6 +390,20 @@ const quickEntries = ref([
   height: 1px;
   flex: none;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.42), transparent);
+}
+
+.hero-pilot {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 10px;
+  padding: 4px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.16);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  animation: mx-fade-up 520ms var(--ease-decelerate) both;
 }
 
 .hero-title {

@@ -572,6 +572,7 @@ function resetMail() {
 
         <p class="privacy-note">
           <ShieldCheck :size="13" />
+          提交即表示你同意我们按<router-link to="/privacy">《隐私政策》</router-link>处理上述认证材料。
           证件照存放在私有空间，只有审核员能查看，通过后仅展示「已认证」标识。
         </p>
       </template>
@@ -749,6 +750,8 @@ input:focus, select:focus { outline: none; border-color: var(--c-red); }
   display: flex; align-items: center; gap: 5px; justify-content: center;
   color: var(--c-text-mute); font-size: 11.5px; margin: 12px 0 0; line-height: 1.5;
 }
+.privacy-note a { color: var(--c-text-mute); text-decoration: underline; text-underline-offset: 2px; }
+.privacy-note a:hover { color: var(--c-green); }
 
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

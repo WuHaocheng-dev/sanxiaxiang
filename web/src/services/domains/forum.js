@@ -6,8 +6,8 @@
  *  - 种子数据读 src/data/forum.json（内容 agent 维护，字段容错：缺 topic/pinned/featured 均给默认值）
  *  - 运行时产生的「新帖 / 回帖 / 浏览点赞收藏计数 / 通知」全部持久化到 localStorage，
  *    与种子层分离——内容 agent 更新 json 后页面仍能读到最新种子。
- *  - MVP 无账号体系：发帖 = 团队名称（必填）+ 可选联系方式，所有新帖一律 status=pending
- *    （先审后发，管理后台由另一模块 agent 读取 localStorage 待审队列）。
+ *  - 本地演示/远端模式：社区动态按「先发后审」立即发布，敏感词前置、举报下架与
+ *    每日额度兜底；实践档案仍走独立审核队列。
  */
 import { supabase, getData, remoteOrLocal, isRemoteMode } from '../internal.js'
 import { maskName } from '../../utils/privacy.js'
@@ -274,9 +274,9 @@ export default {
   },
 
   /**
-   * 发帖（MVP：无账号体系）。
+   * 发帖（远端登录制）。
    * payload = { title, content, topic, team(团队名称必填), contact(可选联系方式) }
-   * 所有新帖一律 status=pending（先审后发）；命中敏感词抛错由组件拦截。
+   * 社区动态按「先发后审」立即写 published；命中敏感词抛错由组件拦截。
    */
   async createForumPost(payload = {}) {
     const hit = this.containsSensitive(`${payload.title || ''} ${payload.content || ''}`)
