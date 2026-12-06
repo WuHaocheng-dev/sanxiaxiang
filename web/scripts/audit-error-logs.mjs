@@ -9,6 +9,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import { provisionAccount } from './_audit-account.mjs'
 
 /* 从 .env 读配置 */
 const envText = fs.readFileSync('.env', 'utf8')
@@ -28,19 +29,20 @@ const log = (ok, msg) => console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`)
 const note = (m) => console.log(`      · ${m}`)
 
 const EMAIL = `e${Date.now()}@sx-test.local`
-const PASS = 'Test123456'
 const sb = createClient(URL, ANON, { auth: { persistSession: false } })
 
-/* 1. 注册普通用户 */
-console.log('\n【1】注册普通用户')
-const { data: signUp, error: signUpErr } = await sb.auth.signUp({ email: EMAIL, password: PASS })
-if (signUpErr) { console.log('注册失败：', signUpErr.message); process.exit(1) }
-let userId = signUp.user?.id
-if (!userId) {
-  const { data: si, error: siErr } = await sb.auth.signInWithPassword({ email: EMAIL, password: PASS })
-  if (siErr) { console.log('登录失败：', siErr.message); process.exit(1) }
-  userId = si.user?.id
+/* 1. 建号并以普通用户登录（线上已关闭自助注册） */
+console.log('\n【1】准备普通用户')
+let PASS
+try {
+  PASS = await provisionAccount(EMAIL)
+} catch (e) {
+  console.log('建号失败：', e.message)
+  process.exit(1)
 }
+const { data: signed, error: signInErr } = await sb.auth.signInWithPassword({ email: EMAIL, password: PASS })
+if (signInErr) { console.log('登录失败：', signInErr.message); process.exit(1) }
+const userId = signed.user?.id
 note(`uid=${userId?.slice(0, 8)}…`)
 
 /* 2. 普通用户写入：应该成功 */

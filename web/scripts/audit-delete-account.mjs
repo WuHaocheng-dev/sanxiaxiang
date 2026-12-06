@@ -10,10 +10,10 @@
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { provisionAccount, signInUI } from './_audit-account.mjs'
 
 const BASE = process.argv[2] || 'http://127.0.0.1:5188'
 const EMAIL = `d${Date.now()}@sx-test.local`
-const PASS = 'Test123456'
 mkdirSync('shots', { recursive: true })
 
 const sql = (q) => {
@@ -38,33 +38,11 @@ page.on('pageerror', (e) => errs.push(String(e).split('\n')[0].slice(0, 140)))
 const log = (ok, msg) => console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`)
 const note = (m) => console.log(`      · ${m}`)
 
-async function solveCaptcha() {
-  const src = await page.locator('.cap-img').getAttribute('src')
-  const m = decodeURIComponent(src).match(/(\d+)\s*([+\u00d7])\s*(\d+)/)
-  if (!m) return null
-  return m[2] === '+' ? +m[1] + +m[3] : +m[1] * +m[3]
-}
-
-/* ---------- 1. 注册并发起一点互动，制造关联数据 ---------- */
-console.log('\n【1】注册测试账号')
-await page.goto(BASE + '/login', { waitUntil: 'domcontentloaded' })
-await page.waitForSelector('.seg-btn', { timeout: 20000 })
-await page.waitForTimeout(2000)
-await page.locator('.seg-btn:has-text("注册")').click()
-// 验证码只在这个 tab 下渲染，等它出现再取值，别用固定 sleep 赌
-await page.waitForSelector('.cap-img', { timeout: 15000 })
-await page.waitForTimeout(500)
-await page.locator('input[type="email"]').first().fill(EMAIL)
-await page.locator('input[placeholder*="密码"]').first().fill(PASS)
-await page.locator('.cap-input').fill(String(await solveCaptcha()))
-const btnState = await page.locator('.auth-btn').evaluate((el) => ({
-  text: el.textContent.trim(),
-  disabled: el.disabled
-}))
-note(`提交按钮：${btnState.text} / disabled=${btnState.disabled}`)
-await page.locator('.auth-btn').filter({ hasText: /注册并进入/ }).click()
-await page.waitForTimeout(6000)
-if (page.url().includes('/login')) {
+/* ---------- 1. 建号登录并发起一点互动，制造关联数据 ---------- */
+console.log('\n【1】准备测试账号并登录')
+const pass = await provisionAccount(EMAIL)
+const signedIn = await signInUI(page, BASE, EMAIL, pass)
+if (!signedIn) {
   const tip = await page.locator('.auth-err, .err-bar, .form-err').first().innerText().catch(() => '')
   note(`页面提示：${tip || '（无）'}`)
   await page.screenshot({ path: 'shots/dbg-register.png' })
@@ -76,8 +54,8 @@ const uid = (() => {
     .match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)
   return m ? m[0] : ''
 })()
-// 以「库里有没有这行」为准，不看 url：注册成功后页面可能停在原路由重渲染
-log(Boolean(uid), `注册成功（uid=${uid.slice(0, 8)}…）`)
+// 以「库里有没有这行」为准，不看 url：登录成功后页面可能停在原路由重渲染
+log(Boolean(uid), `账号可用（uid=${uid.slice(0, 8)}…）`)
 if (!uid) { console.log('拿不到 uid，后续无法断言，退出'); await browser.close(); process.exit(1) }
 
 console.log('\n【2】制造关联数据')

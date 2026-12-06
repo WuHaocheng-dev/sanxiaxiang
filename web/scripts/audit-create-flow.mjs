@@ -8,10 +8,10 @@
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { provisionAccount, signInUI } from './_audit-account.mjs'
 
 const BASE = process.argv[2] || 'http://127.0.0.1:5188'
 const EMAIL = `c${Date.now()}@sx-test.local`
-const PASS = 'Test123456'
 const STAMP = Date.now().toString().slice(-5)
 const TEAM = `果业助农调研团${STAMP}`
 const POST = `果农访谈一般安排在什么时段不打扰人${STAMP}`
@@ -31,23 +31,19 @@ const page = await ctx.newPage()
 const errs = []
 page.on('pageerror', (e) => errs.push(String(e).split('\n')[0].slice(0, 150)))
 
-/* 1. 注册 + 认证 */
-console.log('\n【1】注册并认证')
-await page.goto(BASE + '/login', { waitUntil: 'domcontentloaded' })
-await page.waitForTimeout(3600)
-await page.locator('.seg-btn:has-text("注册")').click()
-await page.waitForTimeout(600)
-await page.locator('input[type="email"]').first().fill(EMAIL)
-await page.locator('input[placeholder*="密码"]').first().fill(PASS)
-const src = await page.locator('.cap-img').getAttribute('src')
-const m = decodeURIComponent(src).match(/(\d+)\s*([+\u00d7])\s*(\d+)/)
-await page.locator('.cap-input').fill(String(m[2] === '+' ? +m[1] + +m[3] : +m[1] * +m[3]))
-await page.locator('.auth-btn').filter({ hasText: /注册并进入/ }).click()
-await page.waitForTimeout(4500)
+/* 1. 建号 + 登录 + 认证 */
+console.log('\n【1】准备账号并登录')
+const pass = await provisionAccount(EMAIL)
+const signedIn = await signInUI(page, BASE, EMAIL, pass)
 sql(`update public.profiles set nickname='果业小队队长', school='西北农林科技大学',
      verify_status='verified', verify_level='l2', verified_at=now()
      where id=(select id from auth.users where email='${EMAIL}');`)
-log(!page.url().includes('/login'), '注册成功')
+log(signedIn, '登录成功')
+if (!signedIn) {
+  note(await page.locator('.auth-err').first().textContent().catch(() => '无错误文案'))
+  await browser.close()
+  process.exit(1)
+}
 
 /* 2. 建队 */
 console.log('\n【2】建队')
@@ -62,16 +58,28 @@ log(!gate, '已认证账号没被拦截横幅挡住')
 
 await page.locator('input[placeholder*="静宁苹果产业调研团"]').fill(TEAM)
 await page.locator('input[placeholder*="内蒙古科技大学"]').fill('西北农林科技大学')
-await page.locator('input[placeholder*="平凉"]').fill('陇南市')
 await page.locator('input[placeholder*="微信号"]').fill('13800005678')
 
-// 省份下拉（有就选，没有就跳过）
+// 实践省份 / 城市：v1.9 起都改成联动下拉，旧的「平凉」文本框选择器已不存在。
+// 先按选项文字找到省份 select，紧随其后的就是实践城市 select。
+const selects = page.locator('select')
 const provIdx = await page.evaluate(() =>
   [...document.querySelectorAll('select')].findIndex((s) => [...s.options].some((o) => o.text === '陕西省'))
 )
 if (provIdx >= 0) {
-  await page.locator('select').nth(provIdx).selectOption({ label: '陕西省' })
-  note('省份选陕西省')
+  await selects.nth(provIdx).selectOption({ label: '陕西省' })
+  await page.waitForTimeout(900)
+  const cityIdx = provIdx + 1
+  const cityLabels = await selects.nth(cityIdx).evaluate((el) => [...el.options].map((o) => o.text.trim()))
+  const city = cityLabels.find((t) => t.includes('陇南'))
+  if (city) {
+    await selects.nth(cityIdx).selectOption({ label: city })
+    note(`实践地区：陕西省 / ${city}`)
+  } else {
+    note(`实践城市下拉无「陇南」（${cityLabels.slice(0, 5).join('/')}），选第一个可用项`)
+    const first = cityLabels.find((t) => t && t !== '请选择城市' && t !== '先选省份')
+    if (first) await selects.nth(cityIdx).selectOption({ label: first })
+  }
 } else note('没有省份下拉，跳过')
 
 const intro = await page.$('textarea')

@@ -8,9 +8,9 @@
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { provisionAccount, signInUI } from './_audit-account.mjs'
 
 const BASE = process.argv[2] || 'http://127.0.0.1:5188'
-const PASS = 'Test123456'
 const TA = `ma${Date.now()}@sx-test.local`
 const TB = `mb${Date.now()}@sx-test.local`
 const TEAM = `测试私信队${Date.now().toString().slice(-5)}`
@@ -25,22 +25,30 @@ const note = (m) => console.log(`      · ${m}`)
 
 const browser = await chromium.launch()
 
+/**
+ * 首条私信会先弹《文明交流公约》（2026-11 新增，全局只签一次）。
+ * 旧脚本只点发送就断言气泡，实际被公约闸拦住——这里补上签约动作。
+ */
+async function sendChat(page, text) {
+  await page.locator('.chat-input').fill(text)
+  await page.waitForTimeout(250)
+  await page.locator('.send').click()
+  const pact = page.locator('.pact-modal')
+  if (await pact.count()) {
+    note('首次发送：同意《文明交流公约》')
+    await pact.locator('input[type="checkbox"]').check()
+    await pact.getByRole('button', { name: '同意并发送' }).click()
+  }
+}
+
 async function makeUser(email, nick) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => note('PAGEERR ' + String(e).split('\n')[0].slice(0, 120)))
 
-  await page.goto(BASE + '/login', { waitUntil: 'domcontentloaded' })
-  await page.waitForTimeout(3600)
-  await page.locator('.seg-btn:has-text("注册")').click()
-  await page.waitForTimeout(600)
-  await page.locator('input[type="email"]').first().fill(email)
-  await page.locator('input[placeholder*="密码"]').first().fill(PASS)
-  const src = await page.locator('.cap-img').getAttribute('src')
-  const m = decodeURIComponent(src).match(/(\d+)\s*([+\u00d7])\s*(\d+)/)
-  await page.locator('.cap-input').fill(String(m[2] === '+' ? +m[1] + +m[3] : +m[1] * +m[3]))
-  await page.locator('.auth-btn').filter({ hasText: /注册并进入/ }).click()
-  await page.waitForTimeout(4500)
+  const password = await provisionAccount(email)
+  const ok = await signInUI(page, BASE, email, password)
+  if (!ok) throw new Error(`${email} 登录失败：${await page.locator('.auth-err').first().textContent().catch(() => '无错误文案')}`)
   sql(`update public.profiles set nickname='${nick}', school='西北农林科技大学',
        verify_status='verified', verify_level='l2', verified_at=now()
        where id=(select id from auth.users where email='${email}');`)
@@ -51,7 +59,7 @@ console.log('\n【1】准备两个账号')
 const A = await makeUser(TA, '发信方小张')
 const B = await makeUser(TB, '收信方队长')
 A.page.on('console', (m) => { if (/\[dm\]/.test(m.text())) note('A控制台 ' + m.text().slice(0, 160)) })
-log(true, '两个账号注册完成并置为已认证')
+log(true, '两个账号已建立会话并置为已认证')
 
 // B 建一支队伍（直接入库，建队表单另有用例覆盖）
 // 只认严格 uuid：宽泛的 [0-9a-f-]{36} 会匹配到 psql 表格的 ---------- 分隔线
@@ -100,9 +108,7 @@ const input = await A.page.$('.chat-input')
 if (!input) {
   log(false, '找不到消息输入框')
 } else {
-  await input.fill('您好，看到你们队伍在招师范生，我们这边有 4 个人，想问问还缺不缺人？')
-  await A.page.waitForTimeout(300)
-  await A.page.locator('.send').click()
+  await sendChat(A.page, '您好，看到你们队伍在招师范生，我们这边有 4 个人，想问问还缺不缺人？')
   await A.page.waitForTimeout(2500)
   const after = await A.page.textContent('.chat-body').catch(() => '')
   log(/还缺不缺人/.test(String(after)), 'A 的会话里出现了自己发的消息')
@@ -135,9 +141,7 @@ if (await threadBtn.count()) {
 }
 const bInput = await B.page.$('.chat-input')
 if (bInput) {
-  await bInput.fill('还缺 2 个，你们会做手工课吗？')
-  await B.page.waitForTimeout(200)
-  await B.page.locator('.send').click()
+  await sendChat(B.page, '还缺 2 个，你们会做手工课吗？')
   await B.page.waitForTimeout(20000)
   const bChat = await B.page.textContent('.chat-body').catch(() => '')
   log(/还缺 2 个/.test(String(bChat)), 'B 回复成功')

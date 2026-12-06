@@ -13,10 +13,10 @@
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { provisionAccount, signInUI } from './_audit-account.mjs'
 
 const BASE = process.argv[2] || process.env.AUDIT_BASE || 'http://127.0.0.1:5188'
 const EMAIL = `d${Date.now()}@sx-test.local`
-const PASS = 'Test123456'
 const TITLE = '暑期两周支教：需要 6 名能教语文数学的师范生'
 mkdirSync('shots', { recursive: true })
 
@@ -36,28 +36,16 @@ page.on('pageerror', (e) => errs.push(String(e).split('\n')[0].slice(0, 160)))
 const log = (ok, msg) => console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`)
 const note = (msg) => console.log(`      · ${msg}`)
 
-async function solveCaptcha() {
-  const src = await page.locator('.cap-img').getAttribute('src')
-  const svg = decodeURIComponent(src)
-  const m = svg.match(/(\d+)\s*([+\u00d7])\s*(\d+)/)
-  if (!m) return null
-  const a = +m[1], b = +m[3]
-  return m[2] === '+' ? a + b : a * b
+/* ---------------- 1. 建号并直接置为已认证 ---------------- */
+console.log('\n【1】准备测试账号并登录')
+const pass = await provisionAccount(EMAIL)
+const signedIn = await signInUI(page, BASE, EMAIL, pass)
+log(signedIn, `登录成功（落在 ${page.url().replace(BASE, '') || '/'}）`)
+if (!signedIn) {
+  note(await page.locator('.auth-err').first().textContent().catch(() => '无错误文案'))
+  await browser.close()
+  process.exit(1)
 }
-
-/* ---------------- 1. 注册并直接置为已认证 ---------------- */
-console.log('\n【1】注册测试账号')
-await page.goto(BASE + '/login', { waitUntil: 'domcontentloaded' })
-await page.waitForTimeout(3600)
-await page.locator('.seg-btn:has-text("注册")').click()
-await page.waitForTimeout(600)
-await page.locator('input[type="email"]').first().fill(EMAIL)
-await page.locator('input[placeholder*="密码"]').first().fill(PASS)
-const ans = await solveCaptcha()
-await page.locator('.cap-input').fill(String(ans))
-await page.locator('.auth-btn').filter({ hasText: /注册并进入/ }).click()
-await page.waitForTimeout(4500)
-log(!page.url().includes('/login'), `注册成功（落在 ${page.url().replace(BASE, '') || '/'}）`)
 
 // 发布需求要求 verified，这里直接把测试账号置为已认证（等同邮箱验证通过）
 sql(`update public.profiles set nickname='测试发布方', school='西北农林科技大学',

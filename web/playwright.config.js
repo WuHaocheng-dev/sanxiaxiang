@@ -23,7 +23,14 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        // 2026-12-03：指定系统 Chrome。playwright 自带 chromium 的下载 CDN
+        // 在国内经常拉不动（本机 ms-playwright 缓存里只有别的版本留下的
+        // 1248，与项目要求的版本对不上号），而系统 Chrome 一定在
+        // （update-source.spec.js 本来就依赖它跑 stable 频道）。
+        channel: 'chrome',
+      },
     },
   ],
   webServer: {

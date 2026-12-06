@@ -76,6 +76,24 @@ function solveCaptcha(src) {
 }
 
 /**
+ * Management API 偶发 `fetch failed`（11-12/11-15/11-16/11-22 都出现过）：
+ * 脱离浏览器单跑同一请求又全通，是 undici 在建连阶段超时，不是凭据失效。
+ * 只对这里用到的只读/幂等请求重试，写请求仍然只发一次，避免重复建号。
+ */
+async function retryFetch(url, opts, attempts = 3) {
+  let last
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fetch(url, { ...opts, signal: AbortSignal.timeout(20000) })
+    } catch (e) {
+      last = e
+      if (i < attempts - 1) await new Promise((r) => setTimeout(r, 700 * (i + 1)))
+    }
+  }
+  throw last
+}
+
+/**
  * 准备固定测试账号：不存在就建，存在就重设密码。
  * 走 Management API 取 service_role，再借站点同源反代 /sb 调 GoTrue Admin API
  * （国内直连 supabase.co 会被 SNI 阻断）。密码每次随机、不落盘、不复用。
@@ -87,8 +105,8 @@ async function ensureTestAccount() {
   const mgmt = (p) => `https://api.supabase.com/v1/projects/${ref}${p}`
   const mgmtHeaders = { Authorization: `Bearer ${pat}`, 'Content-Type': 'application/json' }
   try {
-    const kr = await fetch(mgmt('/api-keys?reveal=true'), {
-      headers: { Authorization: `Bearer ${pat}` }, signal: AbortSignal.timeout(20000)
+    const kr = await retryFetch(mgmt('/api-keys?reveal=true'), {
+      headers: { Authorization: `Bearer ${pat}` }
     })
     if (!kr.ok) return { error: `取 service_role 失败 HTTP ${kr.status}` }
     const keys = await kr.json()
@@ -96,8 +114,8 @@ async function ensureTestAccount() {
     if (!sr) return { error: '没找到 service_role key' }
     const adminHeaders = { apikey: sr, Authorization: `Bearer ${sr}`, 'Content-Type': 'application/json' }
 
-    const qr = await fetch(mgmt('/database/query'), {
-      method: 'POST', headers: mgmtHeaders, signal: AbortSignal.timeout(20000),
+    const qr = await retryFetch(mgmt('/database/query'), {
+      method: 'POST', headers: mgmtHeaders,
       body: JSON.stringify({ query: `select id from auth.users where email = '${BOT_EMAIL}' limit 1` })
     })
     if (!qr.ok) return { error: `查测试账号失败 HTTP ${qr.status}` }

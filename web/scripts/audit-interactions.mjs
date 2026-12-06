@@ -8,10 +8,10 @@
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { provisionAccount, signInUI } from './_audit-account.mjs'
 
 const BASE = process.argv[2] || 'http://127.0.0.1:5188'
 const EMAIL = `i${Date.now()}@sx-test.local`
-const PASS = 'Test123456'
 const POST_ID = 1
 mkdirSync('shots', { recursive: true })
 
@@ -39,25 +39,16 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('C:' + m.text().
 const log = (ok, msg) => console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`)
 const note = (m) => console.log(`      · ${m}`)
 
-async function solveCaptcha() {
-  const src = await page.locator('.cap-img').getAttribute('src')
-  const m = decodeURIComponent(src).match(/(\d+)\s*([+\u00d7])\s*(\d+)/)
-  if (!m) return null
-  return m[2] === '+' ? +m[1] + +m[3] : +m[1] * +m[3]
+/* 1. 建号 + 真实登录（线上已关闭自助注册） */
+console.log('\n【1】准备账号并登录')
+const pass = await provisionAccount(EMAIL)
+const signedIn = await signInUI(page, BASE, EMAIL, pass)
+log(signedIn, `登录成功（${page.url().replace(BASE, '') || '/'}）`)
+if (!signedIn) {
+  note(await page.locator('.auth-err').first().textContent().catch(() => '无错误文案'))
+  await browser.close()
+  process.exit(1)
 }
-
-/* 1. 注册 */
-console.log('\n【1】注册')
-await page.goto(BASE + '/login', { waitUntil: 'domcontentloaded' })
-await page.waitForTimeout(3600)
-await page.locator('.seg-btn:has-text("注册")').click()
-await page.waitForTimeout(600)
-await page.locator('input[type="email"]').first().fill(EMAIL)
-await page.locator('input[placeholder*="密码"]').first().fill(PASS)
-await page.locator('.cap-input').fill(String(await solveCaptcha()))
-await page.locator('.auth-btn').filter({ hasText: /注册并进入/ }).click()
-await page.waitForTimeout(4500)
-log(!page.url().includes('/login'), `注册成功（${page.url().replace(BASE, '')}）`)
 sql(`update public.profiles set nickname='互动测试', school='西北农林科技大学' where id=(select id from auth.users where email='${EMAIL}');`)
 
 /* 2. 打开发帖详情 */
