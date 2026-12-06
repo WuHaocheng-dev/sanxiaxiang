@@ -9,6 +9,7 @@ import RightRail from './components/ui/RightRail.vue'
 import SpotlightSearch from './components/ui/SpotlightSearch.vue'
 import UpdateCenter from './components/ui/UpdateCenter.vue'
 import ReleaseNotesDialog from './components/ui/ReleaseNotesDialog.vue'
+import PublicNotice from './components/ui/PublicNotice.vue'
 import { isDesktopApp, isAndroidApp } from './services/update.js'
 import WelcomeIntro from './components/ui/WelcomeIntro.vue'
 import { useAuthStore } from './stores/auth.js'
@@ -178,6 +179,11 @@ function onFabTap() {
 function goPublish(path) {
   pubOpen.value = false
   router.push(path)
+}
+
+// 页脚「平台说明」：重新打开开站告示，方便老用户随时核对
+function openNotice() {
+  window.dispatchEvent(new Event('sx:show-notice'))
 }
 
 // 网页/PWA 的更新检测信号（sx:sw-update）由 ReleaseNotesDialog 消费——
@@ -363,6 +369,9 @@ function goPublish(path) {
          桌面安装版 / 安卓包仍走 UpdateCenter 的原生更新通道。 -->
     <ReleaseNotesDialog />
 
+    <!-- 开站告示：公益属性 + 三下乡参加形式；首次自动弹，页脚可重看 -->
+    <PublicNotice />
+
     <!-- 桌面安装版 / 安卓包的更新中心（网页环境自动不显示） -->
     <UpdateCenter />
 
@@ -382,6 +391,8 @@ function goPublish(path) {
           <router-link to="/privacy">隐私政策</router-link>
           <i aria-hidden="true">·</i>
           <router-link to="/agreement">用户协议</router-link>
+          <i aria-hidden="true">·</i>
+          <button class="foot-linkbtn" type="button" @click="openNotice">平台说明</button>
           <i aria-hidden="true">·</i>
           <span>© 2026</span>
         </p>
@@ -584,6 +595,17 @@ function goPublish(path) {
 .foot-links i { font-style: normal; opacity: 0.5; }
 .foot-links a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--c-line); }
 .foot-links a:hover { color: var(--c-red); text-decoration-color: var(--c-red); }
+.foot-linkbtn {
+  padding: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--c-line);
+  cursor: pointer;
+}
+.foot-linkbtn:hover { color: var(--c-red); text-decoration-color: var(--c-red); }
 
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
