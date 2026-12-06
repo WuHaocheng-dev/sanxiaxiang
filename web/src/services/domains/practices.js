@@ -260,7 +260,7 @@ async function createPractice(payload = {}) {
     // 直接展开 payload 会导致 PostgREST「未知列」报错——须经 toRemoteRow 显式映射
     const { data: userData } = await supabase.auth.getUser()
     const uid = userData?.user?.id
-    if (!uid) throw new Error('请先登录再提交档案（邮箱魔法链接，无需注册）')
+    if (!uid) throw new Error('请先登录再提交档案（账号由管理员开通）')
     const row = toRemoteRow(payload, uid)
     // 离线队列重放幂等（同 forum.createForumPost）：合法 uuid 才带上，23505 冲突视为已入库
     if (isUuid(payload.idempotencyKey)) row.idempotency_key = payload.idempotencyKey

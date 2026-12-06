@@ -320,7 +320,7 @@ function onOfflineEvt() {
 async function submit() {
   error.value = ''
   if (!auth.isAuthed) {
-    error.value = '请先登录：输入邮箱即可，无需注册密码'
+    error.value = '请先登录：账号由管理员开通，用邮箱和密码登录'
     return
   }
   // v1.7.0：认证不再是发帖门票。真正的防线是「内容审核 + 举报 + 日限额」。
@@ -350,7 +350,7 @@ async function submit() {
     error.value = '演示模式暂不支持视频提交：视频需要联网账号发布（视频本身不落本地存储）'
     return
   }
-  const hit = api.containsSensitive(`${tm} ${t} ${c}`)
+  const hit = await api.containsSensitive(`${tm} ${t} ${c}`)
   if (hit) { error.value = `内容包含敏感词「${hit}」，请修改后再发布`; return }
 
   submitting.value = true

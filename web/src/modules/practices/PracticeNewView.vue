@@ -10,7 +10,7 @@ import { groupRegions } from './regions.js'
 const router = useRouter()
 const route = useRoute()
 
-// 画像字段（MVP：无需注册登录，必填仅「团队名称」，其余皆选填）
+// 画像字段（必填仅「团队名称」，其余皆选填；在线提交仍需登录态）
 const form = ref({
   title: '', school: '', teamName: '', theme: '',
   province: '', city: '', location: '', serviceTarget: '',
@@ -307,7 +307,7 @@ function goList() { router.push('/practices') }
         联网后将自动补提交。审核通过后才会公开展示（先审后发）。
       </p>
       <p v-else class="success-desc">
-        您的实践档案已提交，进入审核队列（先审后发），无需注册登录。
+        您的实践档案已提交，进入审核队列（先审后发）。
         审核通过后将公开展示——让每一次实践的经验，成为下一次实践的起点。
       </p>
       <button class="btn" @click="goList">返回档案列表</button>
@@ -316,7 +316,7 @@ function goList() { router.push('/practices') }
     <!-- 表单 -->
     <template v-else>
       <h1 class="title">新建实践档案</h1>
-      <p class="intro">无需注册登录，只需填写团队名称即可提交。把这次实践沉淀下来，是后来者最直接的起点。</p>
+      <p class="intro">登录后填写团队名称即可提交。把这次实践沉淀下来，是后来者最直接的起点。</p>
 
       <!-- 来源需求：让作者确认「这份档案是给谁做的」，也给出回到原需求的入口 -->
       <div v-if="fromDemand" class="from-demand">

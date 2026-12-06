@@ -284,7 +284,7 @@ export default {
     if (supabase) {
       const { data: userData } = await supabase.auth.getUser()
       const uid = userData?.user?.id
-      if (!uid) throw new Error('请先登录再发帖（邮箱魔法链接，无需注册）')
+      if (!uid) throw new Error('请先登录再发帖（账号由管理员开通）')
 
       // 发布即上线（v1.7.0）。
       // 旧实现一律写 pending 等人工审核，而全站只有 1 个管理员 ——
@@ -349,7 +349,7 @@ export default {
     if (supabase) {
       const { data: userData } = await supabase.auth.getUser()
       const uid = userData?.user?.id
-      if (!uid) throw new Error('请先登录再回帖（邮箱魔法链接，无需注册）')
+      if (!uid) throw new Error('请先登录再回帖（账号由管理员开通）')
       const content = String(reply.content || '').trim()
       if (!content) throw new Error('回复内容不能为空')
       const row = { post_id: postId, author_id: uid, content: content.slice(0, 5000) }
@@ -568,7 +568,7 @@ export default {
       // 改用 reports 表（reporter_id 为 not null 外键 → 必须登录；reason 长度 2-500）
       const { data: userData } = await supabase.auth.getUser()
       const uid = userData?.user?.id
-      if (!uid) throw new Error('请先登录后再举报（邮箱魔法链接，无需注册）')
+      if (!uid) throw new Error('请先登录后再举报（账号由管理员开通）')
       const { error } = await supabase.from('reports').insert({
         reporter_id: uid,
         target_type: 'post',
