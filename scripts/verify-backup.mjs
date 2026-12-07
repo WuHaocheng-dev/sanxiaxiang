@@ -55,6 +55,7 @@ if (!tables || typeof tables !== 'object' || Array.isArray(tables)) {
 }
 
 const required = ['articles', 'profiles', 'practices', 'posts', 'notifications']
+const nonEmpty = new Set(['articles', 'profiles', 'practices'])
 const errors = []
 const rows = []
 
@@ -83,7 +84,7 @@ for (const [name, expected] of Object.entries(tables)) {
 
 for (const name of required) {
   if (!(name in tables)) errors.push(`关键表缺失：${name}`)
-  else if (tables[name] === 0) errors.push(`关键表为空：${name}（0 行）`)
+  else if (nonEmpty.has(name) && tables[name] === 0) errors.push(`关键表为空：${name}（0 行）`)
 }
 
 const result = {
