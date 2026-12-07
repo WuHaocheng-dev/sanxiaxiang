@@ -15,6 +15,7 @@ import WelcomeIntro from './components/ui/WelcomeIntro.vue'
 import { useAuthStore } from './stores/auth.js'
 import { useNavStore } from './stores/nav.js'
 import api from './services/api.js'
+import { CONTACT_EMAIL, contactMailto } from './config/site.js'
 import bus from './utils/bus.js'
 import haptics from './utils/haptics.js'
 import {
@@ -455,7 +456,7 @@ function openNotice() {
           <i aria-hidden="true">·</i>
           <button class="foot-linkbtn" type="button" @click="openNotice">平台说明</button>
           <i aria-hidden="true">·</i>
-          <a href="mailto:3354819162@qq.com?subject=乡土青行联系与申诉">联系与申诉</a>
+          <a :href="contactMailto('乡土青行联系与申诉')">联系与申诉 · {{ CONTACT_EMAIL }}</a>
           <i aria-hidden="true">·</i>
           <span>© 2026</span>
         </p>

@@ -1,4 +1,5 @@
 <script setup>
+import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
 </script>
 
 <template>
@@ -54,7 +55,7 @@
       你可以随时在个人中心申请注销账号；注销后的数据处理方式见《隐私政策》。</p>
 
       <h2>九、联系我们</h2>
-      <p>联系、申诉、举报或申请账号：<a href="mailto:3354819162@qq.com?subject=乡土青行协议与账号事项">3354819162@qq.com</a>。</p>
+      <p>联系、申诉、举报或申请账号：<a :href="contactMailto('乡土青行协议与账号事项')">{{ CONTACT_EMAIL }}</a>。</p>
     </div>
   </div>
 </template>

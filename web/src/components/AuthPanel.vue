@@ -10,6 +10,7 @@ import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { Lock, UserRound, RotateCcw, Eye, EyeOff } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth.js'
 import { isRemoteMode } from '../services/internal.js'
+import { CONTACT_EMAIL, contactMailto } from '../config/site.js'
 import bus from '../utils/bus.js'
 
 const emit = defineEmits(['done'])
@@ -356,7 +357,8 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
       <!-- 邀请制说明：注册入口已隐藏，这里告诉没有账号的人该怎么办，
            免得他们反复试注册、以为是网站坏了 -->
       <p v-if="!SIGNUP_OPEN && mode === 'login'" class="auth-note invite-note">
-        本站不开放自助注册，账号由管理员开通。需要账号请直接联系发起人。
+        本站不开放自助注册，账号由管理员开通。需要账号请发邮件至
+        <a :href="contactMailto('乡土青行账号申请')">{{ CONTACT_EMAIL }}</a>。
       </p>
       <p v-else-if="mode === 'register'" class="auth-note">
         邮箱只当<b>账号名</b>：注册完直接进，<b>不用收邮件</b>；只有忘了密码才靠它找回。

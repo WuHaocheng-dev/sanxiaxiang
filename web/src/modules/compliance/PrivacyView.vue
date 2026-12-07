@@ -1,4 +1,5 @@
 <script setup>
+import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
 </script>
 
 <template>
@@ -167,7 +168,7 @@
       </p>
       <p>
         联系、投诉、申请账号或行使个人信息权利：
-        <a href="mailto:3354819162@qq.com?subject=乡土青行隐私与账号事项">3354819162@qq.com</a>。
+        <a :href="contactMailto('乡土青行隐私与账号事项')">{{ CONTACT_EMAIL }}</a>。
         我们不会通过任何方式向你索要费用，也不会要求你提供密码或验证码。
       </p>
     </div>
