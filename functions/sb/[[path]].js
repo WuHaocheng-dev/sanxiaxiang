@@ -1,5 +1,5 @@
 // functions/sb/[[path]].js
-// Supabase 同源反代：把 /sb/* 原样转发到 SUPABASE_URL/*。
+// Supabase 同源反代：把 /sb/* 转发到 SUPABASE_URL/*。
 //
 // 为什么需要它（2026-11-01）：
 //   国内多数网络对 *.supabase.co 做了 SNI 阻断 —— TCP 能连上，TLS 握手中途被 RST，
@@ -8,20 +8,51 @@
 //   顺带的好处：① 免跨域，CSP 不用再放行 supabase.co；② 登录态与站点同源，减少一次 preflight；
 //   ③ 以后换 Supabase 项目/区域，前端不用重新打包。
 //
-// 约定：
+// 安全边界（2026-12-07 收紧）：
 //   - 只做透传，不改业务语义；apikey / Authorization 头原样带给 Supabase。
-//   - 允许的路径前缀白名单，避免变成任意 URL 的开放代理。
-//   - 响应回写 CORS（ACAO=*），让 Capacitor / Electron 这类非同源壳子也能复用同一入口。
-//     （不带 cookie，靠 Authorization 头，所以 * 是安全的。）
-const ALLOW = ['auth/v1', 'rest/v1', 'storage/v1', 'realtime/v1', 'functions/v1']
+//   - 只代理 auth / rest / storage / realtime 四个前缀，并进一步限制子路径与方法；
+//     functions/v1 没有前端调用，直接不开放。
+//   - 浏览器跨域只允许同源 Origin，以及 SITE_ORIGINS（逗号分隔）里显式列出的域名。
+//     不再回写 ACAO=*；无 Origin 的服务端请求（脚本/CI）不涉及 CORS，照常放行。
+//   - 原生壳（Capacitor）若需要走这个反代，把它的精确 origin 加进 SITE_ORIGINS，
+//     Electron 桌面端默认直连 Supabase，不依赖此入口。
 
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, x-supabase-api-version, accept-profile, content-profile, prefer, range, x-upsert',
-  'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-  'access-control-expose-headers': 'content-range, x-supabase-api-version',
-  'access-control-max-age': '86400'
-}
+const ROUTES = [
+  {
+    prefix: 'auth/v1',
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    // 管理端接口只应由服务端调用，不允许从浏览器经反代触达
+    block: ['admin']
+  },
+  {
+    prefix: 'rest/v1',
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    // 运维/提权类 RPC 即使 ACL 配错，也不允许经公网反代调用
+    block: [
+      'rpc/archive_stale_rejected',
+      'rpc/purge_old_notifications',
+      'rpc/purge_rejected_archive',
+      'rpc/bump_views',
+      'rpc/create_school_email_code',
+      'rpc/record_ai_screen'
+    ]
+  },
+  {
+    prefix: 'storage/v1',
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    // 客户端只用到对象读写与图片渲染，不开放 bucket 管理
+    only: ['object', 'render']
+  },
+  {
+    prefix: 'realtime/v1',
+    methods: ['GET', 'OPTIONS']
+  }
+]
+
+const CORS_HEADERS =
+  'authorization, apikey, content-type, x-client-info, x-supabase-api-version, ' +
+  'accept-profile, content-profile, prefer, range, x-upsert, cache-control'
+const CORS_EXPOSE = 'content-range, x-supabase-api-version'
 
 /** 不转发给上游的请求头：CF 注入的连接级头 + 由 fetch 自己管理的头 */
 const DROP_REQ = [
@@ -32,27 +63,94 @@ const DROP_REQ = [
 /** 不能回写给浏览器的响应头：fetch 已解压，再带 content-encoding 会乱码 */
 const DROP_RES = ['content-encoding', 'content-length', 'transfer-encoding', 'connection']
 
-const json = (obj, status = 500) =>
-  new Response(JSON.stringify(obj), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS }
-  })
+function normalizeOrigin(value) {
+  try {
+    return new URL(String(value).trim()).origin
+  } catch {
+    return ''
+  }
+}
+
+function allowedOrigins(env) {
+  return String(env.SITE_ORIGINS || '')
+    .split(',')
+    .map(normalizeOrigin)
+    .filter(Boolean)
+}
+
+/** 同源，或 SITE_ORIGINS 显式白名单；无 Origin 的脚本/CI 请求不属于 CORS 范畴 */
+function originAllowed(env, requestUrl, origin) {
+  if (!origin) return true
+  return origin === requestUrl.origin || allowedOrigins(env).includes(origin)
+}
+
+function applyCors(headers, origin, methods) {
+  const vary = headers.get('vary') || ''
+  if (!/\borigin\b/i.test(vary)) headers.set('vary', vary ? `${vary}, Origin` : 'Origin')
+  if (origin) headers.set('access-control-allow-origin', origin)
+  if (methods) headers.set('access-control-allow-methods', methods)
+  headers.set('access-control-allow-headers', CORS_HEADERS)
+  headers.set('access-control-expose-headers', CORS_EXPOSE)
+  headers.set('access-control-max-age', '86400')
+}
+
+function json(obj, status, origin, extra = {}) {
+  const headers = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+  applyCors(headers, origin)
+  for (const [k, v] of Object.entries(extra)) headers.set(k, v)
+  return new Response(JSON.stringify(obj), { status, headers })
+}
+
+/** 匹配前缀，并检查子路径限制 / 禁用清单 */
+function matchRoute(clean) {
+  for (const route of ROUTES) {
+    if (clean !== route.prefix && !clean.startsWith(route.prefix + '/')) continue
+    const rest = clean.slice(route.prefix.length).replace(/^\/+/, '')
+
+    if (route.only && !route.only.some((p) => rest === p || rest.startsWith(p + '/'))) {
+      return { error: 404, message: `unsupported ${route.prefix} subpath` }
+    }
+    if (route.block && route.block.some((p) => rest === p || rest.startsWith(p + '/'))) {
+      return { error: 403, message: `${route.prefix} path is not proxied` }
+    }
+    return { route, rest }
+  }
+  return { error: 404, message: 'unsupported supabase path' }
+}
 
 export async function onRequest(context) {
   const { request, env, params } = context
+  const url = new URL(request.url)
+  const origin = request.headers.get('origin') || ''
 
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
-
-  const base = String(env.SUPABASE_URL || '').replace(/\/+$/, '')
-  if (!base) return json({ error: 'SUPABASE_URL 未配置' }, 500)
+  if (!originAllowed(env, url, origin)) {
+    return json({ error: 'origin not allowed' }, 403, '')
+  }
 
   const rest = Array.isArray(params.path) ? params.path.join('/') : (params.path || '')
   const clean = String(rest).replace(/^\/+/, '')
-  if (!ALLOW.some((p) => clean === p || clean.startsWith(p + '/'))) {
-    return json({ error: 'unsupported supabase path', path: clean }, 404)
+  const matched = matchRoute(clean)
+
+  if (request.method === 'OPTIONS') {
+    if (matched.error) return json({ error: matched.message }, matched.error, origin)
+    if (!matched.route.methods.includes('OPTIONS')) {
+      return json({ error: 'method not allowed' }, 405, origin, { allow: matched.route.methods.join(', ') })
+    }
+    const headers = new Headers()
+    applyCors(headers, origin, matched.route.methods.join(', '))
+    const requested = request.headers.get('access-control-request-headers')
+    if (requested) headers.set('access-control-allow-headers', requested)
+    return new Response(null, { status: 204, headers })
   }
 
-  const url = new URL(request.url)
+  if (matched.error) return json({ error: matched.message, path: clean }, matched.error, origin)
+  if (!matched.route.methods.includes(request.method)) {
+    return json({ error: 'method not allowed' }, 405, origin, { allow: matched.route.methods.join(', ') })
+  }
+
+  const base = String(env.SUPABASE_URL || '').replace(/\/+$/, '')
+  if (!base) return json({ error: 'SUPABASE_URL 未配置' }, 500, origin)
+
   const target = `${base}/${clean}${url.search}`
 
   const headers = new Headers(request.headers)
@@ -79,12 +177,12 @@ export async function onRequest(context) {
   try {
     res = await fetch(target, init)
   } catch (e) {
-    return json({ error: 'upstream unreachable', detail: String(e?.message || e) }, 502)
+    return json({ error: 'upstream unreachable', detail: String(e?.message || e) }, 502, origin)
   }
 
   const out = new Headers(res.headers)
   DROP_RES.forEach((h) => out.delete(h))
-  Object.entries(CORS).forEach(([k, v]) => out.set(k, v))
+  applyCors(out, origin, matched.route.methods.join(', '))
 
   // 存储对象的安全兜底：反代让 Supabase Storage 文件变成了「本站同源内容」。
   // 如果放任 text/html、SVG、JS 直接打开，任何能上传的账号都能在站点 origin 下拿到执行上下文
