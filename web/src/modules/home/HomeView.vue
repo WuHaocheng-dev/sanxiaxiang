@@ -183,6 +183,20 @@ const quickEntries = ref([
       </div>
     </section>
 
+    <!-- 校内试点提示：试运行阶段最需要说清的三件事——服务范围、账号边界、内容边界。
+         放在 Hero 之后第一屏内，不用弹窗，避免吓人；一段话能扫完。 -->
+    <section class="container pilot" aria-labelledby="pilot-title">
+      <span class="pilot-badge">校内试点</span>
+      <div class="pilot-main">
+        <h2 id="pilot-title">平台正在试运行，仅面向本校及合作院校师生开放</h2>
+        <ul class="pilot-points">
+          <li><b>服务范围</b>本校及合作院校师生；账号由发起人邀请开通，仅限本人使用。</li>
+          <li><b>账号边界</b>建队、发需求需完成校园认证；认证材料只用于身份核验，不会公开展示。</li>
+          <li><b>内容边界</b>发布采用先发后审 + 敏感词前置 + 举报下架；请勿发布他人隐私、未授权肖像或虚假招募，违规内容会下架并留痕。</li>
+        </ul>
+      </div>
+    </section>
+
     <!-- 你附近正在发生：地理定位推荐（隐私优先，位置不出设备）；
          放在统计条之后：stats-bar 有 -32px 负边距贴着 Hero，插在前面会被压住 -->
     <section class="container section">
@@ -404,6 +418,54 @@ const quickEntries = ref([
   font-size: 11.5px;
   letter-spacing: 0.02em;
   animation: mx-fade-up 520ms var(--ease-decelerate) both;
+}
+
+/* 校内试点提示：首屏之后的第一块信息，用浅红边框而不是大红色块，醒目但不报警 */
+.pilot {
+  display: flex;
+  gap: 14px;
+  margin-top: 28px;
+  padding: 18px 20px;
+  border: 1px solid rgba(200, 16, 46, 0.22);
+  border-radius: var(--radius, 14px);
+  background: linear-gradient(180deg, var(--c-red-soft), var(--c-card));
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.03));
+}
+.pilot-badge {
+  flex: none;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--c-red);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.pilot-main { min-width: 0; }
+.pilot-main h2 {
+  margin: 0 0 7px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-1);
+  letter-spacing: 0;
+}
+.pilot-points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+}
+.pilot-points li {
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.pilot-points b {
+  margin-right: 8px;
+  color: var(--ink-1);
+  font-weight: 600;
 }
 
 .hero-title {
@@ -678,5 +740,9 @@ const quickEntries = ref([
 .org-body b { font-size: 14.5px; color: var(--c-text); }
 .org-body span { font-size: 12.5px; color: var(--c-text-soft); line-height: 1.5; }
 @media (max-width: 640px) { .org-banner { flex-direction: column; } }
+@media (max-width: 640px) {
+  .pilot { flex-direction: column; gap: 9px; padding: 16px; }
+  .pilot-badge { align-self: flex-start; }
+}
 
 </style>

@@ -12,6 +12,13 @@ test.describe('三下乡平台冒烟', () => {
     // 校内试点定位：不再使用「全国平台」表述
     await expect(page.locator('.hero-eyebrow')).toContainText('大学生三下乡实践交流平台')
     await expect(page.locator('.hero-title')).toContainText('把走过的路，变成后来人的地图')
+    // 校内试点提示：首屏之后必须能一眼看到，且服务/账号/内容边界写清楚
+    const pilot = page.locator('.pilot')
+    await expect(pilot).toBeVisible()
+    await expect(pilot).toContainText('校内试点')
+    await expect(pilot).toContainText('本校及合作院校师生')
+    await expect(pilot).toContainText('账号由发起人邀请开通')
+    await expect(pilot).toContainText('先发后审')
     // 主 CTA 跳到建队页
     await expect(page.locator('.hero-actions .hero-cta')).toContainText('创建队伍')
     await expect(page.locator('.hero-actions .hero-cta')).toHaveAttribute('href', '/teams/new')
