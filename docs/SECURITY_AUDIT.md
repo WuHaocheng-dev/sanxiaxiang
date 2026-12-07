@@ -76,6 +76,35 @@
 
 - **P1** `practices` 双轨字段：`province_code/duration_hours/member_count` 与 `region_code/duration/headcount` 并存，两套列写入展示迟早打架，建议二选一并出迁移。
 - **P2** `posts` 列授权含 `review_note`（§20.5），游客可读审核备注；因"我的投稿"需展示驳回理由，作者可见是需求，做到"仅作者可见"需按行判断列权限（security definer 读通道），MVP 可接受。
+
+---
+
+## 六、SECURITY DEFINER 审计（2026-12-07）
+
+> 范围：`supabase/*.sql` 中所有 `security definer` 函数，以及 `web/src`、`functions/api`、`.github/workflows` 的实际调用方。
+> 结论：**未发现低权限用户可借 SECURITY DEFINER 越权改数据的新路径**；本轮只收紧了两个卫生问题。
+
+| 函数 | 调用方 | 权限边界 | 审计结论 |
+|---|---|---|---|
+| `is_verified(uid)` / `is_reviewer(uid)` / `is_moderator(uid)` | RLS 策略、`verify_*`、`review_decide`、`profiles_guard_verify` | anon/authenticated 可执行；函数内只看 `auth.uid()` | 🟡 原实现接受任意 uid，可探测他人认证/角色。本轮改为**只认当前用户**，传他人 uid 返回 false |
+| `can_write(kind)` / `post_quota_left()` | posts/teams/demands 的 INSERT RLS | 只给 authenticated；`auth.uid()` 为空即 false | ✅ 只读判定，写库仍由 RLS 兜底 |
+| `get_review_queue()` / `review_decide(...)` | `profile.js` 审核台 | 只给 authenticated；函数内自查 moderator/admin；`review_decide` 是唯一发布入口 | ✅ 越权调用会抛 `forbidden` |
+| `demand_verify(...)` / `verify_review(...)` / `verify_queue(...)` / `verify_revoke(...)` | 审核台、认证审核页 | 只给 authenticated；函数内自查 reviewer/admin；撤销仅 admin | ✅ 未发现绕过路径；本轮显式收回 anon |
+| `verify_submit(...)` / `verify_my_status()` / `verify_set_real_name(...)` | `verify.js` | 只给 authenticated；写自己，材料路径必须在自己 uid 下 | ✅ 无目标用户参数，不能代他人提交 |
+| `get_user_public_card(uid)` | `contact.js` 用户卡片 | anon + authenticated；只返回打码真名，微信/QQ 仅在 `contact_public` 或本人时返回 | ✅ 公开信息范围可控 |
+| `get_my_contacts()` / `export_my_data()` / `delete_my_account()` | `auth.js`、`profile.js` | 只给 authenticated；全部以 `auth.uid()` 为唯一目标 | ✅ 不接受他人 uid |
+| `send_dm(peer, body)` | 私信页 | 只给 authenticated；发送者固定为 `auth.uid()` | ✅ 不能冒名发私信；本轮显式收回 anon |
+| `team_join` / `team_review_join` / `team_set_member_role` / `team_transfer_leader` / `team_remove_member` / `team_leave` / `team_disband` / `team_update_info` | `teams.js` | 只给 authenticated；内部校验队长/副队长/成员身份 | ✅ 普通成员不能改他人角色或解散队伍 |
+| `create_school_email_code(user_id, email)` | `functions/api/school-email.js`（service_role） | 仅 service_role；明文验证码只回服务端 | ✅ 前端无法调用 |
+| `confirm_school_email_code(email, code)` / `my_school_email()` | `schoolEmail.js` | 只给 authenticated；验证码按 `auth.uid()+code` 哈希校验 | ✅ 不能替他人认证 |
+| `search_published(q, lim)` | `search.js` | anon + authenticated；只查 `status='published'`，limit ≤ 50 | ✅ 不泄露待审内容 |
+| `bump_views` / `archive_stale_rejected` / `purge_old_notifications` / `purge_rejected_archive` / `record_ai_screen` | `view-post.js`、`.github/workflows/retention.yml`、AI Worker | 仅 service_role（2026-11-05 与 2026-12-07 迁移） | ✅ anon/authenticated 不可执行 |
+| 触发器函数（`handle_new_user`、`profiles_guard_*`、`teams_add_creator_as_leader`、`create_team_intake_token`、`filter_bad_words`、`audit_append_only`、通知/计数触发器） | 数据库触发器 | 返回 `trigger`，不能作为 RPC 直接调用 | ✅ 无公开调用面 |
+
+**本轮处置**：新增 [`migrate_20261207_security_definer_acl.sql`](../supabase/migrate_20261207_security_definer_acl.sql)，把三个判定函数改为只认当前用户，并显式收回 `can_write` / `post_quota_left` / `demand_verify` / `send_dm` / `export_my_data` / `verify_my_status` / `verify_set_real_name` / `mask_real_name` 的 anon 执行权。
+
+**仍需人工确认**：迁移需要在 Supabase SQL Editor 执行后才在线上生效；执行后可用文末自检查询核对 ACL。
+
 - **P2** admin JWT 12h 内无法吊销（admin-logout 不失效令牌），正式运营前考虑 KV 黑名单或缩短有效期。
 - **P1** 通知触发器已能产生数据，但**前端尚无通知中心 UI**（profile 模块），下一批排期。
 
