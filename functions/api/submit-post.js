@@ -3,7 +3,7 @@
 // 职责：Origin 精确校验 → IP 限流 → JWT 身份解析（不信 body.author_id）
 //       → 写入门票 can_write('content') → 24h 配额 post_quota_left()
 //       → 敏感词过滤 → 用「用户自己的 JWT」写库，让 RLS 做最终裁决。
-// 部署：SUPABASE_URL / SUPABASE_ANON_KEY（公开前端 key）/ SUPABASE_SERVICE_ROLE_KEY（仅用于兜底与用户校验）
+// 部署：SUPABASE_URL / SUPABASE_ANON_KEY（公开前端 key）。本函数不需要 service_role。
 // 绑定：Cloudflare Pages 项目 → Settings → Functions → 自动识别 functions/ 目录。
 
 const DEFAULT_BLOCK = ['赌博', '色情', '违禁药', '法轮功'];
@@ -25,7 +25,7 @@ export async function onRequest(context) {
   // 2. 仅接受 POST
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
 
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
     return json({ error: 'not-configured' }, 503);
   }
 
@@ -45,7 +45,7 @@ export async function onRequest(context) {
   let authorId = null;
   const authHeader = request.headers.get('authorization') || '';
   const userToken = authHeader.replace(/^Bearer\s+/i, '').trim();
-  const projectKey = env.SUPABASE_ANON_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+  const projectKey = env.SUPABASE_ANON_KEY;
   if (userToken) {
     const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
       headers: { apikey: projectKey, Authorization: `Bearer ${userToken}` }
@@ -74,7 +74,7 @@ export async function onRequest(context) {
   if (!['article', 'gallery', 'forum', 'resource'].includes(category)) return json({ error: 'category 非法' }, 400);
   if (theme && !['支教', '调研', '助农', '红色寻访', '其他'].includes(theme)) return json({ error: 'theme 非法' }, 400);
 
-  // 6. 写入门票 + 每日配额：直接调用数据库权威函数，避免 service_role 绕过 RLS
+  // 6. 写入门票 + 每日配额：调用数据库权威函数，避免服务端直写绕过 RLS
   const gate = await rpc(env, projectKey, userToken, 'can_write', { p_kind: 'content' });
   if (!gate.ok) return json({ error: '写权限校验暂不可用', code: 'gate_unavailable' }, 503);
   if (gate.data !== true) {
