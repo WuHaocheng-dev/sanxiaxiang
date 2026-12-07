@@ -328,14 +328,14 @@ Supabase 免费层**没有自动每日备份**。首批手动录入的实践档�
 
 ### 11.1 GitHub Actions 每周备份
 
-仓库已附 `.github/workflows/backup.yml`：每周日 19:00 UTC（北京时间周一凌晨 3:00）自动 `pg_dump`，上传为 GitHub artifact，保留 14 天。
+仓库已附 `.github/workflows/backup.yml`：每周日 19:00 UTC（北京时间周一凌晨 3:00）通过 Management API 导出全表 JSON，跑完先用 `scripts/verify-backup.mjs` 校验，再把最新一份上传为 GitHub artifact，保留 30 天。导出含用户邮箱与投稿正文，只上传为 artifact，不要推到公开 Release。
 
 **配置步骤**：
 
 1. GitHub 仓库 → Settings → Secrets and variables → Actions → New repository secret。
-2. 添加 `SUPABASE_DB_URL`：从 Supabase Dashboard → Settings → Database → Connection string 复制（形如 `postgresql://postgres.xxxx:密码@aws-0-xxx.pooler.supabase.com:5432/postgres`）。
-3. 首次手动跑一次：Actions 页 → Weekly Supabase Backup → Run workflow。
-4. 跑完后在 Artifacts 下载 `supabase-backup-<run_id>.zip` 验证。
+2. 添加 `SUPABASE_ACCESS_TOKEN`（`sbp_` 开头的个人令牌）和 `SUPABASE_PROJECT_REF`（项目 ref）。
+3. 首次手动跑一次：Actions 页 → Supabase 备份 → Run workflow。
+4. 跑完后在 Artifacts 下载 `supabase-backup-<run_id>.zip`；本地也可用 `node scripts/verify-backup.mjs backups/db-...` 复查 manifest 行数。
 
 ### 11.2 本地手动备份脚本
 
