@@ -315,6 +315,21 @@ async function main() {
   const asciiOf = new Map(installerFiles.map((n) => [n, asciiInstallerName(n, VERSION)]))
   for (const [from, ascii] of asciiOf) ok(`安装包 ${from} → ${DL_PATH}/${ascii}（回源 GitHub Releases）`)
 
+  // 下载页的日期/体积在装配阶段直接写死，不再依赖已删除的 /update 清单
+  const pagePath = path.join(STAGE, 'download.html')
+  if (fss.existsSync(pagePath)) {
+    const mb = (n) => `${(n / 1048576).toFixed(1)} MB`
+    const day = new Date()
+    const dateText = `${day.getFullYear()} 年 ${day.getMonth() + 1} 月 ${day.getDate()} 日`
+    let page = await fs.readFile(pagePath, 'utf8')
+    page = page.replace(/(<span data-date>)[^<]*(<\/span>)/g, `$1${dateText}$2`)
+    const setup = installerFiles.find((n) => /Setup/i.test(n))
+    const apk = installerFiles.find((n) => /\.apk$/i.test(n))
+    if (setup) page = page.replace(/(<b data-size="setup">)[^<]*(<\/b>)/g, `$1${mb(fss.statSync(path.join(INSTALLERS, setup)).size)}$2`)
+    if (apk) page = page.replace(/(<b data-size="apk">)[^<]*(<\/b>)/g, `$1${mb(fss.statSync(path.join(INSTALLERS, apk)).size)}$2`)
+    await fs.writeFile(pagePath, page, 'utf8')
+  }
+
   /* 5. 发布 */
   step(5, DRY ? '即将执行的命令（dry-run 不执行）' : '发布 Pages')
   if (DRY) {
