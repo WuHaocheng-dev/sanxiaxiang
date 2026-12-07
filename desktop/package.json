@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "sanxiaxiang-desktop",
   "version": "1.18.0",
   "description": "乡土青行（萤火）三下乡全国大学生实践交流平台 Windows 桌面版",
@@ -12,11 +12,7 @@
     "dist": "node scripts/dist.js",
     "dist:fast": "node scripts/sync-web.js && electron-builder --dir",
     "bump": "node scripts/bump.js",
-    "publish:channel": "node scripts/publish.js",
-    "verify:release": "node scripts/verify-release.js",
-    "channel:serve": "node scripts/serve-channel.js",
     "clean": "node -e \"require('fs').rmSync('dist-win',{recursive:true,force:true})\"",
-    "verify:feed": "node scripts/verify-feed.js",
     "icons": "node ../web/scripts/make-app-icons.mjs"
   },
   "devDependencies": {
@@ -34,13 +30,11 @@
     "files": [
       "main.js",
       "preload.js",
-      "update.config.json",
       "dist/**/*",
       "!dist/**/*.map"
     ],
     "win": {
       "icon": "build/icon.ico",
-      "verifyUpdateCodeSignature": false,
       "target": [
         {
           "target": "nsis",
@@ -81,16 +75,6 @@
     },
     "portable": {
       "artifactName": "三下乡交流平台-便携版-${version}.exe"
-    },
-    "publish": [
-      {
-        "provider": "generic",
-        "url": "https://updates.invalid/stable",
-        "channel": "stable"
-      }
-    ]
-  },
-  "dependencies": {
-    "electron-updater": "^6.8.11"
+    }
   }
 }

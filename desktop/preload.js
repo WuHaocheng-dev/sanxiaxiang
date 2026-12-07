@@ -1,24 +1,21 @@
-const { contextBridge, ipcRenderer } = require('electron')
+const { contextBridge } = require('electron')
 
 /**
- * 渲染进程与主进程之间唯一的通道。
- * 只暴露「更新」相关的四个动作 + 一个状态订阅，其余一律不开放。
- * 渲染层拿到的是 Promise 与只读事件，无法触达 fs / child_process / Node 环境。
+ * 桌面端只是加载线上页面的外壳：这里只暴露运行环境标记。
+ * 不提供任何更新检查 / 下载 / 安装 IPC，避免请求已下线的更新源。
  */
 contextBridge.exposeInMainWorld('sxDesktop', {
   platform: process.platform,
-  getEnv: () => ipcRenderer.invoke('update:env'),
-
-  check: () => ipcRenderer.invoke('update:check'),
-  download: () => ipcRenderer.invoke('update:download'),
-  install: () => ipcRenderer.invoke('update:install'),
-  dismiss: (version) => ipcRenderer.invoke('update:dismiss', version),
-  openDownloadPage: () => ipcRenderer.invoke('update:open-download'),
-
-  /** 订阅状态变化，返回取消订阅函数 */
-  onState: (cb) => {
-    const handler = (_e, state) => cb(state)
-    ipcRenderer.on('update:state', handler)
-    return () => ipcRenderer.removeListener('update:state', handler)
-  }
+  shell: true,
+  // 兼容网页端 UpdateCenter 的环境判断：明确返回“不支持应用内更新”。
+  getEnv: async () => ({
+    version: null,
+    packaged: true,
+    state: {
+      status: 'unsupported',
+      currentVersion: null,
+      message: '桌面端不提供应用内更新，请下载新安装包覆盖安装。'
+    }
+  }),
+  onState: () => () => {}
 })

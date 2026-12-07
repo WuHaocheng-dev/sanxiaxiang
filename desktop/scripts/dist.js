@@ -54,8 +54,8 @@ function pickOutDir() {
 /**
  * 清理历史打包输出。
  * pickOutDir 在 dist-win 被句柄占用时会退到 dist-win-{MMDD-HHMM}，每次 450MB 以上；
- * 以前没人清，实测堆了 4 份共 1.8GB —— 不只是占磁盘，publish.js 按目录名挑产物时
- * 还可能选中上一版。策略：同一类目录只留最新一份，其余删掉；删不掉的跳过并提示。
+ * 以前没人清，实测堆了 4 份共 1.8GB。策略：同一类目录只留最新一份，其余删掉；
+ * 删不掉的跳过并提示。
  */
 function pruneOldBuilds() {
   let entries
@@ -152,9 +152,7 @@ function deliver() {
 run('① 构建并同步前端资源', process.execPath, ['scripts/sync-web.js'])
 run('② 打包 Windows 安装包', 'npx', ['electron-builder', `--config.directories.output=${OUT}`])
 deliver()
-run('③ 生成更新清单', process.execPath, ['scripts/publish.js'])
 
 console.log('\n[dist] ✅ 完成')
 console.log(`        安装包目录：${OUT}`)
 console.log(`        交付目录：  ${DELIVERABLES}`)
-console.log(`        更新清单：  release-channel/<channel>/  ← 上传到静态托管即可推送更新`)
