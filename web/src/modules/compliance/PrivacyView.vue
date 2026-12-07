@@ -5,7 +5,7 @@ import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
 <template>
   <div class="container page">
     <h1>隐私政策</h1>
-    <p class="updated">更新日期：2026 年 12 月 6 日 · 生效日期：2026 年 12 月 6 日</p>
+    <p class="updated">更新日期：2026 年 12 月 7 日 · 生效日期：2026 年 12 月 7 日</p>
 
     <div class="card doc">
       <p class="lead">
@@ -82,49 +82,55 @@ import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
 
       <h2>四、敏感个人信息</h2>
       <p>
-        真实姓名、学号、学生证/校园卡照片、学校邮箱、联系方式以及精确位置（如你授权）属于敏感个人信息。
+        真实姓名、学号、学生证/校园卡照片、学校邮箱、联系方式属于敏感个人信息。
+        定位只在你的设备内换算为省市范围，不上传或保存精确坐标。
         我们只在身份认证、需求核实和安全保障所必需的范围内处理，并采取私有存储、访问权限隔离和审核留痕等措施。
         不提供这些材料不会影响你浏览公开内容，但可能无法使用发帖、建队、乡约对接或“已认证”标识等功能。
       </p>
 
       <h2>五、第三方服务与跨境处理</h2>
-      <p>平台使用以下第三方服务完成托管、数据库、存储和邮件发送。它们可能位于中国境外，因而可能构成个人信息跨境处理：</p>
+      <p>平台使用以下第三方服务完成托管、数据库、存储和邮件发送。下表按实际数据流列出接收方、用途、涉及的信息、主要存储地与跨境情况；其中存储在中国境外的服务商属于个人信息跨境处理：</p>
       <p class="table-hint">移动端可左右滑动表格，查看完整列。</p>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>接收方</th><th>用途</th><th>涉及的信息</th><th>主要存储地</th></tr>
+            <tr><th>接收方</th><th>用途</th><th>涉及的信息</th><th>主要存储地</th><th>跨境情况</th></tr>
           </thead>
           <tbody>
             <tr>
               <td>Supabase</td>
               <td>账号认证、数据库、对象存储</td>
-              <td>邮箱、密码哈希、资料、发布内容、认证材料、私信</td>
-              <td>法国（eu-west-3）</td>
+              <td>邮箱、密码哈希、公开资料、发布内容、认证材料（真实姓名/学号/学生证照片/学校邮箱/联系方式）、私信</td>
+              <td>新加坡</td>
+              <td>是（新加坡）</td>
             </tr>
             <tr>
               <td>Cloudflare</td>
               <td>Pages 托管、CDN、Functions、限流与日志</td>
               <td>IP、请求头、访问路径、时间、错误日志</td>
-              <td>全球边缘节点（可能出境）</td>
+              <td>全球边缘节点</td>
+              <td>是（按请求就近处理）</td>
             </tr>
             <tr>
               <td>Brevo</td>
               <td>发送学校邮箱验证码</td>
               <td>学校邮箱、验证码、发件人名称</td>
               <td>欧盟</td>
+              <td>是（欧盟）</td>
             </tr>
             <tr>
               <td>GitHub Releases</td>
               <td>提供桌面端/安卓安装包下载</td>
               <td>不收集平台账号信息；下载请求由 GitHub 按其政策处理</td>
               <td>美国</td>
+              <td>是（美国）</td>
             </tr>
             <tr>
               <td>微信 / 腾讯</td>
               <td>仅在启用小程序扫码登录时使用</td>
               <td>微信 openid、一次性登录票据</td>
               <td>中国境内</td>
+              <td>否（境内）</td>
             </tr>
           </tbody>
         </table>
@@ -187,7 +193,7 @@ import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
 .doc code { font-size: 12.5px; background: var(--c-fill); padding: 1px 4px; border-radius: 4px; }
 .table-hint { font-size: 12px; color: var(--c-text-soft); margin: 0 0 4px; }
 .table-wrap { overflow-x: auto; margin: 10px 0 12px; }
-.table-wrap table { width: 100%; border-collapse: collapse; min-width: 620px; font-size: 13px; }
+.table-wrap table { width: 100%; border-collapse: collapse; min-width: 760px; font-size: 13px; }
 .table-wrap th, .table-wrap td { border: 1px solid var(--c-line); padding: 8px 10px; text-align: left; vertical-align: top; line-height: 1.6; }
 .table-wrap th { background: var(--c-fill); color: var(--c-text); font-weight: 600; }
 .table-wrap td { color: var(--c-text-soft); }
