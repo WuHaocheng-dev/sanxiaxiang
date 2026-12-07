@@ -29,26 +29,14 @@ console.log('\n\x1b[1m线上全量校验\x1b[0m\n')
 const home = await get('/')
 console.log(`  首页            ${home.status === 200 ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'} ${home.status}  (${home.tries} 次)`)
 
-// 2. 更新清单
-const feed = await get('/update/stable/latest.json')
-let m = null
-if (feed.buf) {
-  try { m = JSON.parse(feed.buf.toString('utf8')) } catch {}
-}
-console.log(`  更新清单        ${m ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'} ${feed.status}  版本 ${m?.version || '?'} / versionCode ${m?.versionCode || '?'} / 说明 ${m?.notes?.length || 0} 条`)
+// 2. 下载页（桌面端已不自动更新，不再请求 /update 清单）
+const download = await get('/download')
+console.log(`  下载页          ${download.status === 200 ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'} ${download.status}  (${download.tries} 次)`)
 
-// 3. 安装包
-const targets = [
-  ...Object.values(m?.platforms || {}).map((p) => p.file),
-  `Sanxiaxiang-Portable-${m?.version || '1.18.0'}.exe`
-]
-for (const f of [...new Set(targets)]) {
-  const r = await get(`/dl/${f}`)
-  const exp = Object.values(m?.platforms || {}).find((p) => p.file === f)
-  let sizeOk = null
-  if (r.buf && exp) sizeOk = r.buf.length === exp.size
-  const mark = r.status === 200 && (sizeOk === null || sizeOk) ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'
-  const size = r.buf ? `${(r.buf.length / 1048576).toFixed(1)} MB` : '-'
-  console.log(`  ${f.padEnd(34)} ${mark} ${r.status}  ${size}${sizeOk === false ? '  ← 与清单不符！' : ''}`)
-}
+// 3. /sb 反代健康检查：无 apikey 返回 401 属正常
+const sb = await get('/sb/auth/v1/health')
+const sbOk = sb.status === 401 || sb.status === 200
+console.log(`  /sb 反代        ${sbOk ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'} ${sb.status}`)
+
+// 安装包逐个校验由 deploy-cf.mjs 在发布时完成（它知道中文名 → ASCII 名的映射）
 console.log('')

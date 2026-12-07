@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cloudflare 一键发布：Pages（网页 + 更新清单） / GitHub Releases（安装包） / Functions（同源代理）
+ * Cloudflare 一键发布：Pages（网页） / GitHub Releases（安装包） / Functions（同源代理）
  *
  * 用法：
  *   node scripts/deploy-cf.mjs --dry-run      只做本地装配与自检，不联网（推荐先跑）
@@ -14,14 +14,14 @@
  *   CF_PROJECT          可留空 —— 默认 sanxiaxiang-team（sanxiaxiang 已被他人占用）
  *   SITE_URL            可留空 —— 默认 https://<CF_PROJECT>.pages.dev
  *   GH_REPO             可留空 —— 默认 WuHaocheng-dev/sanxiaxiang（GitHub Releases 所在仓库）
- *   GH_TAG              可留空 —— 默认 v<清单版本>，即 release-channel/stable/latest.json 的 version
+ *   GH_TAG              可留空 —— 默认 v<desktop/package.json 的 version
  *
  * 分发架构（2026-11-01 定稿，不再依赖 R2）：
  *   - 安装包（90 MB Setup / 90 MB 便携版 / 19 MB APK）放 GitHub Releases —— 免费、不占额度、可长期留存；
  *   - 用户点下载走本站 /dl/<文件名>（functions/dl/[[path]].js，CF 边缘去 GitHub 取流并缓存），
  *     国内直连 github.com 常年几百 KB/s，走本站域名才拉得动；
- *   - 自动更新清单（latest.yml / latest.json）是小文件，随 Pages 一起发到 /update/stable/，
- *     yml 里的 url 改写成绝对地址 <SITE_URL>/dl/<文件名>，electron-updater 直接就能用；
+ *   - 桌面端不再自动更新：不生成 latest.yml/latest.json，也不发布 /update 目录；
+ *     用户需要新版本时从下载页重新下载安装包。
  *   - Supabase Storage 只留给用户上传的图片/视频（media 桶，单文件 ≤ 50 MB），
  *     别拿它放安装包 —— 免费版 Storage 单文件上限就是 50 MB，Setup 塞不进去。
  */
@@ -37,7 +37,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = path.join(ROOT, 'web')
 const DIST = path.join(WEB, 'dist')
 const STAGE = path.join(ROOT, '.cf-dist')
-const FEED = path.join(ROOT, 'release-channel', 'stable')
 const INSTALLERS = path.join(ROOT, 'deliverables')
 
 const args = process.argv.slice(2)
@@ -67,16 +66,14 @@ loadEnvFile()
 
 const PROJECT = process.env.CF_PROJECT || 'sanxiaxiang-team'
 const GH_REPO = (process.env.GH_REPO || 'WuHaocheng-dev/sanxiaxiang').replace(/^\/+|\/+$/g, '')
-const CHANNEL = 'stable'
 const MAX_PAGES_FILE = 25 * 1024 * 1024
 
-/** 当前版本号：以 release-channel/stable/latest.json 为准，缺失再退回 desktop/package.json */
+/** 当前版本号以 desktop/package.json 为准（桌面端已不再生成 latest.json 清单） */
 const VERSION = (() => {
   try {
-    return JSON.parse(fss.readFileSync(path.join(FEED, 'latest.json'), 'utf8')).version || '1.0.0'
+    return JSON.parse(fss.readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8')).version || '1.0.0'
   } catch {
-    try { return JSON.parse(fss.readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8')).version || '1.0.0' }
-    catch { return '1.0.0' }
+    return '1.0.0'
   }
 })()
 const GH_TAG = process.env.GH_TAG || `v${VERSION}`
@@ -234,7 +231,7 @@ async function main() {
   /** 面向用户的下载入口：本站同源代理，国内才拉得动 */
   const DL_PATH = '/dl'
 
-  log(`\n部署目标：${PROJECT}（网页 + 更新清单）`)
+  log(`\n部署目标：${PROJECT}（网页）`)
   log(`安装包：GitHub Releases ${GH_REPO} @ ${GH_TAG} → 经 ${SITE_URL}${DL_PATH}/ 同源下载`)
   log(`模式：${DRY ? 'DRY-RUN（不联网）' : PAGES_ONLY ? '正式发布（仅网页，跳过安装包校验）' : '正式发布'}`)
 
@@ -309,35 +306,13 @@ async function main() {
   }
   if (fss.existsSync(path.join(STAGE, 'sw.js'))) ok('Service Worker 已包含（离线缓存可用）')
 
-  /* 4. 生成更新清单：小文件跟 Pages 走，安装包地址改写成同源 /dl/ 绝对地址 */
-  step(4, `生成自动更新清单（/update/${CHANNEL}/）`)
-  const updateDir = path.join(STAGE, 'update', CHANNEL)
-  await fs.mkdir(updateDir, { recursive: true })
+  /* 4. 准备安装包映射：桌面端不再自动更新，不生成 latest.yml/latest.json */
+  step(4, '准备下载页与安装包映射')
   const installerFiles = fss.existsSync(INSTALLERS)
     ? (await fs.readdir(INSTALLERS)).filter((n) => /\.(exe|apk)$/i.test(n))
     : []
   /** 原始文件名（中文） → GitHub Releases 里的 ASCII 资产名 */
   const asciiOf = new Map(installerFiles.map((n) => [n, asciiInstallerName(n, VERSION)]))
-  const dlUrl = (name) => `${SITE_URL}${DL_PATH}/${asciiOf.get(name) || name}`
-
-  if (fss.existsSync(FEED)) {
-    for (const ent of await fs.readdir(FEED)) {
-      const abs = path.join(FEED, ent)
-      if (!fss.statSync(abs).isFile() || !/\.(json|yml|yaml)$/i.test(ent)) continue
-      let txt = await fs.readFile(abs, 'utf8')
-      if (/\.ya?ml$/i.test(ent)) {
-        // electron-updater 读 files[].url / path；给绝对地址它就直接向 /dl/ 要包，
-        // 不再要求安装包和清单放在同一个目录（GitHub 那边放不进 Pages）。
-        txt = txt.replace(/^(\s*(?:-\s*)?url:[ \t]*)(\S+)$/gm, (_m, p, v) => `${p}${dlUrl(v)}`)
-        txt = txt.replace(/^(path:[ \t]*)(\S+)$/gm, (_m, p, v) => `${p}${dlUrl(v)}`)
-      }
-      await fs.writeFile(path.join(updateDir, ent), txt, 'utf8')
-      ok(`清单 ${ent} → /update/${CHANNEL}/${ent}`)
-    }
-    ok(`桌面端更新源填：${SITE_URL}/update（desktop/update.config.json 的 baseUrl）`)
-  } else {
-    warn('release-channel/stable 不存在，本次不发布自动更新清单')
-  }
   for (const [from, ascii] of asciiOf) ok(`安装包 ${from} → ${DL_PATH}/${ascii}（回源 GitHub Releases）`)
 
   /* 5. 发布 */
@@ -346,7 +321,6 @@ async function main() {
     log(`    wrangler pages deploy .cf-dist --project-name ${PROJECT} --branch main --commit-dirty=true`)
     log(`\n  站点地址：${SITE_URL}`)
     log(`  下载入口：${SITE_URL}${DL_PATH}/<文件名>  →  ${GH_DL_BASE}/<文件名>`)
-    log(`  更新清单：${SITE_URL}/update/${CHANNEL}/latest.yml`)
     log('\n  dry-run 结束，未发布任何内容。\n')
     return
   }
@@ -365,15 +339,12 @@ async function main() {
         const mb = r.length ? `（${(Number(r.length) / 1048576).toFixed(1)} MB）` : ''
         ok(`${DL_PATH}/${ascii} 可下载 ${mb}`)
       } else if (r.status === 404) {
-        warn(`${DL_PATH}/${ascii} → 404：GitHub Releases 里还没有这个资产`)
-        warn(`  先在能上网的机器上跑：node scripts/publish-release.mjs（或用 GitHub 网页手动上传到 ${GH_TAG}）`)
+        warn(`  ${DL_PATH}/${ascii} → 404：GitHub Releases 里还没有这个资产`)
+        warn(`  用 gh release upload ${GH_TAG} deliverables/<文件> 手动上传，或到 GitHub 网页上传`)
       } else {
         warn(`${DL_PATH}/${ascii} → HTTP ${r.status}：${r.detail || '代理取流失败'}`)
       }
     }
-    const feedProbe = await headProbe(`${SITE_URL}/update/${CHANNEL}/latest.yml`)
-    if (feedProbe.status === 200) ok(`更新清单可访问：/update/${CHANNEL}/latest.yml`)
-    else warn(`更新清单 /update/${CHANNEL}/latest.yml → HTTP ${feedProbe.status}（桌面端自动更新会失效）`)
   }
 
   /* 7. 同步 Pages Functions 环境变量（.env.cf 里 FUNC_XXX=... → 环境变量 XXX，合并写入） */
@@ -389,9 +360,9 @@ async function main() {
   }
 
   log(`\n下一步（脚本不会替你改，需要时手动执行）：`)
-  log(`  1) 把桌面端更新源写进 desktop/update.config.json：{"baseUrl":"${SITE_URL}/update"}`)
-  log(`  2) 自检更新源：cd desktop && node scripts/verify-feed.js ${SITE_URL}/update`)
-  log(`  3) Supabase 跳转白名单加上：${SITE_URL}/**`)
+  log(`  1) 桌面端不自动更新：需要新版本时，把 deliverables/ 里的安装包上传到 GitHub Releases 并更新下载页`)
+  log(`  2) Supabase 跳转白名单加上：${SITE_URL}/**`)
+  log(`  3) 原生壳若要经 /sb 反代，设置 FUNC_SITE_ORIGINS 为它的精确 origin`)
   log('')
 }
 
