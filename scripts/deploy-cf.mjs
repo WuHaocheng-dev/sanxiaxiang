@@ -31,6 +31,8 @@ import fs from 'node:fs/promises'
 import fss from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+// 页脚邮箱与站内协议/隐私政策共用同一配置源，下载页不再另写硬编码地址。
+import { CONTACT_EMAIL, contactMailto } from '../web/src/config/site.js'
 
 const require = createRequire(import.meta.url)
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -288,6 +290,11 @@ async function main() {
     })
     // 页面上的版本号也跟着走：模板里写死旧版本会出现「按钮下的是 1.2.3、标题写着 1.2.2」
     html = html.replace(/(?<![\d.])\d+\.\d+\.\d+/g, VERSION)
+    // 页脚邮箱入口：模板只留占位，构建时从 web/src/config/site.js 注入真实地址
+    html = html.replace(
+      /<span data-contact-email>[\s\S]*?<\/span>/g,
+      `<a href="${contactMailto('乡土青行联系与申诉')}">${CONTACT_EMAIL}</a>`
+    )
     await fs.writeFile(path.join(STAGE, 'download.html'), html, 'utf8')
     ok(`下载页已指向同源代理：${DL_PATH}/<文件名>（回源 ${GH_REPO}@${GH_TAG}）`)
   } else {
