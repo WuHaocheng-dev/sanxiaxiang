@@ -1,0 +1,46 @@
+name: 站点健康检查
+
+# 每 30 分钟探一次公开页面和投稿写入口。
+# 失败会让 GitHub 发邮件，等于一条免费的可用性告警；不需要额外监控服务。
+# 不依赖任何 Secret，只验证公开行为。
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 公开页面是否可达
+        run: |
+          fail=0
+          for u in \
+            https://sanxiaxiang-team.pages.dev/ \
+            https://sanxiaxiang-team.pages.dev/newcomer \
+            https://sanxiaxiang-team.pages.dev/privacy
+          do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -m 25 "$u" || echo 000)
+            echo "$u -> $code"
+            [ "$code" = "200" ] || fail=1
+          done
+          exit $fail
+
+      - name: 投稿接口仍然拒绝匿名写入
+        run: |
+          # 这是安全回归：匿名 POST 必须是 401。若哪天变成 200，
+          # 说明写入门票被误删，比页面打不开更严重。
+          code=$(curl -s -o /tmp/submit.json -w "%{http_code}" -m 25 \
+            -X POST \
+            -H "Content-Type: application/json" \
+            -H "Origin: https://sanxiaxiang-team.pages.dev" \
+            -d '{"title":"healthcheck","content":"healthcheck"}' \
+            https://sanxiaxiang-team.pages.dev/api/submit-post || echo 000)
+          echo "匿名 POST /api/submit-post -> $code"
+          cat /tmp/submit.json || true
+          [ "$code" = "401" ] || exit 1
