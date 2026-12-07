@@ -27,11 +27,11 @@ test.describe('双形态布局', () => {
     const box = await page.locator('.main').boundingBox()
     expect(box.width).toBeLessThanOrEqual(720 + 8) // --layout-content
     expect(box.width).toBeGreaterThanOrEqual(640)
-    // 240px 最小列宽：720px 容器至少排两列，不能掉成单列窄条
+    // 220px 最小列宽：720px 容器正好排三列；1024 起不再掉成两列大卡
     const cols = await page.locator('.grid').first().evaluate(
       (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length
     )
-    expect(cols).toBeGreaterThanOrEqual(2)
+    expect(cols).toBe(3)
   })
 
   test('桌面 1280px：正文吃宽，三列网格可用', async ({ page }) => {
