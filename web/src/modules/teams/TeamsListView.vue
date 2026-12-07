@@ -506,7 +506,7 @@ const STATUS_STYLE = {
 
 .state-line { text-align: center; color: var(--c-text-soft); }
 
-.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 240px), 1fr)); gap: 14px; }
 .team-card { display: flex; flex-direction: column; }
 .card-top { display: flex; gap: 8px; align-items: center; }
 /* 来源标记靠右：它是一条"免责说明"，不该和状态标签抢左边的主位 */

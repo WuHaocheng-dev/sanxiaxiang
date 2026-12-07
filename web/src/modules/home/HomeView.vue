@@ -612,7 +612,7 @@ const quickEntries = ref([
 }
 .start-alt a { color: var(--c-red); font-weight: 500; }
 
-.article-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.article-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 240px), 1fr)); gap: 14px; }
 .article-card { color: var(--c-text); display: block; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
 .article-card:hover {
   text-decoration: none;

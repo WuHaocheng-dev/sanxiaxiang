@@ -361,7 +361,7 @@ onMounted(() => {
 }
 .search-btn { min-height: 44px; padding: 10px 18px; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 240px), 1fr)); gap: 14px; }
 
 .state { text-align: center; padding: 36px 20px; }
 .empty-icon { color: var(--c-line); margin-bottom: 10px; }

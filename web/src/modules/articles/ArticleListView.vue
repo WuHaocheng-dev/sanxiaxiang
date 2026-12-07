@@ -234,7 +234,7 @@ onUnmounted(() => { if (observer) observer.disconnect() })
   border-radius: 8px;
   font-size: 14px;
 }
-.article-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.article-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 240px), 1fr)); gap: 14px; }
 .article-item {
   color: var(--c-text); display: block; padding: 0; overflow: hidden;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;

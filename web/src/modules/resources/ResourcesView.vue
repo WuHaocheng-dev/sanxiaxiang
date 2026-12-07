@@ -137,7 +137,7 @@ function isPractice(item) {
 
 .state { color: var(--c-text-soft); text-align: center; padding: 28px 16px; }
 
-.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 240px), 1fr)); }
 .res-card { padding: 18px; display: flex; flex-direction: column; }
 .badges { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
 .b { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }

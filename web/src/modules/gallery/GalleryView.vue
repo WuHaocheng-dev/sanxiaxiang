@@ -239,7 +239,7 @@ async function onTouchEnd() {
 .chip.on { background: var(--c-red); border-color: var(--c-red); color: #fff; }
 
 .state { text-align: center; color: var(--c-text-soft); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 240px), 1fr)); gap: 14px; }
 
 /* 整卡可点：重置 button 样式 */
 .cell {
