@@ -328,14 +328,22 @@ Supabase 免费层**没有自动每日备份**。首批手动录入的实践档�
 
 ### 11.1 GitHub Actions 每周备份
 
-仓库已附 `.github/workflows/backup.yml`：每周日 19:00 UTC（北京时间周一凌晨 3:00）通过 Management API 导出全表 JSON，跑完先用 `scripts/verify-backup.mjs` 校验，再把最新一份上传为 GitHub artifact，保留 30 天。导出含用户邮箱与投稿正文，只上传为 artifact，不要推到公开 Release。
+仓库已附 `.github/workflows/backup.yml`：每周日 19:00 UTC（北京时间周一凌晨 3:00）通过 PostgREST + service_role 导出全表 JSON，跑完先用 `scripts/verify-backup.mjs` 校验，再把最新一份上传为 GitHub artifact，保留 30 天。导出含用户邮箱与投稿正文，只上传为 artifact，不要推到公开 Release。
 
 **配置步骤**：
 
 1. GitHub 仓库 → Settings → Secrets and variables → Actions → New repository secret。
-2. 添加 `SUPABASE_ACCESS_TOKEN`（`sbp_` 开头的个人令牌）和 `SUPABASE_PROJECT_REF`（项目 ref）。
+2. 添加 `SUPABASE_URL`（`https://<ref>.supabase.co`）和 `SUPABASE_SERVICE_ROLE_KEY`（service_role key，只放 Actions Secret）。
 3. 首次手动跑一次：Actions 页 → Supabase 备份 → Run workflow。
 4. 跑完后在 Artifacts 下载 `supabase-backup-<run_id>.zip`；本地也可用 `node scripts/verify-backup.mjs backups/db-...` 复查 manifest 行数。
+
+本机等价命令：
+
+```bash
+node scripts/backup-db-rest.mjs --keep 8
+```
+
+旧版 `scripts/backup-db.mjs` 仍保留，供有 `sbp_` 管理令牌时走 Management API。
 
 ### 11.2 本地手动备份脚本
 
@@ -359,7 +367,7 @@ pg_dump "postgresql://postgres.xxxx:密码@aws-0-xxx.pooler.supabase.com:5432/po
 
 | 频次 | 位置 | 保留 |
 | --- | --- | --- |
-| 每周自动 | GitHub Artifact | 14 天 |
+| 每周自动 | GitHub Artifact | 30 天 |
 | 每月手动 | 自己电脑 / 网盘 | 永久 |
 | 每季度 | R2 冷存 | 1 年 |
 
