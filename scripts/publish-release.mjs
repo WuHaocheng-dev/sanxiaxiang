@@ -5,7 +5,10 @@
  * 用法：
  *   node scripts/publish-release.mjs --dry-run     只打印将要做的动作
  *   node scripts/publish-release.mjs               发版 + 上传 + 校验
- *   node scripts/publish-release.mjs --repo me/repo --tag v1.2.3
+ *   node scripts/publish-release.mjs --repo me/repo --tag v1.2.3 --version 1.2.3
+ *
+ * 版本来源：--version 优先，否则读 desktop/package.json 的 version。
+ * 桌面端已不再自动更新，本脚本不再依赖/上传 latest.json、latest.yml。
  *
  * 认证（任选其一）：
  *   ① 环境变量 GITHUB_TOKEN / GH_TOKEN（推荐，scope: repo）
@@ -33,7 +36,6 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const FEED = path.join(ROOT, 'release-channel', 'stable')
 const INSTALLERS = path.join(ROOT, 'deliverables')
 const TMP = path.join(ROOT, '.release-assets')
 
@@ -110,12 +112,16 @@ async function api(pathname, { method = 'GET', body, headers = {}, raw = false }
   return { status: res.status, ok: res.ok, text, json, headers: res.headers }
 }
 
-/* ---------- 清单 ---------- */
+/* ---------- 版本与说明 ---------- */
 function readVersion() {
+  const explicit = argVal('--version')
+  if (explicit) return { version: explicit.replace(/^v/i, ''), notes: argVal('--notes') || '' }
   try {
-    return JSON.parse(fs.readFileSync(path.join(FEED, 'latest.json'), 'utf8'))
-  } catch {
-    die('读不到 release-channel/stable/latest.json，先跑 desktop 的 npm run dist 生成清单')
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8'))
+    if (!pkg.version) throw new Error('desktop/package.json 缺少 version')
+    return { version: String(pkg.version), notes: argVal('--notes') || '' }
+  } catch (e) {
+    die(`读不到 desktop/package.json 的 version（${e.message}）；可用 --version 1.2.3 指定`)
   }
 }
 
@@ -270,19 +276,8 @@ async function main() {
     ok(`${n} → ${ascii}（${mb} MB）`)
     assets.push(dst)
   }
-  for (const n of ['latest.json', 'latest.yml']) {
-    const p = path.join(FEED, n)
-    if (fs.existsSync(p)) {
-      await fss.copyFile(p, path.join(TMP, n))
-      ok(`清单 ${n} 一并上传（便于排查/手工校验）`)
-      assets.push(path.join(TMP, n))
-    }
-  }
-
   /* 3. Release 说明 */
-  const notes = Array.isArray(manifest.notes) && manifest.notes.length
-    ? manifest.notes.map((n) => `- ${n}`).join('\n')
-    : `版本 ${version}`
+  const notes = manifest.notes || `版本 ${version}`
   // 安装包列表按 ASCII 名去重（跟上面传上去的资产一一对应）
   const assetNames = assets.map((a) => path.basename(a))
   const notesFile = path.join(TMP, 'notes.md')
