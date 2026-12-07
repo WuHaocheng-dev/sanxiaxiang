@@ -86,7 +86,7 @@ curl -x http://127.0.0.1:8899 https://api.github.com/
 线上分发链不依赖本机能否访问 GitHub：
 
 - 用户下载走 `<SITE>/dl/<文件名>` → Cloudflare 边缘回源 GitHub Releases；
-- 桌面端更新读 `<SITE>/update/stable/latest.yml`，其中 `url` 已改写为绝对 `<SITE>/dl/...`；
+- 桌面端不自动更新，用户需要新版本时从下载页重新下载安装包；
 - 网页/APP 的数据访问走 `<SITE>/sb/*` 同源反代，不碰 `*.supabase.co`。
 
 所以本机 hosts 出问题只影响**发布动作**（push、上传安装包、跑发布脚本），不影响线上服务。
