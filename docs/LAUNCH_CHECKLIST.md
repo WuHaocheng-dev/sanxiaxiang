@@ -10,7 +10,7 @@
 
 - [ ] **A1. 注册账号** ⚠️　打开 https://supabase.com → Continue with GitHub → 授权。
   - 预期：进入 Dashboard，看到空项目列表。
-- [ ] **A2. 创建项目** ⚠️　New project → 名称 `sanxia-platform` → Generate DB 密码并保存 → Region 选 Southeast Asia (Singapore)。
+- [ ] **A2. 创建项目** ⚠️　New project → 名称 `sanxia-platform` → Generate DB 密码并保存 → Region 按现有项目实际选择 **France (Paris) / eu-west-3**。
   - 预期：2 分钟后状态变 Active（绿色）。
 - [ ] **A3. 跑 schema.sql** ⚠️　SQL Editor → New query → 复制 `supabase/schema.sql` 全文 → Run。
   - 预期：底部 Success；Table Editor 看到 19 张表。

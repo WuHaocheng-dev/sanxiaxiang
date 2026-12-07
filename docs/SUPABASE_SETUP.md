@@ -65,7 +65,7 @@
 1. 点 **New project**。
 2. **Name**：`sanxia-platform`
 3. **Database Password**：点 Generate a password，**把生成的密码复制保存到密码管理器**（后面连本地 pg_dump 要用）。
-4. **Region**：选 **Southeast Asia (Singapore)**（离国内最近，免费层没有国内节点）。
+4. **Region**：本项目实际使用 **France (Paris) / eu-west-3**；新建项目按实际选择，不要照抄旧文档的新加坡。
 5. 点 **Create new project**。
 6. 等待 2 分钟，左下角状态从 `Building` 变成 `Active`。
 

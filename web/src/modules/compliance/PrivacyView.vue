@@ -109,8 +109,8 @@ import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
               <td>Supabase</td>
               <td>账号认证、数据库、对象存储</td>
               <td>邮箱、密码哈希、公开资料、发布内容、团队/成员/导师申请、认证材料（真实姓名/学号/学生证照片/学校邮箱/联系方式）、私信</td>
-              <td>新加坡</td>
-              <td>是（新加坡）</td>
+              <td>法国（eu-west-3）</td>
+              <td>是（法国）</td>
             </tr>
             <tr>
               <td>Cloudflare</td>
