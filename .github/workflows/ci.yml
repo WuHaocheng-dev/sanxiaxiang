@@ -1,0 +1,43 @@
+name: CI
+
+# 前端构建 + 85 条集成测试。部署仍走 deploy-cf.mjs / Pages，不在 CI 里自动发布。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    env:
+      PLAYWRIGHT_CHANNEL: chromium
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: 安装锁定依赖
+        run: npm ci
+
+      - name: 安装 Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: 生产构建
+        run: npm run build
+
+      - name: 集成测试
+        run: npm test
