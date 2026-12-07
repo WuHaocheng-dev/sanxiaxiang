@@ -99,7 +99,7 @@ try {
   await m.locator('.submit-btn').click()
   await m.waitForSelector('.success', { timeout: 8000 })
   const successText = await m.locator('.success').textContent()
-  report('新建档案提交：显示"已提交，待审核（先审后发）"', successText.includes('待审核'), successText.replace(/\s+/g, ' ').slice(0, 60))
+  report('新建档案提交：显示"已提交，待审核"', successText.includes('待审核'), successText.replace(/\s+/g, ' ').slice(0, 60))
   // 6d. 返回列表应出现个人待审核提示区（提示区异步加载，等待其出现）
   await m.locator('.success .btn').click()
   await m.waitForURL(/\/practices$/)

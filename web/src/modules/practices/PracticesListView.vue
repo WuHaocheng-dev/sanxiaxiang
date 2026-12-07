@@ -173,10 +173,10 @@ onMounted(() => {
     </section>
 
     <div class="container">
-      <!-- 个人待审核提示区（先审后发：本人本地提交的 pending 档案仅在此可见） -->
+      <!-- 个人待审核提示区（本人本地提交的 pending 档案仅在此可见，审核通过后公开展示） -->
       <div v-if="pendingCount > 0" class="notice">
         <PenLine :size="15" class="notice-ic" />
-        <span>你有 {{ pendingCount }} 份档案处于「待审核」状态，审核通过后将公开展示（先审后发）。</span>
+        <span>你有 {{ pendingCount }} 份档案处于「待审核」状态，审核通过后将公开展示。</span>
       </div>
 
       <!-- 筛选区：主题 chips + 省份下拉 + 搜索 -->

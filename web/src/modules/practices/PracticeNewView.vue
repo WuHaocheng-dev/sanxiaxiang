@@ -296,7 +296,7 @@ function goList() { router.push('/practices') }
   <div class="container page">
     <router-link to="/practices" class="back">← 返回档案列表</router-link>
 
-    <!-- 提交成功态：先审后发 -->
+    <!-- 提交成功态：审核后展示 -->
     <div v-if="done" class="card success">
       <CircleCheck v-if="!done.offline" :size="44" :stroke-width="1.4" class="success-icon ok" />
       <CloudOff v-else :size="44" :stroke-width="1.4" class="success-icon offline" />
@@ -304,10 +304,10 @@ function goList() { router.push('/practices') }
       <h1 v-else>已提交，待审核</h1>
       <p v-if="done.offline" class="success-desc">
         当前处于离线状态，档案已进入离线队列（已排队 {{ queueCount }} 条），
-        联网后将自动补提交。审核通过后才会公开展示（先审后发）。
+        联网后将自动补提交。审核通过后才会公开展示。
       </p>
       <p v-else class="success-desc">
-        您的实践档案已提交，进入审核队列（先审后发）。
+        您的实践档案已提交，进入审核队列。
         审核通过后将公开展示——让每一次实践的经验，成为下一次实践的起点。
       </p>
       <button class="btn" @click="goList">返回档案列表</button>
@@ -513,7 +513,7 @@ function goList() { router.push('/practices') }
         <p v-if="offlineMode" class="offline-tip"><CloudOff :size="14" class="inline-ic" />离线模式 · 已排队 {{ queueCount }} 条，联网后自动提交</p>
         <p v-if="submitError" class="err submit-err">{{ submitError }}</p>
         <button class="btn submit-btn" :disabled="submitting || !agreed" @click="submit">
-          {{ submitting ? '提交中…' : '提交档案（先审后发）' }}
+          {{ submitting ? '提交中…' : '提交档案（审核后展示）' }}
         </button>
       </div>
     </template>

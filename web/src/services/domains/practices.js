@@ -244,7 +244,7 @@ function readLocalPending() {
 }
 
 /**
- * 新建档案（先审后发）。
+ * 新建档案（提交后进入审核队列）。
  * 远端：insert 显式映射行 + created_by=auth.uid()；本地：写 localStorage 暂存（不碰 src/data）。
  */
 async function createPractice(payload = {}) {

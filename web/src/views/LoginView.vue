@@ -58,7 +58,7 @@ watch(() => auth.isAuthed, (v) => { if (v) afterLogin() }, { immediate: true })
       <ul class="lg-benefits">
         <li><span class="bft-icon"><PenLine :size="16" :stroke-width="1.8" /></span><span><b>发布实践档案</b>与图文动态</span></li>
         <li><span class="bft-icon"><Bell :size="16" :stroke-width="1.8" /></span><span>投稿审核结果、新回复<b>实时通知</b></span></li>
-        <li><span class="bft-icon"><ShieldCheck :size="16" :stroke-width="1.8" /></span><span><b>动态先发后审</b>，实践档案审核后展示</span></li>
+        <li><span class="bft-icon"><ShieldCheck :size="16" :stroke-width="1.8" /></span><span><b>动态先发后审</b>（敏感词前置、举报下架），实践档案审核后展示</span></li>
       </ul>
 
       <AuthPanel @done="afterLogin" />

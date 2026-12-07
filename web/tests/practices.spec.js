@@ -35,7 +35,7 @@ test.describe('实践档案 P0 模块', () => {
     await page.goto(BASE + '/practices/new')
     await expect(page.locator('.title')).toContainText('新建实践档案')
     await expect(page.locator('[data-test="practice-title"]')).toBeVisible()
-    await expect(page.locator('.submit-btn')).toContainText('先审后发')
+    await expect(page.locator('.submit-btn')).toContainText('审核后展示')
     // 合规：未勾选肖像授权时提交按钮禁用，勾选后解禁
     await expect(page.locator('[data-test="consent"]')).toBeVisible()
     await expect(page.locator('.submit-btn')).toBeDisabled()
@@ -122,7 +122,7 @@ test.describe('实践档案 · 运行时档案可见性（回归）', () => {
 })
 
 /**
- * 先审后发：pending 档案不进公共列表，但作者本人打开详情能看到「审核中」提示。
+ * 实践档案提交后进入审核队列：pending 档案不进公共列表，但作者本人打开详情能看到「审核中」提示。
  * 历史 bug：getPractice 只查种子 → 点进自己的待审档案直接「未找到该档案」，用户以为提交丢了。
  */
 test('待审档案：列表不出现、详情可见且提示审核中', async ({ page }) => {

@@ -81,7 +81,7 @@ const html = `<!DOCTYPE html>
       <h1>乡土<em>青行</em></h1>
       <p class="tagline">把走过的路，变成后来人的地图</p>
       <div class="feats"><span>实践档案</span><span>成果展厅</span><span>需求对接</span><span>指导同行</span></div>
-      <p class="foot"><b>sanxiaxiang-team.pages.dev</b>　·　公益免费 · 先审后发</p>
+      <p class="foot"><b>sanxiaxiang-team.pages.dev</b>　·　公益免费 · 先发后审</p>
     </div>
     <div class="seal"><i>乡</i></div>
   </div>
