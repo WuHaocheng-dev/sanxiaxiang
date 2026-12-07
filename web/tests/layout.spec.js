@@ -20,11 +20,30 @@ test.describe('双形态布局', () => {
     await expect(page.locator('.fab-publish')).toBeHidden()
   })
 
-  test('桌面 1024px：内容区宽度受控，不拉成文字墙', async ({ page }) => {
+  test('桌面 1024px：右栏收起，正文与卡片网格不再被压碎', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 800 })
-    await page.goto(BASE + '/forum')
+    await page.goto(BASE + '/practices')
+    await expect(page.locator('.rail-slot')).toBeHidden()
     const box = await page.locator('.main').boundingBox()
     expect(box.width).toBeLessThanOrEqual(720 + 8) // --layout-content
+    expect(box.width).toBeGreaterThanOrEqual(640)
+    // 240px 最小列宽：720px 容器至少排两列，不能掉成单列窄条
+    const cols = await page.locator('.grid').first().evaluate(
+      (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length
+    )
+    expect(cols).toBeGreaterThanOrEqual(2)
+  })
+
+  test('桌面 1280px：正文吃宽，三列网格可用', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(BASE + '/practices')
+    await expect(page.locator('.rail-slot')).toBeHidden()
+    const box = await page.locator('.main').boundingBox()
+    expect(box.width).toBeGreaterThanOrEqual(800)
+    const cols = await page.locator('.grid').first().evaluate(
+      (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length
+    )
+    expect(cols).toBeGreaterThanOrEqual(3)
   })
 
   test('移动 390px：4 Tab + 中间凸起发布钮，侧栏与桌面顶栏隐藏', async ({ page }) => {
@@ -35,6 +54,15 @@ test.describe('双形态布局', () => {
     await expect(page.locator('.fab-publish')).toBeVisible()
     await expect(page.locator('.sidebar')).toBeHidden()
     await expect(page.locator('.dtop')).toBeHidden()
+  })
+
+  test('移动 390px：顶栏搜索入口可打开命令面板', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(BASE + '/')
+    const search = page.locator('.topbar button[aria-label="搜索"]')
+    await expect(search).toBeVisible()
+    await search.click()
+    await expect(page.locator('.spotlight')).toBeVisible()
   })
 
   test('移动 FAB 先问「发什么」，再进对应发布页', async ({ page }) => {
