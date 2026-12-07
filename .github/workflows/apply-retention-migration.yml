@@ -1,0 +1,48 @@
+name: 应用留存迁移（一次性）
+
+# 目的：本机没有 SUPABASE_ACCESS_TOKEN，借仓库 Secrets 里的管理令牌执行
+# supabase/migrate_20261207_retention_cron.sql。
+# 触发方式：本文件首次加入 main 时自动跑一次；也可在 Actions 页面手动 dispatch。
+# 迁移本身是幂等的（create or replace / 先 unschedule 再 schedule），重复执行安全。
+
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-retention-migration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 检查管理令牌
+        env:
+          PAT: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$PAT" ]; then
+            echo "::error::缺少 SUPABASE_ACCESS_TOKEN，无法执行 DDL"
+            exit 1
+          fi
+
+      - name: 执行留存迁移
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || 'zeeodtehlkftttnjudfc' }}
+        run: node scripts/db-query.mjs --file supabase/migrate_20261207_retention_cron.sql
+
+      - name: 验证函数已存在
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || 'zeeodtehlkftttnjudfc' }}
+        run: |
+          node scripts/db-query.mjs --json "select proname from pg_proc where proname in ('purge_rejected_archive','archive_stale_rejected','purge_old_notifications') order by proname"
