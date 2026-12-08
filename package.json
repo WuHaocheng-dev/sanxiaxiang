@@ -8,7 +8,7 @@
     "build": "npm --prefix web run build",
     "preview": "npm --prefix web run preview",
     "test": "npm --prefix web run test",
-    "test:smoke": "npm --prefix web run test:smoke",
+    "test:smoke": "node scripts/smoke.mjs",
     "desktop": "npm --prefix desktop run dist",
     "smoke": "node scripts/smoke.mjs",
     "deploy": "node scripts/deploy-cf.mjs"

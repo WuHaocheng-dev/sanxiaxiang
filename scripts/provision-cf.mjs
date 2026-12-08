@@ -22,7 +22,7 @@ import { loadEnv as loadSecrets } from './lib/secrets.mjs'
  *   CF_ACCOUNT_ID           可选
  *   CF_PROJECT              可选，默认 sanxiaxiang-team
  *   SITE_URL                可选，默认 https://<CF_PROJECT>.pages.dev
- *   SUPABASE_ACCESS_TOKEN   个人令牌（sbp_ 开头），用于读取项目 URL 与 key
+ *   SUPABASE_ACCESS_TOKEN   个人令牌（sbp_ 开头，放 DPAPI 密钥仓），用于读取项目 URL 与 key
  *   SUPABASE_PROJECT_REF    可选，默认取账号下第一个项目
  *   ADMIN_PASSWORD          可选，后台口令（不填则沿用线上已有的）
  */

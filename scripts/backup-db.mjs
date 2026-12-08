@@ -11,7 +11,8 @@ import { loadEnv as loadSecrets } from './lib/secrets.mjs'
  *   node scripts/backup-db.mjs                # 备份到 backups/db-<日期>/
  *   node scripts/backup-db.mjs --keep 8       # 只保留最近 8 份（默认 8）
  *
- * 需要 .env.cf 里有 SUPABASE_ACCESS_TOKEN（sbp_ 开头）与 SUPABASE_PROJECT_REF。
+ * 需要 SUPABASE_ACCESS_TOKEN（sbp_ 开头）与 SUPABASE_PROJECT_REF；
+ * 令牌走 scripts/lib/secrets.mjs（进程环境 / .env.cf / DPAPI 密钥仓）。
  */
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'

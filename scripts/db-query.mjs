@@ -11,7 +11,8 @@ import { loadEnv as loadSecrets } from './lib/secrets.mjs'
  * 为什么绕 Management API：国内连不上 db.<ref>.supabase.co:5432，pg_dump/psql 都用不了；
  * api.supabase.com 可通，SQL 端点能等价执行。
  *
- * 需要 .env.cf：SUPABASE_ACCESS_TOKEN（sbp_ 开头）、SUPABASE_PROJECT_REF
+ * 需要 SUPABASE_ACCESS_TOKEN（sbp_ 开头）、SUPABASE_PROJECT_REF。
+ * 令牌优先读进程环境 / .env.cf，其次读 %USERPROFILE%\.sx-secrets\env.dpapi。
  */
 import fs from 'node:fs'
 import path from 'node:path'
