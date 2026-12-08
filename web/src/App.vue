@@ -685,6 +685,10 @@ function openNotice() {
   position: relative;
   display: inline-flex; align-items: center; justify-content: center;
   width: 40px; height: 40px; color: var(--c-text);
+  /* 搜索是 <button>，私信/通知是 <router-link>；不显式清掉，按钮会带浏览器原生灰底圆角，
+     和旁边两个图标对不齐。 */
+  padding: 0; border: 0; background: transparent; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 .topbar-dot {
   position: absolute; top: 4px; right: 5px;
