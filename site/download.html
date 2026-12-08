@@ -174,9 +174,22 @@
     .hero{grid-template-columns:1fr; gap:28px; padding:34px 0 40px}
     h1{font-size:32px}
     .lead{font-size:15.5px}
-    .qrcard{display:flex; align-items:center; gap:16px; text-align:left; padding:14px}
-    .qrcard img{width:104px; margin:0; flex:none}
-    .qrcard .u{margin-top:6px; padding-top:0; border-top:none}
+    /* 手机端二维码卡改两列网格：二维码占左列跨三行，文字各占一行。
+       原来写 flex 会把 img/.t/.d/.u 排成四列，390px 下每列只剩 100px 左右，
+       域名和说明会被拆成单个字换行。 */
+    .qrcard{
+      display:grid; grid-template-columns:104px minmax(0,1fr);
+      column-gap:14px; row-gap:2px; align-items:start;
+      text-align:left; padding:14px;
+    }
+    .qrcard img{width:104px; margin:0; grid-column:1; grid-row:1 / span 3}
+    .qrcard .t{grid-column:2; grid-row:1; font-size:13.5px}
+    .qrcard .d{grid-column:2; grid-row:2; font-size:11.5px}
+    .qrcard .d br{display:none}
+    .qrcard .u{
+      grid-column:2; grid-row:3; margin-top:6px; padding-top:0; border-top:none;
+      font-size:10.5px; word-break:normal; overflow-wrap:anywhere;
+    }
     .grid, .cols{grid-template-columns:1fr}
     .feats{grid-template-columns:repeat(2,minmax(0,1fr))}
     .nav-links{gap:14px; font-size:13px}
