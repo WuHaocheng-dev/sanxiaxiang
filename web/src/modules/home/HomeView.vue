@@ -707,6 +707,11 @@ const quickEntries = ref([
   .entry-card { flex: none; }
 }
 
+/* 平板 768–1023 不该吃桌面端 92px 的顶栏留白，否则 Hero 整体下沉 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hero { padding-top: 72px; }
+}
+
 @media (max-width: 520px) {
   .hero { padding-top: 58px; }
   .hero-title { font-size: 27px; letter-spacing: -0.018em; }

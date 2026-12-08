@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * 小队录入通道自检（对着线上真跑一遍，别等别的队填不出来才发现）
  *
@@ -36,6 +37,7 @@ function loadEnv() {
   }
 }
 loadEnv()
+loadSecrets()
 
 const SITE = (process.env.SITE_URL || 'https://sanxiaxiang-team.pages.dev').replace(/\/+$/, '')
 const TEAM = Number(argOf('--team', '1'))

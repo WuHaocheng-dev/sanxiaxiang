@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * 一次性运维脚本：确保某个邮箱是「已验证 + admin 角色」，并把密码重设为指定值。
  *
@@ -26,6 +27,7 @@ function loadEnv() {
   }
 }
 loadEnv()
+loadSecrets()
 
 const PAT = process.env.SUPABASE_ACCESS_TOKEN
 const REF = process.env.SUPABASE_PROJECT_REF

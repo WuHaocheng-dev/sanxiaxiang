@@ -45,11 +45,16 @@ test.describe('交流社区 forum', () => {
     await expect(page.locator('.actions .act', { hasText: '分享' })).toBeVisible()
   })
 
-  test('发帖页 v1：未登录首屏显示 AuthPanel 登录引导', async ({ page }) => {
+  test('发帖页 v1：未登录首屏只给轻提示，点开才出现 AuthPanel', async ({ page }) => {
     await page.goto(BASE + '/forum/new')
     await expect(page.locator('.page-title')).toContainText('发布帖子')
-    // 门禁：未登录首屏渲染登录面板（魔法链接）
-    await expect(page.locator('.auth-panel')).toBeVisible()
+    // 2026-12-08：登录卡改成「先写内容，发布时再登录」，首屏不再整块挡编辑器
+    await expect(page.locator('.login-hint')).toBeVisible()
+    await expect(page.locator('.login-hint')).toContainText('未登录也可以先把内容写好')
+    await expect(page.locator('.login-card')).toHaveCount(0)
+    await page.locator('.login-hint .link-btn').click()
+    // 门禁：展开后出现登录面板（魔法链接）
+    await expect(page.locator('.login-card .auth-panel')).toBeVisible()
     await expect(page.locator('.auth-input').first()).toBeVisible()
     // 底部主按钮文案为「登录后发布」而非「提交审核」
     await expect(page.locator('.bar .submit')).toContainText('登录后发布')
@@ -59,7 +64,7 @@ test.describe('交流社区 forum', () => {
     await loginAsMockUser(page)
     await page.goto(BASE + '/forum/new')
     // 登录态：顶栏变为「已登录」状态条
-    await expect(page.locator('.logged-in')).toContainText('已登录')
+    await expect(page.locator('.login-state-line')).toContainText('已登录')
     // 表单字段仍渲染（v1 无 .input-team 类，按 placeholder 定位）
     await expect(page.locator('input[placeholder="如：静宁苹果实践团"]')).toBeVisible()
     await expect(page.locator('input[placeholder="手机号 / 微信，仅管理员可见"]')).toBeVisible()

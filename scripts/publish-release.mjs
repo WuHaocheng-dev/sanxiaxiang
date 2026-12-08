@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * 把三端安装包发到 GitHub Releases，供站点 /dl 代理下载。
  *
@@ -65,6 +66,7 @@ function loadEnv() {
   }
 }
 loadEnv()
+loadSecrets()
 
 /* ---------- 认证 ---------- */
 function ghCliToken() {

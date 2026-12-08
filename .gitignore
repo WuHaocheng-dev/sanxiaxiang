@@ -85,3 +85,10 @@ backups/
 .release-assets/
 # 运维存档（如批量删账号前的清单，含用户 email/id，不进仓库）
 .backup/
+
+# 本地整改/审查存档（不是产品交付物）
+deliverables/_archive/
+deliverables/2026*/
+deliverables/review-ui/
+.workbuddy/
+

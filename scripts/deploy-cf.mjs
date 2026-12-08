@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * Cloudflare 一键发布：Pages（网页） / GitHub Releases（安装包） / Functions（同源代理）
  *
@@ -65,6 +66,7 @@ function loadEnvFile() {
   }
 }
 loadEnvFile()
+loadSecrets()
 
 const PROJECT = process.env.CF_PROJECT || 'sanxiaxiang-team'
 const GH_REPO = (process.env.GH_REPO || 'WuHaocheng-dev/sanxiaxiang').replace(/^\/+|\/+$/g, '')
@@ -235,7 +237,6 @@ function asciiInstallerName(name, version) {
 
 /* ---------- 主流程 ---------- */
 async function main() {
-  loadEnvFile()
   const SITE_URL = (process.env.SITE_URL || `https://${PROJECT}.pages.dev`).replace(/\/+$/, '')
   /** 安装包在 GitHub Releases 的地址；Functions 里的 DL_BASES 用的就是它 */
   const GH_DL_BASE = `https://github.com/${GH_REPO}/releases/download/${GH_TAG}`

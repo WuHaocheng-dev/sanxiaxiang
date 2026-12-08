@@ -39,6 +39,7 @@ const error = ref('')
 const submitting = ref(false)
 const done = ref(false)
 const doneOffline = ref(false)
+const showLogin = ref(false)
 
 /* ---------------- 图片九宫格 ---------------- */
 // status 语义：processing(压缩中) → uploading(上传中) → done(已传 Storage)
@@ -320,7 +321,9 @@ function onOfflineEvt() {
 async function submit() {
   error.value = ''
   if (!auth.isAuthed) {
-    error.value = '请先登录：账号由管理员开通，用邮箱和密码登录'
+    showLogin.value = true
+    error.value = '内容可以先写着；点下面的「登录 / 注册」登录后再发布'
+    setTimeout(() => document.querySelector('.login-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
     return
   }
   // v1.7.0：认证不再是发帖门票。真正的防线是「内容审核 + 举报 + 日限额」。
@@ -451,12 +454,18 @@ onUnmounted(() => {
         登录后即可发布，帖子会立刻出现在社区。违规内容会被下架，请写真实经历。
       </p>
 
-      <!-- 登录区：未登录展示登录面板 -->
-      <div v-if="!auth.isAuthed" class="card login-card">
-        <AuthPanel />
+      <!-- 未登录：先给一条轻提示，不把整块登录卡挡在编辑器前面 -->
+      <div v-if="!auth.isAuthed" class="login-hint">
+        <span>未登录也可以先把内容写好；发布时再登录，草稿不丢。</span>
+        <button type="button" class="link-btn" @click="showLogin = !showLogin">
+          {{ showLogin ? '收起登录' : '登录 / 注册' }}
+        </button>
       </div>
-      <div v-else class="card login-card logged-in">
-        <span class="login-state">已登录：{{ auth.user?.email }}</span>
+      <div v-if="!auth.isAuthed && showLogin" class="card login-card">
+        <AuthPanel @done="showLogin = false" />
+      </div>
+      <div v-else-if="auth.isAuthed" class="login-state-line">
+        已登录：{{ auth.user?.email }}
         <button class="link-btn" @click="auth.signOut()">退出</button>
       </div>
 
@@ -583,9 +592,17 @@ onUnmounted(() => {
   border-radius: var(--radius);
   margin: 0 0 14px;
 }
+.login-hint {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--c-line);
+  color: var(--c-text-soft); font-size: 12.5px; line-height: 1.5;
+}
+.login-hint .link-btn { flex: none; min-height: 32px; }
 .login-card { margin-bottom: 14px; padding: 18px; }
-.logged-in { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.login-state { font-size: 13px; color: var(--c-green); }
+.login-state-line {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 8px;
+  color: var(--c-text-soft); font-size: 12.5px;
+}
 .link-btn {
   border: none; background: none; color: var(--c-text-soft); cursor: pointer;
   font-size: 13px; text-decoration: underline; min-height: 44px; padding: 0 8px;

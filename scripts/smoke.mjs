@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * 线上冒烟自检（真实浏览器）
  *
@@ -35,6 +36,7 @@ function loadEnvFile(file) {
   }
 }
 loadEnvFile('.env.cf')
+loadSecrets()
 loadEnvFile('web/.env')
 
 /** playwright 装在 web/ 下，从 scripts/ 直接 import 解析不到，这里显式按路径加载 */

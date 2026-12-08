@@ -1,3 +1,4 @@
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * 学校邮箱验证链路回归测试（直接打线上库，用模拟 JWT 跑 RPC）
  *
@@ -25,6 +26,7 @@ function loadEnv() {
   }
 }
 loadEnv()
+loadSecrets()
 
 const PAT = process.env.SUPABASE_ACCESS_TOKEN
 const REF = process.env.SUPABASE_PROJECT_REF

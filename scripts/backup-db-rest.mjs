@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * Supabase 数据库备份（REST 版，不依赖 Management API / PAT）
  *
@@ -34,6 +35,7 @@ function loadEnv() {
   }
 }
 loadEnv()
+loadSecrets()
 
 const BASE = (process.env.SUPABASE_URL || '').replace(/\/+$/, '')
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY

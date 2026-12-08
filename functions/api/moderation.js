@@ -69,9 +69,6 @@ export async function onRequest(context) {
     const u = await who.json()
     if (!u?.id) return json({ error: '登录状态无效' }, 401)
     operator = { kind: 'user', token: userToken, id: u.id, email: u.email }
-  } else if (!isCron) {
-    const legacy = await verifyLegacyAdmin(request, env)
-    if (legacy) operator = { kind: 'legacy-admin' }
   }
 
   if (!operator && !isCron) return json({ error: '请先登录' }, 401)
@@ -103,7 +100,8 @@ async function getQueue(env, body, operator) {
   const limit = Math.min(parseInt(body?.limit, 10) || 50, 200)
   const kind = String(body?.kind || 'all')   // all | post | practice
 
-  // 权限：优先用调用者自己的 RPC（函数内自查 role）；历史口令通道则用 service_role 读
+  // 队列含联系方式等个人信息，只允许登录用户的 RPC 读取（函数内再查 role）。
+  // 旧共享口令不再具备队列读取能力，避免一个口令泄露就拖走整批 PII。
   if (operator?.kind === 'user') {
     const res = await rpc(env, 'get_review_queue', {}, operator.token)
     if (!res.ok) return { error: '不是审核员或无权限读取队列', status: 403 }
@@ -112,17 +110,7 @@ async function getQueue(env, body, operator) {
     return { ok: true, items: filterQueue(Array.isArray(rows) ? rows : [], kind, limit), operator: operator.email || operator.id }
   }
 
-  const listKeys = 'id,title,status,created_at,review_note,ai_score,ai_label,ai_reasons,review_state,claimed_by,claimed_at,reviewed_by,reviewed_at'
-  const out = []
-  if (kind !== 'practice') {
-    const r = await rest(env, `posts?select=${listKeys},content,team_name,contact,category,author_id&status=in.(draft,pending)&order=created_at.desc&limit=${limit}`)
-    out.push(...(await r.json()).map((x) => ({ ...x, kind: 'post' })))
-  }
-  if (kind !== 'post') {
-    const p = await rest(env, `practices?select=${listKeys},summary,school,team_name,location,contact,created_by&status=in.(draft,pending)&order=created_at.desc&limit=${limit}`)
-    out.push(...(await p.json()).map((x) => ({ ...x, kind: 'practice' })))
-  }
-  return { ok: true, items: out, operator: 'legacy-admin' }
+  return { error: '队列只对登录审核员开放', status: 403 }
 }
 
 function filterQueue(rows, kind, limit) {

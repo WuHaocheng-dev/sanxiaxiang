@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * 一键给 Cloudflare Pages 项目补齐运行时依赖
  *
@@ -45,6 +46,7 @@ function loadEnv() {
   }
 }
 loadEnv()
+loadSecrets()
 
 const log = (...a) => console.log(...a)
 const ok = (...a) => console.log('  ✓', ...a)

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * Supabase 数据库备份（免 pg_dump，走 Management API）
  *
@@ -35,6 +36,7 @@ function loadEnv() {
   }
 }
 loadEnv()
+loadSecrets()
 const PAT = process.env.SUPABASE_ACCESS_TOKEN
 const REF = process.env.SUPABASE_PROJECT_REF
 if (!PAT || !REF) die('缺少 SUPABASE_ACCESS_TOKEN / SUPABASE_PROJECT_REF（写在 .env.cf）')

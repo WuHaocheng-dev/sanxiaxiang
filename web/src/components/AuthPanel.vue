@@ -197,7 +197,7 @@ function closeWx() {
 
 onBeforeUnmount(stopWxPoll)
 
-const pwOk = computed(() => password.value.length >= 8)
+const pwOk = computed(() => password.value.length >= 10 && /[A-Za-z]/.test(password.value) && /\d/.test(password.value))
 /** 登录不校验图片验证码：它是本地 SVG，脚本可绕过，挡不住任何真实攻击，却会拦掉真用户 */
 const canSubmit = computed(() => {
   if (busy.value) return false
@@ -399,7 +399,7 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
             class="auth-input"
             :type="showPw ? 'text' : 'password'"
             :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
-            placeholder="密码（至少 8 位）"
+            placeholder="密码（至少 10 位，含字母和数字）"
             @keyup.enter="submit"
           />
           <button
@@ -414,7 +414,7 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
           </button>
         </label>
         <p v-if="mode === 'register' && password" class="pw-hint" :class="{ bad: !pwOk }">
-          {{ pwOk ? '✓ 够长了，记住它就行' : '还差一点：至少 8 位' }}
+          {{ pwOk ? '✓ 长度和字符类型达标' : '至少 10 位，且同时包含字母和数字；别用生日、手机号、学号' }}
         </p>
 
         <div v-if="mode === 'register'" class="cap-row">

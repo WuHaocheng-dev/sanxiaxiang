@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * 把 web/src/data/*.json 的编辑内容灌进 Supabase（一次性 / 可重复执行）
  *
@@ -34,6 +35,7 @@ function loadEnv() {
   }
 }
 loadEnv()
+loadSecrets()
 
 const SB_TOKEN = process.env.SUPABASE_ACCESS_TOKEN
 const REF = process.env.SUPABASE_PROJECT_REF || 'zeeodtehlkftttnjudfc'

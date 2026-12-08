@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * 运维脚本：给「已经存在」的账号重设密码。
  *
@@ -26,6 +27,7 @@ function loadEnv() {
   }
 }
 loadEnv()
+loadSecrets()
 
 const PAT = process.env.SUPABASE_ACCESS_TOKEN
 const REF = process.env.SUPABASE_PROJECT_REF
@@ -66,10 +68,9 @@ async function serviceKey() {
 async function main() {
   const { sr: serviceKeyVal, anon } = await serviceKey()
 
-  /* 国内网络对 *.supabase.co 有 SNI 阻断，直连必失败；
-     站点同源反代 /sb/* 白名单含 auth/v1，借它走 Admin API。 */
-  const siteBase = (process.env.SITE_URL || 'https://sanxiaxiang-team.pages.dev').replace(/\/+$/, '')
-  const authBase = `${siteBase}/sb/auth/v1`
+  /* 直连 Supabase Auth Admin API。国内网络曾用站点 /sb/* 反代兜底，
+     但反代只白名单了公开 auth 路径，admin/users 会被 403；这里直接走项目域名。 */
+  const authBase = `https://${REF}.supabase.co/auth/v1`
   const H = { apikey: serviceKeyVal, Authorization: `Bearer ${serviceKeyVal}`, 'Content-Type': 'application/json' }
 
   // 1. 只查，不建

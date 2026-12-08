@@ -1,0 +1,16 @@
+{
+  "name": "sanxiaxiang-platform",
+  "private": true,
+  "version": "1.19.0",
+  "description": "三下乡实践交流平台：web 前端 + desktop 壳 + Pages Functions",
+  "scripts": {
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web run build",
+    "preview": "npm --prefix web run preview",
+    "test": "npm --prefix web run test",
+    "test:smoke": "npm --prefix web run test:smoke",
+    "desktop": "npm --prefix desktop run dist",
+    "smoke": "node scripts/smoke.mjs",
+    "deploy": "node scripts/deploy-cf.mjs"
+  }
+}

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * 在线上库执行一条只读/可写 SQL（走 Supabase Management API 的 /database/query）
  *
@@ -27,6 +28,7 @@ function loadEnv() {
   }
 }
 loadEnv()
+loadSecrets()
 
 const PAT = process.env.SUPABASE_ACCESS_TOKEN
 const REF = process.env.SUPABASE_PROJECT_REF

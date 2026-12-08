@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { loadEnv as loadSecrets } from './lib/secrets.mjs'
 /**
  * 生成 sitemap.xml + robots.txt
  *
@@ -37,6 +38,7 @@ function loadEnv(file) {
 }
 loadEnv(path.join(ROOT, 'web', '.env'))
 loadEnv(path.join(ROOT, '.env.cf'))
+loadSecrets()
 
 const SB_URL = process.env.VITE_SUPABASE_URL
 const SB_KEY = process.env.VITE_SUPABASE_ANON_KEY
