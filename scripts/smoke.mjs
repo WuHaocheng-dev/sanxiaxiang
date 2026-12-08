@@ -17,7 +17,8 @@ import { loadEnv as loadSecrets } from './lib/secrets.mjs'
  *
  * 可选环境变量：
  *   SMOKE_EMAIL / SMOKE_PASSWORD   已有账号，填了就跳过 Admin API 准备步骤
- *   自动准备账号需要 .env.cf 里的 SUPABASE_ACCESS_TOKEN / SUPABASE_PROJECT_REF
+ *   自动准备账号需要 DPAPI 仓里的 SUPABASE_ACCESS_TOKEN / SUPABASE_PROJECT_REF
+ *   （由 scripts/lib/secrets.mjs 读取；不再依赖仓库 .env.cf）
  */
 import { readFileSync, existsSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
@@ -104,7 +105,7 @@ async function retryFetch(url, opts, attempts = 3) {
 async function ensureTestAccount() {
   const pat = process.env.SUPABASE_ACCESS_TOKEN
   const ref = process.env.SUPABASE_PROJECT_REF
-  if (!pat || !ref) return { error: '缺少 SUPABASE_ACCESS_TOKEN / SUPABASE_PROJECT_REF（.env.cf）' }
+  if (!pat || !ref) return { error: '缺少 SUPABASE_ACCESS_TOKEN / SUPABASE_PROJECT_REF（DPAPI 密钥仓）' }
   const mgmt = (p) => `https://api.supabase.com/v1/projects/${ref}${p}`
   const mgmtHeaders = { Authorization: `Bearer ${pat}`, 'Content-Type': 'application/json' }
   try {
