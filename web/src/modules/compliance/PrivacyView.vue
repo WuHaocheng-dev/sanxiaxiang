@@ -5,7 +5,7 @@ import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
 <template>
   <div class="container page">
     <h1>隐私政策</h1>
-    <p class="updated">更新日期：2026 年 12 月 7 日 · 生效日期：2026 年 12 月 7 日</p>
+    <p class="updated">更新日期：2026 年 12 月 8 日 · 生效日期：2026 年 12 月 8 日</p>
 
     <div class="card doc">
       <p class="lead">
@@ -178,7 +178,8 @@ import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
 
       <h2>十、政策更新与联系我们</h2>
       <p>
-        本政策发生重大变化时，我们会在首页或登录页显著提示。继续使用前，请阅读更新后的版本。
+        本政策发生重大变化（处理目的、信息类型、共享对象等）时，我们会单独提示，不会仅以“继续使用”推定你同意；
+        你可以选择停止使用或注销账号。仅作文字修正、链接调整且不影响你权益的，不重复征得同意。
       </p>
       <p>
         联系、投诉、申请账号或行使个人信息权利：

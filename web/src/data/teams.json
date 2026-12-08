@@ -95,6 +95,7 @@
     ],
     "status": "active",
     "pinned": false,
+    "isDemo": true,
     "createdAt": "2026-05-20"
   },
   {
@@ -123,6 +124,7 @@
     ],
     "status": "active",
     "pinned": false,
+    "isDemo": true,
     "createdAt": "2026-06-01"
   }
 ]
