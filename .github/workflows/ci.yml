@@ -39,5 +39,8 @@ jobs:
       - name: 生产构建
         run: npm run build
 
+      - name: 检查首屏 JS 预算
+        run: node ../scripts/check-bundle-budget.mjs
+
       - name: 集成测试
         run: npm test

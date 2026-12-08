@@ -9,6 +9,7 @@
     "preview": "npm --prefix web run preview",
     "test": "npm --prefix web run test",
     "test:smoke": "node scripts/smoke.mjs",
+    "budget": "node scripts/check-bundle-budget.mjs",
     "desktop": "npm --prefix desktop run dist",
     "smoke": "node scripts/smoke.mjs",
     "deploy": "node scripts/deploy-cf.mjs"
