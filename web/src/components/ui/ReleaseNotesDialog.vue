@@ -23,8 +23,18 @@ import { APP_VERSION, isDesktopApp, isAndroidApp } from '../../services/update.j
 const open = ref(false)
 const latest = ref(null)      // updates.json 里最新一版 { version, date, title, highlights }
 const applying = ref(false)
+/**
+ * 两种形态：
+ *   update —— Service Worker 已在后台装好新版，问用户「现在刷新还是等下次」
+ *   news   —— 只是告诉用户「这一版改了什么」，不涉及刷新
+ * 前者由 sx:sw-update 触发，后者在页面加载时按版本各弹一次。
+ */
+const mode = ref('update')
 // 同一版本只打扰一次：用户选「继续用当前版本」后记住，别每次刷新都弹
 const DISMISS_KEY = 'sx:update-dismissed'
+const NEWS_KEY = 'sx:notes-seen'
+let newsTimer = null
+let pendingNews = false
 
 const hasNewer = computed(() => {
   if (!latest.value?.version) return false
@@ -50,8 +60,48 @@ function dismissedFor(v) {
   try { return localStorage.getItem(DISMISS_KEY) === String(v) } catch { return false }
 }
 
+/* ---------- 「这一版改了什么」 ---------- */
+function noteSeen() {
+  try { return localStorage.getItem(NEWS_KEY) === String(latest.value?.version || '') } catch { return true }
+}
+function markNoteSeen() {
+  try { if (latest.value?.version) localStorage.setItem(NEWS_KEY, String(latest.value.version)) } catch { /* 忽略 */ }
+}
+function publicNoticeSeen() {
+  try { return localStorage.getItem('sx:public-notice-v1') === '1' } catch { return true }
+}
+
+function showNews() {
+  if (open.value || !latest.value?.version || noteSeen()) return
+  mode.value = 'news'
+  open.value = true
+}
+
+/* 开站告示还没看过时先别抢戏：等它关掉再弹更新公告 */
+function onPublicNoticeClosed() {
+  if (!pendingNews) return
+  pendingNews = false
+  clearTimeout(newsTimer)
+  newsTimer = setTimeout(showNews, 500)
+}
+
+function bootNews() {
+  // ?notes=1 强制打开，便于分享「这一版改了什么」或人工验收
+  if (new URLSearchParams(location.search).get('notes') === '1') {
+    if (latest.value?.version) { mode.value = 'news'; open.value = true }
+    return
+  }
+  if (navigator.webdriver) return // 自动化环境不弹，避免挡住 E2E 首屏点击（与 PublicNotice 一致）
+  if (noteSeen()) return
+  if (!publicNoticeSeen()) { pendingNews = true; return }
+  // 与开屏节奏对齐：开屏幕布没退完就弹公告，看起来像两层遮罩打架
+  const fast = document.documentElement.classList.contains('splash-fast')
+  newsTimer = setTimeout(showNews, fast ? 950 : 2250)
+}
+
 async function onSwUpdate() {
   await loadNotes()
+  mode.value = 'update'
   // 双保险：SW 说有新版、且公告里的版本号确实比当前新，才弹
   if (hasNewer.value && !dismissedFor(latest.value.version)) open.value = true
   else open.value = true // 公告异常时也弹（极简形态），别让更新静默丢失
@@ -59,6 +109,7 @@ async function onSwUpdate() {
 
 async function applyNow() {
   applying.value = true
+  markNoteSeen()
   try {
     const reg = await navigator.serviceWorker?.getRegistration()
     reg?.waiting?.postMessage({ type: 'SKIP_WAITING' })
@@ -68,7 +119,13 @@ async function applyNow() {
 }
 
 function later() {
-  try { localStorage.setItem(DISMISS_KEY, String(latest.value?.version || '')) } catch { /* 忽略 */ }
+  if (mode.value === 'news') {
+    markNoteSeen()
+  } else {
+    try { localStorage.setItem(DISMISS_KEY, String(latest.value?.version || '')) } catch { /* 忽略 */ }
+    // 刷新提示已经看过，同一版的「改了什么」不必紧接着再弹一遍
+    markNoteSeen()
+  }
   open.value = false
 }
 
@@ -76,21 +133,32 @@ onMounted(() => {
   // 桌面/安卓走原生更新通道（UpdateCenter），网页版才用这里
   if (isDesktopApp || isAndroidApp) return
   window.addEventListener('sx:sw-update', onSwUpdate)
+  window.addEventListener('sx:notice-closed', onPublicNoticeClosed)
+  // 发版公告与「有新版本可刷新」无关：只要公告版本没看过，就按版本弹一次
+  loadNotes().then(bootNews)
 })
-onUnmounted(() => window.removeEventListener('sx:sw-update', onSwUpdate))
+onUnmounted(() => {
+  clearTimeout(newsTimer)
+  window.removeEventListener('sx:sw-update', onSwUpdate)
+  window.removeEventListener('sx:notice-closed', onPublicNoticeClosed)
+})
 </script>
 
 <template>
   <Transition name="rn">
     <div v-if="open" class="rn-mask" @click.self="later">
-      <section class="rn" role="dialog" aria-modal="true" aria-label="更新公告">
+      <section class="rn" role="dialog" aria-modal="true" :aria-label="mode === 'news' ? '更新公告' : '新版本提示'">
         <button class="rn-x" aria-label="关闭" @click="later"><X :size="16" /></button>
 
         <header class="rn-head">
-          <span class="rn-badge"><Sparkles :size="17" /></span>
+          <span class="rn-badge">
+            <Megaphone v-if="mode === 'news'" :size="17" />
+            <Sparkles v-else :size="17" />
+          </span>
           <div class="rn-title">
-            <b>新版本已就绪</b>
-            <em v-if="latest">v{{ APP_VERSION }} → v{{ latest.version }} · {{ latest.date }}</em>
+            <b>{{ mode === 'news' ? '这一版更新了什么' : '新版本已就绪' }}</b>
+            <em v-if="latest && mode === 'news'">v{{ latest.version }} · {{ latest.date }}</em>
+            <em v-else-if="latest">v{{ APP_VERSION }} → v{{ latest.version }} · {{ latest.date }}</em>
             <em v-else>更新已在后台完成准备</em>
           </div>
         </header>
@@ -105,15 +173,25 @@ onUnmounted(() => window.removeEventListener('sx:sw-update', onSwUpdate))
         <p v-else class="rn-fallback">本次更新包含功能改进与问题修复。</p>
 
         <p class="rn-hint">
-          更新在后台进行，不丢任何已发布的内容。选「继续用当前版本」可以现在不更新，
-          等你下次打开时自动完成。
+          <template v-if="mode === 'news'">
+            网页版不需要重新安装，刷新页面就是最新。更早的版本记录在「我的 → 更新日志」里，随时可回看。
+          </template>
+          <template v-else>
+            更新在后台进行，不丢任何已发布的内容。选「继续用当前版本」可以现在不更新，
+            等你下次打开时自动完成。
+          </template>
         </p>
 
         <footer class="rn-foot">
-          <button class="rn-btn ghost" :disabled="applying" @click="later">继续用当前版本</button>
-          <button class="rn-btn primary" :disabled="applying" @click="applyNow">
-            <RefreshCw :size="14" :class="{ spin: applying }" /> {{ applying ? '正在更新…' : '立即更新' }}
-          </button>
+          <template v-if="mode === 'news'">
+            <button class="rn-btn primary" @click="later">知道了</button>
+          </template>
+          <template v-else>
+            <button class="rn-btn ghost" :disabled="applying" @click="later">继续用当前版本</button>
+            <button class="rn-btn primary" :disabled="applying" @click="applyNow">
+              <RefreshCw :size="14" :class="{ spin: applying }" /> {{ applying ? '正在更新…' : '立即更新' }}
+            </button>
+          </template>
         </footer>
       </section>
     </div>
@@ -142,6 +220,7 @@ onUnmounted(() => window.removeEventListener('sx:sw-update', onSwUpdate))
   position: absolute; top: 12px; right: 12px;
   width: 28px; height: 28px; display: grid; place-items: center;
   border-radius: 8px; color: #9A948B; background: transparent;
+  border: 0; padding: 0; cursor: pointer;
 }
 .rn-x:hover { background: rgba(28, 25, 20, 0.05); color: #2B2B2B; }
 
@@ -174,6 +253,7 @@ onUnmounted(() => window.removeEventListener('sx:sw-update', onSwUpdate))
 .rn-btn {
   display: inline-flex; align-items: center; gap: 5px;
   height: 38px; padding: 0 16px; border-radius: 10px;
+  border: 0; background: transparent; cursor: pointer;
   font-size: 13.5px; font-weight: 500;
   transition: background 160ms, transform 120ms;
 }

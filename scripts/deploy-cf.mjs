@@ -70,10 +70,19 @@ const PROJECT = process.env.CF_PROJECT || 'sanxiaxiang-team'
 const GH_REPO = (process.env.GH_REPO || 'WuHaocheng-dev/sanxiaxiang').replace(/^\/+|\/+$/g, '')
 const MAX_PAGES_FILE = 25 * 1024 * 1024
 
-/** 当前版本号以 desktop/package.json 为准（桌面端已不再生成 latest.json 清单） */
+/**
+ * 当前版本号以 web/android/app/build.gradle 的 versionName 为准——它同时也是
+ * 网页版 __APP_VERSION__ 的来源（vite.config.js 里 gradle 优先于 package.json）。
+ * 2026-12-08 起安装包下线，不再以 desktop/package.json 为准。
+ */
 const VERSION = (() => {
   try {
-    return JSON.parse(fss.readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8')).version || '1.0.0'
+    const gradle = fss.readFileSync(path.join(ROOT, 'web', 'android', 'app', 'build.gradle'), 'utf8')
+    const m = gradle.match(/versionName\s+"([^"]+)"/)
+    if (m) return m[1]
+  } catch { /* 没有壳工程就退回 package.json */ }
+  try {
+    return JSON.parse(fss.readFileSync(path.join(ROOT, 'web', 'package.json'), 'utf8')).version || '1.0.0'
   } catch {
     return '1.0.0'
   }
@@ -282,13 +291,8 @@ async function main() {
   const dlSrc = path.join(ROOT, 'site', 'download.html')
   if (fss.existsSync(dlSrc)) {
     let html = await fs.readFile(dlSrc, 'utf8')
-    // 下载按钮统一指向同源 /dl/<ASCII 名>；Functions 负责去 GitHub 取流并缓存。
-    html = html.replace(/href="(?:\.\/)?download\/([^"]+)"/g, (_, raw) => {
-      const file = decodeURIComponent(raw)
-      const ascii = asciiInstallerName(file, VERSION)
-      return `href="${DL_PATH}/${ascii}"`
-    })
-    // 页面上的版本号也跟着走：模板里写死旧版本会出现「按钮下的是 1.2.3、标题写着 1.2.2」
+    // 2026-12-08：不再分发安装包，入口页只留网页版 + 更新记录，因此不再改写下载链接
+    // 页面上的版本号跟着构建走：模板里写死旧版本会出现「页脚写着旧版、站内已是新版」
     html = html.replace(/(?<![\d.])\d+\.\d+\.\d+/g, VERSION)
     // 页脚邮箱入口：模板只留占位，构建时从 web/src/config/site.js 注入真实地址
     html = html.replace(
@@ -313,28 +317,16 @@ async function main() {
   }
   if (fss.existsSync(path.join(STAGE, 'sw.js'))) ok('Service Worker 已包含（离线缓存可用）')
 
-  /* 4. 准备安装包映射：桌面端不再自动更新，不生成 latest.yml/latest.json */
-  step(4, '准备下载页与安装包映射')
-  const installerFiles = fss.existsSync(INSTALLERS)
-    ? (await fs.readdir(INSTALLERS)).filter((n) => /\.(exe|apk)$/i.test(n))
-    : []
-  /** 原始文件名（中文） → GitHub Releases 里的 ASCII 资产名 */
-  const asciiOf = new Map(installerFiles.map((n) => [n, asciiInstallerName(n, VERSION)]))
-  for (const [from, ascii] of asciiOf) ok(`安装包 ${from} → ${DL_PATH}/${ascii}（回源 GitHub Releases）`)
-
-  // 下载页的日期/体积在装配阶段直接写死，不再依赖已删除的 /update 清单
+  /* 4. 写下日期与版本（安装包已下线，不再有体积/下载链接要替换） */
+  step(4, '写下入口页的日期与版本')
   const pagePath = path.join(STAGE, 'download.html')
   if (fss.existsSync(pagePath)) {
-    const mb = (n) => `${(n / 1048576).toFixed(1)} MB`
     const day = new Date()
     const dateText = `${day.getFullYear()} 年 ${day.getMonth() + 1} 月 ${day.getDate()} 日`
     let page = await fs.readFile(pagePath, 'utf8')
     page = page.replace(/(<span data-date>)[^<]*(<\/span>)/g, `$1${dateText}$2`)
-    const setup = installerFiles.find((n) => /Setup/i.test(n))
-    const apk = installerFiles.find((n) => /\.apk$/i.test(n))
-    if (setup) page = page.replace(/(<b data-size="setup">)[^<]*(<\/b>)/g, `$1${mb(fss.statSync(path.join(INSTALLERS, setup)).size)}$2`)
-    if (apk) page = page.replace(/(<b data-size="apk">)[^<]*(<\/b>)/g, `$1${mb(fss.statSync(path.join(INSTALLERS, apk)).size)}$2`)
     await fs.writeFile(pagePath, page, 'utf8')
+    ok(`入口页版本 v${VERSION} · 更新于 ${dateText}`)
   }
 
   /* 5. 发布 */
@@ -342,7 +334,7 @@ async function main() {
   if (DRY) {
     log(`    wrangler pages deploy .cf-dist --project-name ${PROJECT} --branch main --commit-dirty=true`)
     log(`\n  站点地址：${SITE_URL}`)
-    log(`  下载入口：${SITE_URL}${DL_PATH}/<文件名>  →  ${GH_DL_BASE}/<文件名>`)
+    log(`  入口页：${SITE_URL}/download（网页版 + 更新记录，无安装包）`)
     log('\n  dry-run 结束，未发布任何内容。\n')
     return
   }
@@ -350,23 +342,17 @@ async function main() {
   runWrangler(['pages', 'deploy', '.cf-dist', '--project-name', PROJECT, '--branch', 'main', '--commit-dirty=true'])
   ok(`Pages 已发布：${SITE_URL}`)
 
-  /* 6. 校验下载链路：只看响应头，不下整包 */
-  step(6, '校验下载链路（/dl 同源代理 → GitHub Releases）')
-  if (PAGES_ONLY || !asciiOf.size) {
-    warn('跳过：本次没有参与分发的安装包（或 --pages-only）')
-  } else {
-    for (const ascii of asciiOf.values()) {
-      const r = await headProbe(`${SITE_URL}${DL_PATH}/${ascii}`)
-      if (r.status === 200 || r.status === 206) {
-        const mb = r.length ? `（${(Number(r.length) / 1048576).toFixed(1)} MB）` : ''
-        ok(`${DL_PATH}/${ascii} 可下载 ${mb}`)
-      } else if (r.status === 404) {
-        warn(`  ${DL_PATH}/${ascii} → 404：GitHub Releases 里还没有这个资产`)
-        warn(`  用 gh release upload ${GH_TAG} deliverables/<文件> 手动上传，或到 GitHub 网页上传`)
-      } else {
-        warn(`${DL_PATH}/${ascii} → HTTP ${r.status}：${r.detail || '代理取流失败'}`)
-      }
-    }
+  /* 6. 核一遍入口页：确认再没有任何安装包入口 */
+  step(6, '确认入口页已无安装包入口')
+  try {
+    const res = await fetch(`${SITE_URL}/download`, { signal: AbortSignal.timeout(15000) })
+    const html = await res.text()
+    const leftovers = html.match(/href="[^"]*\.(exe|apk)"/gi) || []
+    if (res.ok && !leftovers.length) ok('入口页 200，未发现 .exe / .apk 链接')
+    else if (!res.ok) warn(`入口页返回 HTTP ${res.status}，稍后再看`)
+    else warn(`入口页仍有 ${leftovers.length} 个安装包链接：${leftovers.slice(0, 3).join('、')}`)
+  } catch (e) {
+    warn(`入口页探活失败：${String(e?.message || e)}`)
   }
 
   /* 7. 同步 Pages Functions 环境变量（.env.cf 里 FUNC_XXX=... → 环境变量 XXX，合并写入） */
@@ -382,24 +368,10 @@ async function main() {
   }
 
   log(`\n下一步（脚本不会替你改，需要时手动执行）：`)
-  log(`  1) 桌面端不自动更新：需要新版本时，把 deliverables/ 里的安装包上传到 GitHub Releases 并更新下载页`)
+  log(`  1) 发版公告：web/public/content/updates.json 顶部加一条（version 与 gradle 的 versionName 对齐），站内会按版本各弹一次`)
   log(`  2) Supabase 跳转白名单加上：${SITE_URL}/**`)
-  log(`  3) 原生壳若要经 /sb 反代，设置 FUNC_SITE_ORIGINS 为它的精确 origin`)
+  log(`  3) 原生壳已下线；如以后重启壳工程，再设置 FUNC_SITE_ORIGINS 为它的精确 origin`)
   log('')
-}
-
-/** HEAD 探活：跟随跳转、10s 超时，返回状态码与长度 */
-async function headProbe(url) {
-  try {
-    const res = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(15000) })
-    return {
-      status: res.status,
-      length: res.headers.get('content-length'),
-      detail: (await res.text().catch(() => '')).slice(0, 160)
-    }
-  } catch (e) {
-    return { status: 0, detail: String(e?.message || e) }
-  }
 }
 
 /**

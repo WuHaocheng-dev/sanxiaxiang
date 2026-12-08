@@ -177,6 +177,8 @@ onUnmounted(() => {
   border-radius: 8px;
   color: var(--c-text-mute, #918A7E);
   background: transparent;
+  border: 0;
+  padding: 0;
   cursor: pointer;
 }
 .pn-x:hover { background: rgba(28, 25, 20, 0.05); color: var(--c-text, #1C1A17); }
@@ -300,6 +302,7 @@ onUnmounted(() => {
   flex: none;
   min-height: 42px;
   padding: 0 22px;
+  border: 0;
   border-radius: 999px;
   background: var(--c-red, #C8102E);
   color: #fff;
