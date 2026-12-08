@@ -34,7 +34,6 @@ const mode = ref('update')
 const DISMISS_KEY = 'sx:update-dismissed'
 const NEWS_KEY = 'sx:notes-seen'
 let newsTimer = null
-let pendingNews = false
 
 const hasNewer = computed(() => {
   if (!latest.value?.version) return false
@@ -77,14 +76,6 @@ function showNews() {
   open.value = true
 }
 
-/* 开站告示还没看过时先别抢戏：等它关掉再弹更新公告 */
-function onPublicNoticeClosed() {
-  if (!pendingNews) return
-  pendingNews = false
-  clearTimeout(newsTimer)
-  newsTimer = setTimeout(showNews, 500)
-}
-
 function bootNews() {
   // ?notes=1 强制打开，便于分享「这一版改了什么」或人工验收
   if (new URLSearchParams(location.search).get('notes') === '1') {
@@ -93,7 +84,8 @@ function bootNews() {
   }
   if (navigator.webdriver) return // 自动化环境不弹，避免挡住 E2E 首屏点击（与 PublicNotice 一致）
   if (noteSeen()) return
-  if (!publicNoticeSeen()) { pendingNews = true; return }
+  // 第一次来的人先看「平台说明」，别紧接着再弹一条更新公告；直接记成已读
+  if (!publicNoticeSeen()) { markNoteSeen(); return }
   // 与开屏节奏对齐：开屏幕布没退完就弹公告，看起来像两层遮罩打架
   const fast = document.documentElement.classList.contains('splash-fast')
   newsTimer = setTimeout(showNews, fast ? 950 : 2250)
@@ -133,14 +125,12 @@ onMounted(() => {
   // 桌面/安卓走原生更新通道（UpdateCenter），网页版才用这里
   if (isDesktopApp || isAndroidApp) return
   window.addEventListener('sx:sw-update', onSwUpdate)
-  window.addEventListener('sx:notice-closed', onPublicNoticeClosed)
   // 发版公告与「有新版本可刷新」无关：只要公告版本没看过，就按版本弹一次
   loadNotes().then(bootNews)
 })
 onUnmounted(() => {
   clearTimeout(newsTimer)
   window.removeEventListener('sx:sw-update', onSwUpdate)
-  window.removeEventListener('sx:notice-closed', onPublicNoticeClosed)
 })
 </script>
 

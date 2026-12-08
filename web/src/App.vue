@@ -9,6 +9,7 @@ import RightRail from './components/ui/RightRail.vue'
 import SpotlightSearch from './components/ui/SpotlightSearch.vue'
 import UpdateCenter from './components/ui/UpdateCenter.vue'
 import ReleaseNotesDialog from './components/ui/ReleaseNotesDialog.vue'
+import RecoveryGate from './components/ui/RecoveryGate.vue'
 import PublicNotice from './components/ui/PublicNotice.vue'
 import { isDesktopApp, isAndroidApp } from './services/update.js'
 import WelcomeIntro from './components/ui/WelcomeIntro.vue'
@@ -428,6 +429,9 @@ function openNotice() {
 
     <!-- 开站告示：公益属性 + 三下乡参加形式；首次自动弹，页脚可重看 -->
     <PublicNotice />
+
+    <!-- 重置密码兜底：链接落到任何页面都能设新密码（不依赖 Redirect 白名单） -->
+    <RecoveryGate />
 
     <!-- 桌面安装版 / 安卓包的更新中心（网页环境自动不显示） -->
     <UpdateCenter />
