@@ -566,8 +566,8 @@ async function submitReport() {
 .author.clickable:hover { text-decoration: underline; opacity: .85; }
 .by-avatar {
   width: 38px; height: 38px; border-radius: 50%; flex: none; overflow: hidden;
-  display: grid; place-items: center; color: #fff; font-size: 16px; font-weight: 600;
-  background: linear-gradient(135deg, var(--c-red), var(--c-gold));
+  display: grid; place-items: center; color: var(--c-text-soft); font-size: 16px; font-weight: 600;
+  background: var(--c-line-soft); border: 1px solid var(--c-line);
 }
 .by-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .by-avatar i { font-style: normal; }

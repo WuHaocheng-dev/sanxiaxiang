@@ -197,7 +197,16 @@ function closeWx() {
 
 onBeforeUnmount(stopWxPoll)
 
-const pwOk = computed(() => password.value.length >= 10 && /[A-Za-z]/.test(password.value) && /\d/.test(password.value))
+/* 常见弱口令片段：Supabase 的 HIBP 校验要 Pro 计划，免费版用本地黑名单兜底。
+   不追求穷举，只挡「password123 / abc1234567 / qwerty1234 / 1234567890」这类最常被撞库的。 */
+const WEAK_PW = /(?:password|passw0rd|qwerty|abc123|123456|admin|iloveyou|welcome|letmein)/i
+const pwOk = computed(() => {
+  const pw = password.value
+  return pw.length >= 10 &&
+    /[A-Za-z]/.test(pw) && /\d/.test(pw) &&
+    !WEAK_PW.test(pw) &&
+    !/(.)\1{4,}/.test(pw) // 连续 5 个相同字符
+})
 /** 登录不校验图片验证码：它是本地 SVG，脚本可绕过，挡不住任何真实攻击，却会拦掉真用户 */
 const canSubmit = computed(() => {
   if (busy.value) return false
@@ -414,7 +423,7 @@ watch(altOpen, (v) => { if (v) { error.value = ''; notice.value = '' } })
           </button>
         </label>
         <p v-if="mode === 'register' && password" class="pw-hint" :class="{ bad: !pwOk }">
-          {{ pwOk ? '✓ 长度和字符类型达标' : '至少 10 位，且同时包含字母和数字；别用生日、手机号、学号' }}
+          {{ pwOk ? '✓ 长度和字符类型达标' : '至少 10 位且含字母和数字；别用 password123、生日、手机号、学号' }}
         </p>
 
         <div v-if="mode === 'register'" class="cap-row">

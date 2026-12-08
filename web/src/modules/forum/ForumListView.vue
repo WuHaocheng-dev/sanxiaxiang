@@ -314,8 +314,8 @@ onUnmounted(() => { touching = false })
 .byline.clickable:hover .author { text-decoration: underline; }
 .avatar-mini {
   width: 19px; height: 19px; border-radius: 50%; overflow: hidden; flex: none;
-  display: grid; place-items: center; background: linear-gradient(135deg, var(--c-red), var(--c-gold));
-  color: #fff; font-size: 10px; font-style: normal;
+  display: grid; place-items: center; background: var(--c-line-soft);
+  border: 1px solid var(--c-line); color: var(--c-text-soft); font-size: 10px; font-style: normal;
 }
 .avatar-mini img { width: 100%; height: 100%; object-fit: cover; }
 .avatar-mini i { font-style: normal; font-weight: 600; }
