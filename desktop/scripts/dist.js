@@ -87,7 +87,11 @@ const OUT = pickOutDir().dir
 
 function run(label, cmd, args) {
   console.log(`\n=== ${label} ===`)
-  const r = spawnSync(cmd, args, { cwd: DESKTOP, stdio: 'inherit', env, shell: process.platform === 'win32' })
+  // 只有 npx 需要经由 cmd.exe 解析（npx 是 .cmd 包装脚本）；
+  // node 自身的可执行路径可能带空格（例如用户名目录是 “Doubao User Data”），
+  // 一旦走 shell 就会被按空格拆成两段，报 “'C:\Users\Lenovo\AppData' 不是命令”。
+  const useShell = process.platform === 'win32' && cmd === 'npx'
+  const r = spawnSync(cmd, args, { cwd: DESKTOP, stdio: 'inherit', env, shell: useShell })
   if (r.error || r.status !== 0) {
     console.error(`\n[dist] ❌ ${label} 失败（status=${r.status}）`)
     if (r.error) console.error(r.error.message)

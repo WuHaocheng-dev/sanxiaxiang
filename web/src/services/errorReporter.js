@@ -14,7 +14,7 @@
  * 读权限只给审核员/管理员（见 migrate_20261112_error_logs.sql）。
  */
 import { supabase, isRemoteMode } from './internal.js'
-import { APP_VERSION } from './update.js'
+import { APP_VERSION } from './version.js'
 
 const STORE_KEY = 'sx:reported-v1'
 const COOLDOWN_MS = 30 * 60 * 1000

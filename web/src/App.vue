@@ -7,11 +7,9 @@ import './utils/offline.js'
 import BrandLogo from './components/BrandLogo.vue'
 import RightRail from './components/ui/RightRail.vue'
 import SpotlightSearch from './components/ui/SpotlightSearch.vue'
-import UpdateCenter from './components/ui/UpdateCenter.vue'
 import ReleaseNotesDialog from './components/ui/ReleaseNotesDialog.vue'
 import RecoveryGate from './components/ui/RecoveryGate.vue'
 import PublicNotice from './components/ui/PublicNotice.vue'
-import { isDesktopApp, isAndroidApp } from './services/update.js'
 import WelcomeIntro from './components/ui/WelcomeIntro.vue'
 import { useAuthStore } from './stores/auth.js'
 import { useNavStore } from './stores/nav.js'
@@ -424,7 +422,7 @@ function openNotice() {
 
     <!-- 网页/PWA 更新公告：带更新说明、可选立即更新或继续用旧版。
          旧的裸 toast（「点击刷新」四个字说不清更新了啥）已被它取代。
-         桌面安装版 / 安卓包仍走 UpdateCenter 的原生更新通道。 -->
+         桌面外壳与安卓包只嵌入同一份网页，不再维护第二套更新通道。 -->
     <ReleaseNotesDialog />
 
     <!-- 开站告示：公益属性 + 三下乡参加形式；首次自动弹，页脚可重看 -->
@@ -432,9 +430,6 @@ function openNotice() {
 
     <!-- 重置密码兜底：链接落到任何页面都能设新密码（不依赖 Redirect 白名单） -->
     <RecoveryGate />
-
-    <!-- 桌面安装版 / 安卓包的更新中心（网页环境自动不显示） -->
-    <UpdateCenter />
 
     <footer class="footer">
       <div class="container footer-inner">

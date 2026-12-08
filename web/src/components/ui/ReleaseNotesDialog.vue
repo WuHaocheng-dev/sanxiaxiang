@@ -2,10 +2,10 @@
 /**
  * 网页/PWA 版「更新公告」弹窗
  * ------------------------------------------------------------------
- * 为什么单独做而不塞进 UpdateCenter：UpdateCenter 管的是「下载安装包」
- * （桌面 electron-updater / 安卓 APK），网页版的更新是 Service Worker
- * 换代——没有下载进度，只有「新版本已在后台就绪」。两者的用户决策
- * 完全不同：前者是「要不要花流量」，后者是「要不要现在刷新」。
+ * 为什么单独做：网页版的更新是 Service Worker 换代——没有下载进度，
+ * 只有「新版本已在后台就绪」。用户决策是「要不要现在刷新」，而不是
+ * 「要不要花流量下载安装包」。桌面外壳与安卓包只嵌入同一份网页，
+ * 不再维护第二套原生更新通道。
  *
  * 诚实的边界（写进了 UI 文案）：
  *   用户选「继续用当前版本」= 本次会话不刷新、接着用旧版；
@@ -18,7 +18,7 @@
  */
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Sparkles, RefreshCw, X, Megaphone } from 'lucide-vue-next'
-import { APP_VERSION, isDesktopApp, isAndroidApp } from '../../services/update.js'
+import { APP_VERSION } from '../../services/version.js'
 
 const open = ref(false)
 const latest = ref(null)      // updates.json 里最新一版 { version, date, title, highlights }
@@ -122,8 +122,6 @@ function later() {
 }
 
 onMounted(() => {
-  // 桌面/安卓走原生更新通道（UpdateCenter），网页版才用这里
-  if (isDesktopApp || isAndroidApp) return
   window.addEventListener('sx:sw-update', onSwUpdate)
   // 发版公告与「有新版本可刷新」无关：只要公告版本没看过，就按版本弹一次
   loadNotes().then(bootNews)

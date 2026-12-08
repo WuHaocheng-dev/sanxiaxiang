@@ -15,7 +15,7 @@ import {
   Compass, Sparkles
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
-import { APP_VERSION } from '../../services/update.js'
+import { APP_VERSION } from '../../services/version.js'
 import { isRemoteMode } from '../../services/internal.js'
 import { useAuthStore } from '../../stores/auth.js'
 import bus from '../../utils/bus.js'

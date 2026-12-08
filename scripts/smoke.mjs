@@ -95,8 +95,9 @@ async function retryFetch(url, opts, attempts = 3) {
 
 /**
  * 准备固定测试账号：不存在就建，存在就重设密码。
- * 走 Management API 取 service_role，再借站点同源反代 /sb 调 GoTrue Admin API
- * （国内直连 supabase.co 会被 SNI 阻断）。密码每次随机、不落盘、不复用。
+ * 走 Management API 取 service_role，再由本机 Node 直连项目 GoTrue Admin API。
+ * 不能借站点 /sb 反代：反代明确禁止 /auth/v1/admin/**，否则等于把管理接口
+ * 暴露给浏览器。这里只在服务端脚本里直连，密钥不进前端。
  */
 async function ensureTestAccount() {
   const pat = process.env.SUPABASE_ACCESS_TOKEN
@@ -122,7 +123,7 @@ async function ensureTestAccount() {
     const rows = await qr.json()
     const id = Array.isArray(rows) ? rows[0]?.id : null
     const password = `Smoke-${randomBytes(9).toString('hex')}!9`
-    const base = `${SITE}/sb/auth/v1/admin/users`
+    const base = `https://${ref}.supabase.co/auth/v1/admin/users`
     const r = id
       ? await fetch(`${base}/${id}`, {
           method: 'PUT', headers: adminHeaders, signal: AbortSignal.timeout(20000),
@@ -227,8 +228,7 @@ if (!loginPage) {
       } else {
         await page.locator('.cap-input').fill(String(ans))
         await page.locator('.auth-btn').first().click()
-        await page.waitForTimeout(6000)
-        const token = await readAuthToken()
+        const token = await waitForAuthToken()
         token ? pass('注册并登录成功', `${email} → ${token}`) : fail('注册未拿到会话', await authError())
       }
     } else {
@@ -251,8 +251,7 @@ if (!loginPage) {
         await inputs.nth(0).fill(creds.email)
         await inputs.nth(1).fill(creds.password)
         await page.locator('.auth-panel .auth-btn').first().click()
-        await page.waitForTimeout(6000)
-        const token = await readAuthToken()
+        const token = await waitForAuthToken()
         token ? pass('登录成功', `${creds.email} → ${token}`) : fail('登录未拿到会话', await authError())
       }
     }
@@ -266,6 +265,16 @@ async function readAuthToken() {
     }
     return ''
   })
+}
+/** 登录成功后 supabase-js 才写 localStorage；弱网下 6 秒可能只等到旧错误文案 */
+async function waitForAuthToken(ms = 20000) {
+  const deadline = Date.now() + ms
+  while (Date.now() < deadline) {
+    const token = await readAuthToken()
+    if (token) return token
+    await page.waitForTimeout(1000)
+  }
+  return ''
 }
 async function authError() {
   return page.locator('.auth-err').first().textContent().catch(() => '无错误文案')

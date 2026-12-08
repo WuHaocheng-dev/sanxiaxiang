@@ -21,9 +21,6 @@
 /og-cover.png
   Cache-Control: public, max-age=604800
 
-/update/*
-  Cache-Control: public, max-age=120
-
 # 预渲染详情页（scripts/prerender.mjs 生成）：内容随发版更新，短缓存即可
 /practices/*
   Cache-Control: public, max-age=600
