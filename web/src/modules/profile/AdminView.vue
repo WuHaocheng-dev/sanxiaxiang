@@ -288,7 +288,9 @@ onMounted(async () => {
         数据接口（get_review_queue / review_decide / verify_*）都是 RPC，
         服务端自己会再判一次 is_reviewer，所以前端这道门只是体验层，
         放开它不会降低安全性。
-     ② 共享口令 —— 给暂时没有账号的运营同学留的后门，保留不动。 */
+     ② 共享口令 —— 只能打开后台页面本身。/api/moderation 已移除共享口令读队列
+        分支：读队列会 403，裁决也必须用登录审核员身份（服务端按 auth.uid()
+        落审计）。共享口令进来看到的是页面骨架，不是真实审核能力。 */
   try {
     await auth.waitReady()
   } catch { /* pinia 未就绪时按未登录处理 */ }

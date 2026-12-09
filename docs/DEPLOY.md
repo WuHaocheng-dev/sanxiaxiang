@@ -267,10 +267,12 @@ Cloudflare Pages 自动识别 `functions/` 目录，文件路径即路由：`fun
 | `SUPABASE_SERVICE_ROLE_KEY` | **加密存储（Encrypt）**，Dashboard → Settings → API → service_role |
 | `RL_KV` | KV namespace 绑定，用于 IP 限流计数 |
 | `SENSITIVE_WORDS_KV` | KV namespace 绑定，key=`block`/`warn`，value=JSON 数组，热更新敏感词 |
-| `ADMIN_PANEL_TOKEN` | **加密存储**，管理员面板登录口令（自己生成一串随机串） |
+| `ADMIN_PANEL_TOKEN` | **加密存储**，管理员面板登录口令（自己生成一串随机串；只用于打开后台页面，不授予审核队列读取/裁决权限） |
 | `ADMIN_JWT_SECRET` | **加密存储**，HMAC-SHA256 自签 JWT 的密钥（自己生成 ≥32 字节随机串） |
 
 绑定 KV：Pages 项目 → Settings → Functions → KV namespace bindings → 分别绑定 `RL_KV` 与 `SENSITIVE_WORDS_KV`。
+
+> 本机运行部署/备份脚本所需的密钥（`CF_API_TOKEN`、`SUPABASE_ACCESS_TOKEN`、`ADMIN_PANEL_TOKEN` 等）不放进仓库 `.env.cf`，统一存于 DPAPI 加密仓；初始化、换机迁移与轮换见 [SECRETS.md](./SECRETS.md)。
 
 **生成随机串**（PowerShell）：
 
@@ -282,11 +284,12 @@ Cloudflare Pages 自动识别 `functions/` 目录，文件路径即路由：`fun
 ```
 
 **管理员登录流程**：
-1. 前端 `/admin` 页输入口令 → POST `/api/admin-login`。
+1. 前端 `/admin` 页输入口令 → POST `/api/admin-login`。这一步只解决「能不能打开后台页面」，不代表审核身份。
 2. Function 常量时间比对 `ADMIN_PANEL_TOKEN`，匹配后用 `ADMIN_JWT_SECRET` 自签 HS256 JWT（12h 有效），写 `HttpOnly; Secure; SameSite=Strict` Cookie。
-3. 后续 `/admin` 操作前先 GET `/api/admin-me` 验签；无效跳登录。
+3. 进入 `/admin` 时先 GET `/api/admin-me` 验签；无效回登录页。
 4. 退出：POST `/api/admin-logout`，Cookie Max-Age=0 清除。
 5. `ADMIN_PANEL_TOKEN` 或 `ADMIN_JWT_SECRET` 未配置时，`/api/admin-login` 返回 503 `{reason:'not-configured'}`，前端据此自动切演示模式（不连真实审核接口）。
+6. **共享口令不能审核**：`/api/moderation` 的共享口令读队列分支已移除。审核队列只对登录审核员开放（Supabase access token + `is_reviewer` RPC），裁决必须用具体账号身份落审计；审核请用管理员/版主账号登录，而不是共享口令。
 
 ### 10.4 前端调用示例
 

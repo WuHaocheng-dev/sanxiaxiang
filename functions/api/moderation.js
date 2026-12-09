@@ -10,11 +10,11 @@
 //   screen   AI 预审打分（只标记风险，**绝不改 status**）
 //
 // 鉴权模型（多管理员，非共享口令）：
-//   优先：Authorization: Bearer <supabase access token> —— 每个审核员自己的账号，
+//   只认：Authorization: Bearer <supabase access token> —— 每个审核员自己的账号，
 //         放行时把该 token 转发给 PostgREST，RPC 里 auth.uid() 就是真实操作人，
 //         审计日志落的是具体的人，不是"某个管理员"。
-//   兜底：admin_session Cookie（历史共享口令通道）——**只允许读队列**，
-//         写操作一律拒绝并提示"请用管理员账号登录"，避免共享口令下出现无法追责的操作。
+//   共享口令（admin_session Cookie）只能打开后台页面，不能读队列、不能裁决；
+//   读队列只对登录审核员开放，写操作一律要求具体账号。
 //
 // 环境变量：SITE_URL / SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY / SUPABASE_ANON_KEY
 //          / RL_KV / SENSITIVE_WORDS_KV / ADMIN_JWT_SECRET / AI_PROXY_URL / AI_PROXY_TOKEN / CRON_SECRET
@@ -56,7 +56,7 @@ export async function onRequest(context) {
   // 3. 身份判定
   const authHeader = request.headers.get('authorization') || ''
   const userToken = authHeader.replace(/^Bearer\s+/i, '').trim()
-  let operator = null   // { kind:'user', token, id } | { kind:'legacy-admin' }
+  let operator = null   // { kind:'user', token, id }
 
   if (userToken) {
     const who = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
@@ -391,37 +391,6 @@ function parsePgError(t) {
   } catch {
     return String(t).slice(0, 200)
   }
-}
-
-/** 历史共享口令通道校验（只读队列） */
-async function verifyLegacyAdmin(request, env) {
-  if (!env.ADMIN_JWT_SECRET) return false
-  const cookie = request.headers.get('cookie') || ''
-  const m = cookie.match(/(?:^|;\s*)admin_session=([^;]+)/)
-  if (!m) return false
-  const jwt = m[1]
-  const parts = jwt.split('.')
-  if (parts.length !== 3) return false
-  try {
-    const enc = new TextEncoder()
-    const key = await crypto.subtle.importKey('raw', enc.encode(env.ADMIN_JWT_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
-    const ok = await crypto.subtle.verify('HMAC', key, b64urlToBuf(parts[2]), enc.encode(`${parts[0]}.${parts[1]}`))
-    if (!ok) return false
-    const payload = JSON.parse(new TextDecoder().decode(b64urlToBuf(parts[1])))
-    if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return false
-    return true
-  } catch {
-    return false
-  }
-}
-
-function b64urlToBuf(s) {
-  const b = s.replace(/-/g, '+').replace(/_/g, '/')
-  const pad = b + '='.repeat((4 - (b.length % 4)) % 4)
-  const bin = atob(pad)
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return bytes.buffer
 }
 
 function json(obj, status = 200) {
