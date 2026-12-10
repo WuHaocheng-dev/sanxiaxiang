@@ -22,9 +22,15 @@ try {
   await page.evaluate(() => localStorage.setItem('sx:welcome-v1', '1'))
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForSelector('.hero-bg', { timeout: 8000 })
-  const bg = await page.$eval('.hero-bg', (el) => el.getAttribute('style') || '')
+  // 2026-12-10 起首屏图不再是 CSS 背景，改成 <picture> + srcset（要按 DPR 挑 800/1200/1600 档），
+  // 所以这里改检查 source 的 srcset，而不是 style 里的 background-image。
+  const sources = await page.$eval('.hero-bg', (el) =>
+    Array.from(el.querySelectorAll('source'))
+      .map((s) => s.getAttribute('srcset') || '')
+      .join('|')
+  )
   // 11 月 → autumn
-  ok('首屏图按季节注入（11月=autumn）', bg.includes('hero-autumn'), bg.slice(0, 90))
+  ok('首屏图按季节注入（11月=autumn）', sources.includes('hero-autumn'), sources.slice(0, 90))
   const whisper = await page.locator('.hero-whisper').textContent().catch(() => '')
   ok('四季低语显示', (whisper || '').includes('秋收'), whisper)
   const title = await page.locator('.hero-title').textContent().catch(() => '')

@@ -84,6 +84,19 @@ const clip = (s, n) => {
 }
 const abs = (u) => (!u ? '' : /^https?:/.test(u) ? u : SITE + (u.startsWith('/') ? u : '/' + u))
 
+/**
+ * 首屏先导图（LQIP）：与 Vue 侧共用 src/utils/hero-lqip.json。
+ * 读不到就退回空串——只少一层糊图，预渲染不会因此失败。
+ */
+const HERO_LQIP = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(WEB, 'src', 'utils', 'hero-lqip.json'), 'utf8'))
+  } catch {
+    return {}
+  }
+})()
+const lqipOf = (season) => (typeof HERO_LQIP[season] === 'string' ? HERO_LQIP[season] : '')
+
 /** 段落化：把一段纯文本按空行/换行切成 <p>，全部转义 */
 function paragraphs(text, limit = 3) {
   return String(text ?? '')
@@ -210,8 +223,14 @@ const HOME_CSS = `
       #app{opacity:1!important;transform:none!important}
       .ph-hero{position:relative;overflow:hidden;color:#fff;background:#16241B;
         padding:76px 0 0;isolation:isolate}
-      .ph-bg{position:absolute;inset:-3%;z-index:-2;background-position:center 58%;
-        background-size:cover;background-repeat:no-repeat;background-image:url('/content/gallery/hero-{season}-1600w.jpg')}
+      /* 先导图铺在真图之下：真图要跨洋拉 90KB+，这层 0.3KB 内联、随 HTML 一起到，
+         首屏永远不会是空底色。真图盖上来时两者色调一致，看不出接缝。 */
+      .ph-lqip{position:absolute;inset:-6%;z-index:-3;background-position:center 58%;
+        background-size:cover;background-repeat:no-repeat;filter:blur(16px);transform:scale(1.06)}
+      /* 与 Vue 侧 .hero-bg 同一套 <picture>：同档位、同格式，Vue 接管时命中同一份缓存，
+         不会出现「预渲染下一份、挂载后再下一份」。 */
+      .ph-bg{position:absolute;inset:-3%;z-index:-2;display:block;margin:0}
+      .ph-bg img{width:100%;height:100%;object-fit:cover;object-position:center 58%;display:block}
       .ph-hero::after{content:'';position:absolute;inset:0;z-index:-1;
         background:linear-gradient(100deg,rgba(13,18,13,.84) 0%,rgba(14,19,14,.64) 48%,rgba(13,20,14,.3) 100%)}
       .ph-inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:2}
@@ -264,7 +283,12 @@ function renderHome(tpl, { counts, latest, season }) {
 
   const inner = `<div class="ph-home">
       <section class="ph-hero">
-        <div class="ph-bg" aria-hidden="true"></div>
+        <div class="ph-lqip" style="background-image:url('${esc(lqipOf(season.key))}')" aria-hidden="true"></div>
+        <picture class="ph-bg" aria-hidden="true">
+          <source type="image/avif" srcset="/content/gallery/hero-${esc(season.key)}-800w.avif 800w, /content/gallery/hero-${esc(season.key)}-1200w.avif 1200w, /content/gallery/hero-${esc(season.key)}-1600w.avif 1600w" sizes="100vw" />
+          <source type="image/webp" srcset="/content/gallery/hero-${esc(season.key)}-800w.webp 800w, /content/gallery/hero-${esc(season.key)}-1200w.webp 1200w, /content/gallery/hero-${esc(season.key)}-1600w.webp 1600w" sizes="100vw" />
+          <img src="/content/gallery/hero-${esc(season.key)}-1600w.jpg" alt="" fetchpriority="high" decoding="async" />
+        </picture>
         <div class="ph-inner">
           <p class="ph-eyebrow">全国大学生三下乡实践交流平台</p>
           <h1 class="ph-title">把走过的路，<br />变成后来人的地图</h1>

@@ -2,6 +2,8 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { X, ArrowRight, Sprout } from 'lucide-vue-next'
 import api from '../../services/api.js'
+// 先导图与预渲染共用同一份 JSON（web/scripts/gen-hero-lqip.mjs 生成）
+import HERO_LQIP from '../../utils/hero-lqip.json'
 import Skeleton from '../../components/Skeleton.vue'
 import NearbySection from '../../components/ui/NearbySection.vue'
 
@@ -113,9 +115,25 @@ const season = SEASONS.find((s) =>
 ) || SEASONS[2]
 const whisper = season.line
 const heroBase = `/content/gallery/hero-${season.key}`
-const heroStyle =
-  `background-image: url('${heroBase}-1600w.jpg');` +
-  `background-image: image-set(url('${heroBase}-800w.webp') 1x, url('${heroBase}-1600w.webp') 2x);`
+// 首屏图三件套（2026-12-10 改造，原先是 CSS background-image + image-set）：
+//   ① heroSrc/heroSrcset 交给 <picture>+<img>：带 w 描述符 + sizes，浏览器按「视口宽 × DPR」
+//      自己挑档，比 image-set 的 1x/2x 更准；img 还能吃 fetchpriority=high 的调度优先级。
+//   ② heroLqip 是一张 24px 的模糊 data URI（约 0.3KB，随 JS 一起到），先铺底。
+//   ③ 真图 onload 后淡入盖住先导图 —— 于是「等图」这件事从白屏变成由虚到实。
+const heroLqip = HERO_LQIP[season.key] || ''
+const heroJpg = `${heroBase}-1600w.jpg`
+// 两套 srcset 走同一批档位：支持 avif 的拿 avif（1200w 只有 68KB），不支持的退 webp，
+// 再老的退 jpg。<picture> 会自己挑，这里只负责把三档都说清楚。
+const heroAvifSrcset = `${heroBase}-800w.avif 800w, ${heroBase}-1200w.avif 1200w, ${heroBase}-1600w.avif 1600w`
+const heroWebpSrcset = `${heroBase}-800w.webp 800w, ${heroBase}-1200w.webp 1200w, ${heroBase}-1600w.webp 1600w`
+const heroLoaded = ref(false)
+const heroImgEl = ref(null)
+// 命中浏览器缓存时 load 可能在监听绑定之前就结束了 —— 挂载后自查一次，
+// 否则真图会永远停在 opacity:0，只剩一张糊图（比白屏更糟）。
+onMounted(() => {
+  const el = heroImgEl.value
+  if (el && el.complete && el.naturalWidth > 0) heroLoaded.value = true
+})
 
 // 四个入口对应平台的四条真实动线，顺序就是学生下乡的实际顺序：
 // 先看别人怎么做（档案）→ 找到要去的地方（乡约）→ 凑齐人（组队）→ 遇到问题发帖（社区）
@@ -143,10 +161,23 @@ const quickEntries = ref([
 
     <!-- Hero 区：全国平台定位（不写单一团队/单站文案——种子团队内容只在列表自然出现） -->
     <section class="hero">
-      <!-- 四季首屏图：按月份换景。真实元素而非 CSS 常量，才能由 Vue 按季节注入。
-           字符串式 style 让 jpg 声明在前兜底、image-set 在后覆盖；
-           不认识 image-set 的环境自动用 jpg，两不耽误。 -->
-      <div class="hero-bg" :style="heroStyle" aria-hidden="true"></div>
+      <!-- 四季首屏图：按月份换景。
+           先导图立刻可见（0.3KB 内联，不产生请求），真图 onload 后淡入——首屏不会出现空底色。
+           <picture> 让支持 webp 的浏览器走 800w/1600w 两档，老环境退回 1600w jpg。 -->
+      <div class="hero-lqip" :style="{ backgroundImage: `url('${heroLqip}')` }" aria-hidden="true"></div>
+      <picture class="hero-bg">
+        <source type="image/avif" :srcset="heroAvifSrcset" sizes="100vw" />
+        <source type="image/webp" :srcset="heroWebpSrcset" sizes="100vw" />
+        <img
+          ref="heroImgEl"
+          :src="heroJpg"
+          alt=""
+          fetchpriority="high"
+          decoding="async"
+          :class="{ 'is-ready': heroLoaded }"
+          @load="heroLoaded = true"
+        />
+      </picture>
       <div class="container hero-inner">
         <p class="hero-eyebrow">大学生三下乡实践交流平台</p>
         <p class="hero-pilot">校内试点 · 尚未完成 ICP/公安备案</p>
@@ -346,21 +377,43 @@ const quickEntries = ref([
   background: #16241B; /* 图未加载时的兜底色，取画面的深绿基调，避免白块 */
   isolation: isolate;
 }
+/* 先导图层：24px 的糊图铺满并放大，等真图淡入后它就被完全盖住。
+   z-index -3 在 .hero-bg(-2) 之下、兜底底色 #16241B 之上。 */
+.hero-lqip {
+  position: absolute;
+  inset: -6%;
+  z-index: -3;
+  background-position: center 58%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  filter: blur(16px) saturate(0.9);
+  transform: scale(1.06);
+  pointer-events: none;
+}
 /* 背景图单独一层，才能做极缓慢的「呼吸式推近」（Ken Burns）。
    幅度 6%、周期 26 秒——慢到几乎察觉不到在动，但静止截图与动态观感差别很大。
-   具体图片由模板按季节注入（heroStyle），这里只负责材质与动效。 */
+   具体图片由模板按季节注入，这里只负责材质与动效。 */
 .hero-bg {
   position: absolute;
   inset: -3%;
   z-index: -2;
-  background-position: center 58%;
-  background-size: cover;
-  background-repeat: no-repeat;
+  display: block;
+  margin: 0;
+}
+.hero-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 58%;
+  /* 真图到位前 opacity 0：只看到先导图，不会出现「半张图 + 半张糊图」的接缝 */
+  opacity: 0;
+  transition: opacity 420ms ease-out;
   animation: hero-drift 26s ease-in-out infinite alternate;
-  will-change: transform;
+  will-change: transform, opacity;
   /* 降饱和压一点：让绿更沉、金更暖，和"乡土"两个字的调性才配 */
   filter: saturate(0.82) contrast(1.03) brightness(1.02);
 }
+.hero-bg img.is-ready { opacity: 1; }
 /* 单向暗角：文字那边更暗、右侧透出画面。比"红绿双色平涂"高级，
    因为保留照片本身的信息，而不是把它糊成一块红布。 */
 .hero::after {

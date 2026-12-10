@@ -14,7 +14,8 @@
     "test": "playwright test",
     "clean:stale": "node -e \"const fs=require('fs');for(const n of fs.readdirSync('..'))if(n.startsWith('.dist-stale-')){try{fs.rmSync('../'+n,{recursive:true,force:true});console.log('rm',n)}catch(e){console.log('locked',n)}}\"",
     "audit": "node scripts/audit-all.mjs",
-    "sitemap": "node ../scripts/gen-sitemap.mjs"
+    "sitemap": "node ../scripts/gen-sitemap.mjs",
+    "gen:lqip": "node scripts/gen-hero-lqip.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.2",
