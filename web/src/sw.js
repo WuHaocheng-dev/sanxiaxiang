@@ -63,16 +63,20 @@ safe('API 读缓存', () => {
   )
 })
 
-// ② 同域图片（/content/**、/assets/** 内图片）：StaleWhileRevalidate
-//    先展示缓存旧图，后台静默更新，弱网不卡首屏
+// ② 图片：本站 /content/**、/assets/** 与 jsDelivr 外链（sx-images 仓库）统一走
+//    StaleWhileRevalidate —— 先给缓存旧图，后台静默更新，弱网不卡首屏。
+//    2026-12-10 起站内图片改从 cdn.jsdelivr.net 取（pages.dev 在国内只有 8KB/s），
+//    域名变了但缓存策略不变；不加这条会让外链图每次冷启动都重新下。
 safe('同域图片缓存', () => {
   registerRoute(
     ({ request, url }) =>
       request.destination === 'image' &&
-      (url.pathname.startsWith('/content/') || url.pathname.startsWith('/assets/')),
+      (url.pathname.startsWith('/content/') ||
+        url.pathname.startsWith('/assets/') ||
+        url.hostname === 'cdn.jsdelivr.net'),
     new StaleWhileRevalidate({
       cacheName: 'local-images',
-      plugins: [new ExpirationPlugin({ maxEntries: 128, maxAgeSeconds: 60 * 60 * 24 * 7 })]
+      plugins: [new ExpirationPlugin({ maxEntries: 160, maxAgeSeconds: 60 * 60 * 24 * 30 })]
     })
   )
 })

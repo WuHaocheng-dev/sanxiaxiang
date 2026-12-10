@@ -12,6 +12,7 @@ import Lightbox from '../gallery/components/Lightbox.vue'
 import TimelineNode from './components/TimelineNode.vue'
 import { themeMeta, PITFALL_TYPES, PITFALL_META, STATUS_META } from './meta.js'
 import { midSrc, thumbSrcset, fullSrc } from '../../utils/image-variants.js'
+import { cdnImg } from '../../utils/img-cdn.js'
 import { groupRegions, resolveRegion } from './regions.js'
 
 const route = useRoute()
@@ -338,7 +339,7 @@ watch(() => route.params.id, (id) => load(id))
             rel="noopener noreferrer"
             class="photo"
           >
-            <img :src="src" :alt="`${p.title} 现场照片 ${i + 1}`" loading="lazy" decoding="async" />
+            <img :src="cdnImg(src)" :alt="`${p.title} 现场照片 ${i + 1}`" loading="lazy" decoding="async" />
           </a>
         </div>
       </section>

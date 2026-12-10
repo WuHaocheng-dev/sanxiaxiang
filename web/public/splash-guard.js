@@ -29,7 +29,10 @@
     var l = document.createElement('link')
     l.rel = 'preload'
     l.as = 'image'
-    l.href = '/content/gallery/hero-' + s + '-' + w + 'w.' + fmt
+    // 图片走 jsDelivr（读公开的 sx-images 仓库），不走本站 —— *.pages.dev 这条
+    // 链路在国内只有 8KB/s，而 jsDelivr 实测 78–104KB/s。必须和 <picture> 里
+    // 拼出的地址完全一致，否则等于白下两份。
+    l.href = 'https://cdn.jsdelivr.net/gh/WuHaocheng-dev/sx-images@main/gallery/hero-' + s + '-' + w + 'w.' + fmt
     l.setAttribute('fetchpriority', 'high')
     document.head.appendChild(l)
   } catch (e) {

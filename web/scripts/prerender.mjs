@@ -281,13 +281,17 @@ function renderHome(tpl, { counts, latest, season }) {
     )
     .join('\n        ')
 
+  // 首屏图走 jsDelivr（公开的 sx-images 仓库）：*.pages.dev 在国内只有 8KB/s，
+  // jsDelivr 有 78–104KB/s。这里的地址必须和 HomeView 里 cdnImg() 拼出的完全一致，
+  // 否则预渲染这张图和 Vue 接管后请求的那张是两个 URL，等于下两遍。
+  const heroCdn = 'https://cdn.jsdelivr.net/gh/WuHaocheng-dev/sx-images@main/gallery'
   const inner = `<div class="ph-home">
       <section class="ph-hero">
         <div class="ph-lqip" style="background-image:url('${esc(lqipOf(season.key))}')" aria-hidden="true"></div>
         <picture class="ph-bg" aria-hidden="true">
-          <source type="image/avif" srcset="/content/gallery/hero-${esc(season.key)}-800w.avif 800w, /content/gallery/hero-${esc(season.key)}-1200w.avif 1200w, /content/gallery/hero-${esc(season.key)}-1600w.avif 1600w" sizes="100vw" />
-          <source type="image/webp" srcset="/content/gallery/hero-${esc(season.key)}-800w.webp 800w, /content/gallery/hero-${esc(season.key)}-1200w.webp 1200w, /content/gallery/hero-${esc(season.key)}-1600w.webp 1600w" sizes="100vw" />
-          <img src="/content/gallery/hero-${esc(season.key)}-1600w.jpg" alt="" fetchpriority="high" decoding="async" />
+          <source type="image/avif" srcset="${heroCdn}/hero-${esc(season.key)}-800w.avif 800w, ${heroCdn}/hero-${esc(season.key)}-1200w.avif 1200w, ${heroCdn}/hero-${esc(season.key)}-1600w.avif 1600w" sizes="100vw" />
+          <source type="image/webp" srcset="${heroCdn}/hero-${esc(season.key)}-800w.webp 800w, ${heroCdn}/hero-${esc(season.key)}-1200w.webp 1200w, ${heroCdn}/hero-${esc(season.key)}-1600w.webp 1600w" sizes="100vw" />
+          <img src="${heroCdn}/hero-${esc(season.key)}-1600w.jpg" alt="" fetchpriority="high" decoding="async" />
         </picture>
         <div class="ph-inner">
           <p class="ph-eyebrow">全国大学生三下乡实践交流平台</p>

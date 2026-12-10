@@ -14,9 +14,11 @@
  * 不再放 build/ 子目录——线上静态托管会漏发三层深目录，二级路径实测可靠。
  */
 
+import { cdnImg } from './img-cdn.js'
+
 const VARIANTS_RE = /\/content\/gallery\/(?:thumb-)?([^/]+?)\.(jpg|jpeg|png)$/i
 
-/** 由任意图地址解析出三档变体；非画廊图返回 null */
+/** 由任意图地址解析出三档变体（已带 CDN 前缀）；非画廊图返回 null */
 export function imageVariants(src) {
   if (!src || typeof src !== 'string') return null
   const m = src.match(VARIANTS_RE)
@@ -25,18 +27,18 @@ export function imageVariants(src) {
   // 分档图自身（g18-800w.jpg）不再二次解析，防止拼出 g18-800w-400w 这类坏地址
   if (/-\d+w$/.test(stem)) return null
   return {
-    small: `/content/gallery/${stem}-400w.webp`,
-    smallJpg: `/content/gallery/${stem}-400w.jpg`,
-    mid: `/content/gallery/${stem}-800w.webp`,
-    large: `/content/gallery/${stem}-1600w.webp`,
-    largeJpg: `/content/gallery/${stem}-1600w.jpg`
+    small: cdnImg(`/content/gallery/${stem}-400w.webp`),
+    smallJpg: cdnImg(`/content/gallery/${stem}-400w.jpg`),
+    mid: cdnImg(`/content/gallery/${stem}-800w.webp`),
+    large: cdnImg(`/content/gallery/${stem}-1600w.webp`),
+    largeJpg: cdnImg(`/content/gallery/${stem}-1600w.jpg`)
   }
 }
 
 /** 缩略图地址：有 400w 档用 400w，否则回退（thumb > 原图） */
 export function thumbSrc(src, fallback) {
   const v = imageVariants(src)
-  return v ? v.small : fallback || src
+  return v ? v.small : cdnImg(fallback || src)
 }
 
 /** 缩略图 srcset：400w + 800w 两档，交给浏览器按 DPR/视口挑 */
@@ -49,13 +51,13 @@ export function thumbSrcset(src) {
 /** 半屏头图地址（详情页 hero、卡片大封面） */
 export function midSrc(src, fallback) {
   const v = imageVariants(src)
-  return v ? v.mid : fallback || src
+  return v ? v.mid : cdnImg(fallback || src)
 }
 
 /** 灯箱大图地址：1600w 原档 */
 export function fullSrc(src, fallback) {
   const v = imageVariants(src)
-  return v ? v.large : fallback || src
+  return v ? v.large : cdnImg(fallback || src)
 }
 
 /**
@@ -66,5 +68,5 @@ export function variantToOriginal(src) {
   if (!src || typeof src !== 'string') return null
   const m = src.match(/\/content\/gallery\/([^/]+?)-\d+w\.(?:webp|jpg)(?:\?.*)?$/i)
   if (!m) return null
-  return `/content/gallery/${m[1]}.jpg`
+  return cdnImg(`/content/gallery/${m[1]}.jpg`)
 }

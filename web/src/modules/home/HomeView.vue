@@ -4,6 +4,7 @@ import { X, ArrowRight, Sprout } from 'lucide-vue-next'
 import api from '../../services/api.js'
 // 先导图与预渲染共用同一份 JSON（web/scripts/gen-hero-lqip.mjs 生成）
 import HERO_LQIP from '../../utils/hero-lqip.json'
+import { cdnImg } from '../../utils/img-cdn.js'
 import Skeleton from '../../components/Skeleton.vue'
 import NearbySection from '../../components/ui/NearbySection.vue'
 
@@ -114,7 +115,7 @@ const season = SEASONS.find((s) =>
   s.from <= s.to ? month >= s.from && month <= s.to : month >= s.from || month <= s.to
 ) || SEASONS[2]
 const whisper = season.line
-const heroBase = `/content/gallery/hero-${season.key}`
+const heroBase = cdnImg(`/content/gallery/hero-${season.key}`)
 // 首屏图三件套（2026-12-10 改造，原先是 CSS background-image + image-set）：
 //   ① heroSrc/heroSrcset 交给 <picture>+<img>：带 w 描述符 + sizes，浏览器按「视口宽 × DPR」
 //      自己挑档，比 image-set 的 1x/2x 更准；img 还能吃 fetchpriority=high 的调度优先级。
