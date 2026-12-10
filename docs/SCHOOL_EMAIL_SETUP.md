@@ -111,3 +111,62 @@ node scripts/test-school-email.mjs
 
 会用一个测试账号把「生成码 → 错码被拒 → 正确码通过 → profiles 置为 verified →
 写权限放开 → 码不可重用」完整跑一遍，结束时自动恢复账号状态。19 项断言。
+
+## 七、拿 Brevo API key 时的三个坑（都是实际踩过的）
+
+### 1. 登录页报「我们目前无法处理您的请求」≠ 官网故障
+
+症状：`login.brevo.com` 一直提示这句话，而 [status.brevo.com](https://status.brevo.com) 全绿，
+换浏览器、换网络、挂代理、换机器都一样。
+
+真正原因：登录页依赖 Google reCAPTCHA（`https://www.google.com/recaptcha/api.js`）。
+国内这条请求加载不到，前端拿不到 token，Brevo 就用这句通用文案兜底。
+所以它看起来像风控或宕机，实际是静默失败。
+
+解法：把 recaptcha 的域名重写到 Google 给受限地区准备的官方镜像 `www.recaptcha.net`
+（可直连）。浏览器装一个 URL 重写扩展，或用 Playwright 拦截：
+
+```js
+await context.route('**/*', route => {
+  const u = new URL(route.request().url())
+  if (/(^|\.)google\.com$|(^|\.)gstatic\.com$/.test(u.hostname) && /recaptcha/i.test(u.pathname)) {
+    u.hostname = 'www.recaptcha.net'
+    return route.continue({ url: u.toString() })
+  }
+  return route.continue()
+})
+```
+
+重写之后，接口会返回真实业务错误（例如 `login.exception.bad_credentials`），
+才谈得上排查。注意 `accounts.google.com` 在国内是超时的，所以「使用 Google 登录」这条路走不通。
+
+### 2. 新 key 建好后仍然 401：账号开了 IP 白名单
+
+报错长这样：
+
+```
+{"message":"We have detected you are using an unrecognised IP address x.x.x.x ... "}
+```
+
+位置：`Settings → Security → Authorized IPs → Blocking unauthorized IP addresses`。
+这里的 **API keys 开关**必须关掉——Cloudflare Pages Functions 的出口 IP 不固定，
+不可能逐个加白名单。SMTP keys 那个开关与此无关，可以保持原状。
+
+### 3. 环境变量改了要重新部署才生效
+
+`deploy-cf.mjs` 的顺序是「先发布 Pages（第 5 步）→ 再合并 env_vars（第 7 步）」，
+而 Pages 的变量在部署时定格。所以第一次接通道时表现为：
+明明变量已经写进去了，接口还是 `mail-not-configured`。**再跑一遍 `deploy-cf.mjs --pages-only`** 即可。
+
+### 附：新建 key 的正确配置
+
+`Settings → SMTP & API → API keys & MCP → Generate API key`
+
+- 名称随意，例如 `sanxiaxiang-mail`
+- Access 选 **Restricted**（Full access 没必要）
+- Permissions 只给 **Transactional email → All**，其余全部 None
+  （只给 `Read` 是发不了信的）
+- key 只显示一次，页面关掉就再也看不到
+
+另外：登录新设备要邮箱 6 位验证码，**创建 key 时还会再要一次**（弹窗「Verify it's you」），
+两次都是发到账号邮箱。key 有「90 天不活动自动失效」的规则。

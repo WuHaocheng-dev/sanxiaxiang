@@ -30,8 +30,14 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs/promises'
 import fss from 'node:fs'
+import net from 'node:net'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+
+// 本机到 Cloudflare 的握手时间在 0.9–7.5 秒之间乱跳，pages.dev 还有两个 A 记录
+// （172.66.46.240 / 172.66.45.16），其中一个时常连不通。Node 默认只用第一个地址且
+// 不重试，表现为「偶发 fetch failed / 上传中断」。打开 Happy Eyeballs 并发探测即可。
+net.setDefaultAutoSelectFamily?.(true)
 // 页脚邮箱与站内协议/隐私政策共用同一配置源，下载页不再另写硬编码地址。
 import { CONTACT_EMAIL, contactMailto } from '../web/src/config/site.js'
 
@@ -143,29 +149,96 @@ async function walk(dir, base = dir, out = []) {
   return out
 }
 
-function runWrangler(wrArgs, { capture = false } = {}) {
-  const cmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
-  // 两个本机坑，都会表现成毫无信息量的 "fetch failed"：
-  //  1) 环境里残留 HTTPS_PROXY=http://127.0.0.1:58041（WorkBuddy 内置代理，随时可能下线），
-  //     undici 会照它连代理，代理一死就全挂 → 这里直接把代理变量摘掉。
-  //  2) IPv6 有地址但出不去，Node 默认先试 IPv6 → 连接超时 → 强制 IPv4 优先。
+const isWin = process.platform === 'win32'
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/**
+ * wrangler 的运行环境。两个本机坑，都会表现成毫无信息量的 "fetch failed"：
+ *  1) 环境里残留 HTTPS_PROXY=http://127.0.0.1:58041（WorkBuddy 内置代理，随时可能下线），
+ *     undici 会照它连代理，代理一死就全挂 → 这里直接把代理变量摘掉。
+ *  2) IPv6 有地址但出不去，Node 默认先试 IPv6 → 连接超时 → 强制 IPv4 优先。
+ */
+function wranglerEnv() {
   const env = { ...process.env }
   for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) delete env[k]
   env.NO_PROXY = '*'
   env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--dns-result-order=ipv4first'].filter(Boolean).join(' ')
   env.CLOUDFLARE_API_TOKEN = process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || ''
   env.CLOUDFLARE_ACCOUNT_ID = process.env.CF_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID || ''
+  return env
+}
 
-  const res = spawnSync(cmd, ['--yes', 'wrangler@4', ...wrArgs], {
+const wranglerCmd = () => (isWin ? 'npx.cmd' : 'npx')
+
+function runWrangler(wrArgs, { capture = false } = {}) {
+  // 保留同步版本给「需要立即拿退出码」的场景；日常发布走下面的 runWranglerWithRetry
+  const res = spawnSync(wranglerCmd(), ['--yes', 'wrangler@4', ...wrArgs], {
     cwd: ROOT,
     stdio: capture ? 'pipe' : 'inherit',
-    env,
+    env: wranglerEnv(),
     encoding: 'utf8',
-    shell: process.platform === 'win32'
+    shell: isWin
   })
   if (capture) return { code: res.status, out: `${res.stdout || ''}${res.stderr || ''}` }
   if (res.status !== 0) die(`wrangler ${wrArgs[0]} 失败（exit ${res.status}）`)
   return res
+}
+
+/** 异步版 wrangler：边跑边打印（上传有进度条），同时留一份完整输出用于判断失败原因 */
+function runWranglerStream(wrArgs) {
+  return new Promise((resolve) => {
+    const p = spawn(wranglerCmd(), ['--yes', 'wrangler@4', ...wrArgs], {
+      cwd: ROOT,
+      env: wranglerEnv(),
+      shell: isWin
+    })
+    let buf = ''
+    p.stdout.on('data', (d) => { buf += d; process.stdout.write(d) })
+    p.stderr.on('data', (d) => { buf += d; process.stderr.write(d) })
+    p.on('error', (e) => resolve({ code: -1, out: `${buf}\n${e?.message || e}` }))
+    p.on('close', (code) => resolve({ code: code ?? -1, out: buf }))
+  })
+}
+
+/**
+ * 网络类失败才重试：一次 pages deploy 要几十次请求，任意一次握手超时整单就挂；
+ * 而鉴权失败、配置错误重试也白搭，直接报出来给人看。
+ */
+const NET_HINTS = /fetch failed|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|socket hang up|network timeout|UND_ERR|terminated|other side closed/i
+
+async function runWranglerWithRetry(wrArgs, { tries = 3 } = {}) {
+  for (let i = 1; i <= tries; i++) {
+    const r = await runWranglerStream(wrArgs)
+    if (r.code === 0) return r
+    const tail = r.out.trim().split('\n').filter(Boolean).slice(-6).join('\n')
+    const retryable = NET_HINTS.test(r.out)
+    if (!retryable || i === tries) {
+      if (tail) console.error(`\n${tail}`)
+      die(`wrangler ${wrArgs[0]} 失败（exit ${r.code}）${retryable && i > 1 ? `，重试 ${i} 次仍失败` : ''}`)
+    }
+    warn(`网络抖动，第 ${i + 1}/${tries} 次重试（上次：${(tail.split('\n').pop() || '').slice(0, 100)}）`)
+    await sleep(2500 * i)
+  }
+}
+
+/** fetch + 超时 + 重试：Cloudflare API 偶发 502/超时，重试一次基本就过 */
+async function fetchRetry(url, opts = {}, { tries = 3, timeout = 20000 } = {}) {
+  let lastErr
+  for (let i = 1; i <= tries; i++) {
+    try {
+      const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(timeout) })
+      if ((res.status === 429 || res.status >= 500) && i < tries) {
+        await res.text().catch(() => '')
+        await sleep(1200 * i)
+        continue
+      }
+      return res
+    } catch (e) {
+      lastErr = e
+      if (i < tries) await sleep(1200 * i)
+    }
+  }
+  throw lastErr || new Error('fetch 失败')
 }
 
 /* ---------- Cloudflare API（自动开通与上传，省去手动点后台） ---------- */
@@ -182,7 +255,7 @@ async function cfApi(pathname, { method = 'GET', body } = {}) {
   }
   let res
   try {
-    res = await fetch(`${CF_API}${pathname}`, { method, headers, body: payload })
+    res = await fetchRetry(`${CF_API}${pathname}`, { method, headers, body: payload })
   } catch (e) {
     die(`请求 Cloudflare 失败（网络不通？）：${e?.message || e}`)
   }
@@ -340,13 +413,13 @@ async function main() {
     return
   }
 
-  runWrangler(['pages', 'deploy', '.cf-dist', '--project-name', PROJECT, '--branch', 'main', '--commit-dirty=true'])
+  await runWranglerWithRetry(['pages', 'deploy', '.cf-dist', '--project-name', PROJECT, '--branch', 'main', '--commit-dirty=true'])
   ok(`Pages 已发布：${SITE_URL}`)
 
   /* 6. 核一遍入口页：确认再没有任何安装包入口 */
   step(6, '确认入口页已无安装包入口')
   try {
-    const res = await fetch(`${SITE_URL}/download`, { signal: AbortSignal.timeout(15000) })
+    const res = await fetchRetry(`${SITE_URL}/download`, {}, { tries: 3, timeout: 15000 })
     const html = await res.text()
     const leftovers = html.match(/href="[^"]*\.(exe|apk)"/gi) || []
     if (res.ok && !leftovers.length) ok('入口页 200，未发现 .exe / .apk 链接')
