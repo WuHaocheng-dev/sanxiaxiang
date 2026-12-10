@@ -157,17 +157,10 @@
 
       /* ---------- 字标 ---------- */
       /* 开屏字标用宋体，和应用内标题同一套字 —— 第一眼建立的就是这个记忆点。
-         这里重新声明 @font-face 而不是等 theme.css：开屏出现在 JS 执行之前。
-         font-display 必须是 swap 而不是 block：block 会让「乡土青行」四个字
-         在字体到位前完全不可见（最长 3 秒），而这份字体有 301KB、要跨洋拉，
-         慢网上就等于开屏只剩一枚印章、没有字。swap 先用系统宋体顶上，字体到了再换。 */
-      @font-face {
-        font-family: 'SX Serif';
-        src: url('/fonts/sx-serif-display.woff2') format('woff2');
-        font-weight: 600;
-        font-style: normal;
-        font-display: swap;
-      }
+         但 @font-face 已经不在这里声明了：那份子集 300KB，比首屏大图大 4 倍，
+         写在 CSS 里就等于一开屏就和图抢带宽。现在由 /splash-guard.js 在首屏图
+         落地之后注入字体声明，这里只负责「用哪套字体栈」。
+         字标在字体到位前走系统宋体，到位后换过来 —— 一次跳变，换图独占带宽。 */
 
       .sp-wordmark {
         position: relative;

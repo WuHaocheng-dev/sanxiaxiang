@@ -11,16 +11,14 @@
    在 Windows 上是点阵时代的 SimSun，一放大就糙。自托管思源宋体
    子集是唯一能保证「所有人看到同一套字」的办法。
    权重只做 600 一档：标题不需要真的 700/900，反而 600 更沉静；
-   html 上已设 font-synthesis-weight: none，浏览器不会伪造粗体。 */
-@font-face {
-  font-family: 'SX Serif';
-  src: url('/fonts/sx-serif-display.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-  /* 首屏标题用它，必须尽早发现，避免先黑体后跳成宋体 */
-  unicode-range: U+0-10FFFF;
-}
+   html 上已设 font-synthesis-weight: none，浏览器不会伪造粗体。
+
+   ★ 这里的 @font-face 故意不写死在 CSS 里，改由 /splash-guard.js 在首屏
+     大图落地之后再注入（见该文件 ③）。原因：这份子集有 300KB，比首屏图
+     大 4 倍多，而浏览器只要一看到用到它的文字就立刻开下、和首屏图抢同一条
+     跨境窄带 —— 弱网上就是「开屏出来了，图半分钟不显」。把字体的请求推迟
+     到图之后，图的独占带宽时间就从「和 300KB 分摊」变成「自己用」。
+     代价：首帧标题先显示系统宋体，图到位后换成思源宋体（一次跳变）。 */
 
 :root {
   --c-red: #C8102E;        /* 中国红：主色，只用于强调与主操作 */

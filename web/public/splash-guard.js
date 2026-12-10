@@ -45,6 +45,52 @@
     /* 隐私模式禁用 storage 时按首次处理 */
   }
 
+  // ③ 展示字体（300KB 思源宋体子集）延后加载。
+  //
+  //    缘由：浏览器一旦看到用 'SX Serif' 的文字就立刻发请求，于是开屏字标
+  //    一出现，300KB 字体就和首屏大图（1200w AVIF，70KB）抢同一条跨境窄带。
+  //    实测弱网下这条带只有 8KB/s 上下 —— 字体要 37 秒才完，首屏图被拖到
+  //    半分钟不显。图片是用户第一眼要看的，字体只是字形的讲究，先后必须颠倒。
+  //    做法：把 @font-face 声明从这里注入，注入时机取「首屏图已落地」；
+  //    在此之前标题走系统宋体，注入后浏览器自动重排成思源宋体。
+  var FONT_CSS =
+    "@font-face{font-family:'SX Serif';" +
+    "src:url('/fonts/sx-serif-display.woff2') format('woff2');" +
+    'font-weight:600;font-style:normal;font-display:swap;unicode-range:U+0-10FFFF}'
+  var fontInjected = false
+  function loadDisplayFont() {
+    if (fontInjected) return
+    fontInjected = true
+    try {
+      var st = document.createElement('style')
+      st.setAttribute('data-sx-display-font', '')
+      st.appendChild(document.createTextNode(FONT_CSS))
+      document.head.appendChild(st)
+    } catch (e) {
+      /* 注入失败就一直是系统宋体，可读性不受影响 */
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var img = document.querySelector('.hero-bg img, .ph-bg img')
+    if (!img) {
+      // 非首页（详情页等）没有 Hero 图，直接放行
+      loadDisplayFont()
+      return
+    }
+    if (img.complete && img.naturalWidth) {
+      loadDisplayFont()
+    } else {
+      img.addEventListener('load', loadDisplayFont)
+      img.addEventListener('error', loadDisplayFont)
+    }
+  })
+
+  // 兜底：图被 JS 换掉、事件丢失时，window.load 之后一定注入；
+  // 再退一步 12 秒硬兜底，保证任何情况下都不会永远停在系统宋体。
+  window.addEventListener('load', loadDisplayFont)
+  window.setTimeout(loadDisplayFont, 12000)
+
   // 兜底：无论 main.js 是否执行成功，2.8s 后必定退场，避免启动屏永久挡住用户
   window.setTimeout(function () {
     var el = document.getElementById('boot-splash')
