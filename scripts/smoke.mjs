@@ -114,7 +114,10 @@ async function ensureTestAccount() {
     })
     if (!kr.ok) return { error: `取 service_role 失败 HTTP ${kr.status}` }
     const keys = await kr.json()
-    const sr = keys.find((k) => k.type === 'secret' || k.name === 'service_role')?.api_key
+    // 优先新体系 secret key（2026-12 轮换），legacy service_role 仅作回退；
+    // 旧 legacy 停用后这里仍能工作。
+    const sr = keys.find((k) => k.type === 'secret')?.api_key
+      || keys.find((k) => k.name === 'service_role')?.api_key
     if (!sr) return { error: '没找到 service_role key' }
     const adminHeaders = { apikey: sr, Authorization: `Bearer ${sr}`, 'Content-Type': 'application/json' }
 
