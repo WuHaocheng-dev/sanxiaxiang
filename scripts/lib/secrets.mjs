@@ -43,17 +43,25 @@ function readVault() {
   return out.replace(/^\uFEFF/, '')
 }
 
+export function readVaultObject() {
+  const text = readVault()
+  if (!text) return {}
+  try {
+    const raw = text.trim()
+    return JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'))
+  } catch {
+    return {}
+  }
+}
+
 export function loadEnv(extraFiles = []) {
   for (const f of [REPO_ENV, ...extraFiles]) {
     if (!fs.existsSync(f)) continue
     parseEnv(fs.readFileSync(f, 'utf8'))
   }
-  const vault = readVault()
-  if (vault) {
-    const obj = JSON.parse(vault)
-    for (const [k, v] of Object.entries(obj)) {
-      if (!process.env[k]) process.env[k] = String(v)
-    }
+  const obj = readVaultObject()
+  for (const [k, v] of Object.entries(obj)) {
+    if (!process.env[k]) process.env[k] = String(v)
   }
   return process.env
 }
