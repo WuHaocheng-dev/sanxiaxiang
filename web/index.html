@@ -28,8 +28,10 @@
     <meta name="application-name" content="乡土青行" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <!-- 展示字体同时被开屏标题和首屏标题使用，提前拉取可避免「先黑体后跳宋体」的闪动 -->
-    <link rel="preload" href="/fonts/sx-serif-display.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- 展示字体交给 theme.css 的 @font-face(swap) 去加载。
+         这里曾经 preload 一份 301KB 的 woff2：在跨境链路上它比首屏大图还重，
+         抢走的正是 Hero 图的带宽，而换来的只是字标「更早一点」变宋体。
+         2026-12-10 起不再 preload —— 首屏文字先用系统宋体渲染，字体到了再换。 -->
     <!-- Hero 背景图优先加载（首屏大图，LCP 资源）。
          四季图随月份换景，静态 preload 会下错季——按月注入的逻辑放在 /splash-guard.js。
          不能写成内联脚本：CSP 是 script-src 'self'，内联会被浏览器拦截（等于永远不预加载）。
@@ -155,14 +157,16 @@
 
       /* ---------- 字标 ---------- */
       /* 开屏字标用宋体，和应用内标题同一套字 —— 第一眼建立的就是这个记忆点。
-         这里重新声明 @font-face 而不是等 theme.css：开屏出现在 JS 执行之前，
-         等主样式表到位再换字，会看到一次明显的字体跳变。 */
+         这里重新声明 @font-face 而不是等 theme.css：开屏出现在 JS 执行之前。
+         font-display 必须是 swap 而不是 block：block 会让「乡土青行」四个字
+         在字体到位前完全不可见（最长 3 秒），而这份字体有 301KB、要跨洋拉，
+         慢网上就等于开屏只剩一枚印章、没有字。swap 先用系统宋体顶上，字体到了再换。 */
       @font-face {
         font-family: 'SX Serif';
         src: url('/fonts/sx-serif-display.woff2') format('woff2');
         font-weight: 600;
         font-style: normal;
-        font-display: block;
+        font-display: swap;
       }
 
       .sp-wordmark {
