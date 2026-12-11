@@ -10,6 +10,8 @@
 import { isRemoteMode } from '../services/internal.js'
 
 const SID_KEY = 'sx:sid-v1'
+const REF_KEY = 'sx:ref-v1'
+const REF_TTL = 30 * 24 * 3600 * 1000
 const QUEUE_LIMIT = 10
 const FLUSH_MS = 15000
 const PAGE_PATHS = new Set(['/', '/practices', '/teams', '/demands'])
@@ -55,6 +57,32 @@ function cleanProps(props) {
   return out
 }
 
+/**
+ * 渠道归因：?ref= 只在落地页出现一次，后续站内路由会丢掉 query。
+ * 首次落地写入本地（30 天），之后所有事件都带同一个 ref，避免只有 page_view 能归因。
+ */
+function captureRef() {
+  try {
+    const q = new URLSearchParams(location.search).get('ref')
+    if (q) localStorage.setItem(REF_KEY, JSON.stringify({ v: q.slice(0, 80), ts: Date.now() }))
+  } catch { /* 隐私模式忽略 */ }
+}
+
+function currentRef() {
+  try {
+    const raw = localStorage.getItem(REF_KEY)
+    if (!raw) return ''
+    const data = JSON.parse(raw)
+    if (!data?.v || !data?.ts || Date.now() - data.ts > REF_TTL) {
+      localStorage.removeItem(REF_KEY)
+      return ''
+    }
+    return String(data.v).slice(0, 80)
+  } catch {
+    return ''
+  }
+}
+
 export function flush() {
   if (!queue.length || !isRemoteMode || typeof navigator === 'undefined') return
   const events = queue.splice(0, queue.length)
@@ -79,7 +107,7 @@ export function flush() {
 export function track(event, props = {}) {
   if (!isRemoteMode || typeof window === 'undefined') return
   if (!/^[a-z][a-z0-9_]{2,40}$/.test(String(event || ''))) return
-  const ref = new URLSearchParams(location.search).get('ref') || ''
+  const ref = currentRef()
   queue.push({
     e: String(event),
     p: location.pathname.slice(0, 200),
@@ -94,6 +122,7 @@ export function track(event, props = {}) {
 export function installTracking(router) {
   if (started || typeof window === 'undefined') return
   started = true
+  captureRef()
 
   const pageView = (path) => {
     const now = Date.now()

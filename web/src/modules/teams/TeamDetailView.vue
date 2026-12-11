@@ -21,6 +21,7 @@ import {
 import api from '../../services/api.js'
 import { useAuthStore } from '../../stores/auth.js'
 import haptics from '../../utils/haptics.js'
+import { track } from '../../utils/track.js'
 import UserCard from '../../components/UserCard.vue'
 
 const route = useRoute()
@@ -68,7 +69,9 @@ const isPending = computed(() => myRole.value === 'pending')
 const isMember = computed(() => ['leader', 'co_leader', 'member'].includes(myRole.value))
 const myId = computed(() => auth.user?.id || null)
 const inviteLink = computed(() =>
-  typeof location !== 'undefined' ? `${location.origin}/teams/${route.params.id}` : ''
+  typeof location !== 'undefined'
+    ? `${location.origin}/teams/${route.params.id}?ref=team-${route.params.id}`
+    : ''
 )
 const roleLabel = (r) => ({ leader: '队长', co_leader: '副队长', member: '队员' }[r] || '队员')
 const shareText = computed(() =>
@@ -112,6 +115,7 @@ async function copyInvite() {
     await navigator.clipboard.writeText(text)
     inviteCopied.value = true
     haptics.tap()
+    track('team_share', { teamId: route.params.id, share: 'copy' })
     setTimeout(() => (inviteCopied.value = false), 2200)
   } catch {
     window.prompt('复制这段发给同学：', text)
@@ -122,6 +126,7 @@ async function shareNative() {
   if (navigator.share) {
     try {
       await navigator.share({ title: team.value.name, text: shareText.value, url: inviteLink.value })
+      track('team_share', { teamId: route.params.id, share: 'native' })
       return
     } catch { /* 用户取消或平台不允许，走复制 */ }
   }
@@ -147,6 +152,7 @@ async function doJoin() {
     return
   }
   joinNote.value = ''
+  track('team_join_apply', { teamId: team.value.id, type: team.value.joinPolicy })
   await load()
   say(res.message || '已提交')
 }

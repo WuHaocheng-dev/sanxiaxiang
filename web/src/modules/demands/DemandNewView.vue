@@ -22,6 +22,7 @@ import {
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import bus from '../../utils/bus.js'
+import { track } from '../../utils/track.js'
 import { saveDraft, loadDraft, clearDraft } from '../../utils/offline.js'
 import { DEMAND_TYPES, ORG_TYPES, PROVISIONS, typeMeta } from './meta.js'
 import { useAuthStore } from '../../stores/auth.js'
@@ -219,6 +220,7 @@ async function submit() {
     }
     clearDraft(DRAFT_KEY)
     done.value = res
+    track('demand_create', { demandId: res.id, type: form.value.type })
   } catch (err) {
     submitError.value = err?.message || '发布失败，请检查网络后重试'
   } finally {

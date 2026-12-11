@@ -15,6 +15,7 @@ import BrandLogo from '../components/BrandLogo.vue'
 import AppSpinner from '../components/ui/AppSpinner.vue'
 import * as rec from '../services/domains/recommend.js'
 import bus from '../utils/bus.js'
+import { track } from '../utils/track.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -101,6 +102,7 @@ async function finish() {
       rec.setProfile({ interests: tags.value, school: school.value })
     } catch { /* 画像同步失败不影响资料保存 */ }
     bus.emit('notify', '资料已保存，开始你的实践记录吧')
+    track('profile_complete', { role: userKind.value })
     router.replace(redirect.value)
   } catch (e) {
     error.value = e?.message || '保存失败，请重试'
