@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^6.2.2",
-    "@capacitor/core": "^6.2.2",
+    "@capacitor/core": "^6.2.4",
     "@supabase/supabase-js": "^2.45.0",
     "lucide-vue-next": "^0.577.0",
     "pinia": "^2.2.0",
