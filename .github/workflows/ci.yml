@@ -1,6 +1,6 @@
 name: CI
 
-# 前端构建 + 85 条集成测试。部署仍走 deploy-cf.mjs / Pages，不在 CI 里自动发布。
+# 前端构建 + 集成测试；main 分支测试通过后自动部署到 Cloudflare Pages。
 on:
   push:
     branches: [main]
@@ -47,3 +47,12 @@ jobs:
 
       - name: 集成测试
         run: npm test
+
+      - name: 部署到 Cloudflare Pages（仅 main 推送）
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: .
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_PROJECT: sanxiaxiang-team
+        run: node scripts/deploy-cf.mjs --pages-only --skip-build
