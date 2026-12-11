@@ -217,9 +217,10 @@ function mapTeam(r, members = []) {
   const leader = list.find((m) => m.rawRole === 'leader')
   /* 种子队伍的简介里带着「（示例数据）」前缀。
      把它留在正文里会让平台显得像半成品——但直接删掉又是对读者的隐瞒。
-     所以剥出来做成角标：正文干净，来源照样标得清楚。 */
+     所以剥出来做成角标：正文干净，来源照样标得清楚。
+     单一事实源是 teams.is_demo；简介前缀保留为历史数据的兜底。 */
   const rawIntro = String(r.description || '')
-  const isDemo = /^[（(]示例数据[）)]/.test(rawIntro)
+  const isDemo = r.is_demo === true || /^[（(]示例数据[）)]/.test(rawIntro)
   const { provinceCode, practice, home } = resolveTeamCity(r)
   return {
     id: r.id,

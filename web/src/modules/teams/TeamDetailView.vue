@@ -304,7 +304,10 @@ const nameOf = (m) =>
       <!-- ============ 队伍名片 ============ -->
       <section class="card hero-card">
         <div class="hero-top">
-          <h1 class="team-name">{{ team.name }}</h1>
+          <h1 class="team-name">
+            {{ team.name }}
+            <span v-if="team.isDemo" class="seal team-demo" title="示例数据，用于展示队伍档案样式">示例</span>
+          </h1>
           <span class="status-pill" :class="{ full: team.status === '已满员', done: team.status === '已结项' }">
             {{ statusLabel(team) }}
           </span>
@@ -636,6 +639,7 @@ const nameOf = (m) =>
 .hero-card { margin-top: 4px; }
 .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .team-name { font-size: 22px; margin: 0; line-height: 1.35; }
+.team-demo { margin-left: 6px; vertical-align: 4px; font-size: 11.5px; }
 .status-pill {
   flex-shrink: 0; font-size: 12px; padding: 3px 10px; border-radius: 999px;
   color: #fff; background: var(--c-green);
@@ -674,7 +678,7 @@ const nameOf = (m) =>
 .ic-gold { color: var(--c-gold); }
 .count-dot {
   min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px;
-  background: var(--c-red); color: #fff; font-size: 11px; line-height: 18px; text-align: center;
+  background: var(--c-red); color: #fff; font-size: 11.5px; line-height: 18px; text-align: center;
 }
 
 /* ---------- 公告 ---------- */
@@ -740,7 +744,7 @@ const nameOf = (m) =>
 .m-name.clickable:hover { text-decoration: underline; }
 .m-name { flex: 1; font-size: 15px; min-width: 0; }
 .me {
-  font-style: normal; font-size: 10.5px; color: var(--c-text-mute);
+  font-style: normal; font-size: 11.5px; color: var(--c-text-mute);
   border: 1px solid var(--c-line); border-radius: 4px; padding: 0 4px; margin-left: 6px;
 }
 .m-role {

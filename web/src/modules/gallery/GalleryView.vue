@@ -45,7 +45,14 @@ function lightboxSrc(item) {
   return lightboxSrcOf(item.image)
 }
 function onImgLoad(e) {
-  e.target.classList.add('loaded')
+  const img = e.target
+  img.classList.add('loaded')
+  /* 横幅/全景图（如“群服务中”合影）按 4:3 居中裁会把顶部横幅切掉，
+     焦点放到上沿，优先保住横幅与人物头部。1.75 是常见手机横幅的起点。 */
+  if (img.naturalWidth > img.naturalHeight * 1.75) img.classList.add('is-pano')
+}
+function onImgError(e) {
+  e.target.classList.add('is-broken')
 }
 
 // ---------- IntersectionObserver：卡片进入视口淡入 ----------
@@ -142,6 +149,11 @@ async function onTouchEnd() {
           @click="openLightbox(i)"
         >
           <div class="cover">
+            <!-- 占位层常驻：图片没到/加载失败时露出来的是“待补图”，
+                 而不是一块让人以为坏掉的纯绿。 -->
+            <div class="cover-ph" aria-hidden="true">
+              <ImageIcon :size="38" :stroke-width="1.1" />
+            </div>
             <img
               v-if="item.thumb || item.image"
               :src="listSrc(item)"
@@ -150,8 +162,8 @@ async function onTouchEnd() {
               :alt="item.title"
               loading="lazy"
               @load="onImgLoad"
+              @error="onImgError"
             />
-            <div v-else class="cover-ph"><ImageIcon :size="38" :stroke-width="1.1" /></div>
           </div>
           <div class="cell-body">
             <div class="cell-meta">
@@ -260,6 +272,9 @@ async function onTouchEnd() {
   background: linear-gradient(150deg, #2B5340 0%, #3A6A50 52%, #4F7C60 100%);
 }
 .cover img {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -268,11 +283,18 @@ async function onTouchEnd() {
   transition: opacity 0.4s;
 }
 .cover img.loaded { opacity: 1; }
+.cover img.is-pano { object-position: center top; }
+.cover img.is-broken { display: none; }
 .cover-ph {
-  width: 100%; height: 100%;
+  position: absolute;
+  inset: 0;
   display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
   color: rgba(255, 255, 255, 0.45);
-  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 9px);
+  background-image:
+    /* 极淡的等高线：读作“梯田/山野”，不是一块报错的绿幕 */
+    repeating-radial-gradient(120% 90% at 50% 118%, transparent 0 17px, rgba(255, 255, 255, 0.055) 17px 18px),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 9px);
 }
 .cell-body { padding: 14px 16px 16px; }
 .cell-meta { display: flex; align-items: center; justify-content: space-between; }

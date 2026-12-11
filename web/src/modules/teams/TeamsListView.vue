@@ -268,7 +268,7 @@ const STATUS_STYLE = {
           <span class="status-tag" :class="STATUS_STYLE[statusLabel(t)] || 'st-open'">{{ statusLabel(t) }}</span>
           <span v-if="isSameCity(t)" class="same-tag">同城</span>
           <span v-if="t.pinned" class="pin-tag"><Pin :size="11" />置顶</span>
-          <span v-if="t.isDemo" class="demo-flag">示例</span>
+          <span v-if="t.isDemo" class="seal demo-flag" title="示例数据，用于展示卡片样式">示例</span>
         </div>
         <h2 class="team-name">
           <router-link :to="`/teams/${t.id}`">{{ t.name }}</router-link>
@@ -420,7 +420,7 @@ const STATUS_STYLE = {
 .fb-count {
   font-style: normal; min-width: 16px; height: 16px; padding: 0 4px;
   border-radius: 8px; background: var(--c-red); color: #fff;
-  font-size: 10.5px; line-height: 16px; text-align: center;
+  font-size: 11.5px; line-height: 16px; text-align: center;
 }
 
 /* 已生效条件回显：抽屉关掉后，用户仍要知道"我筛了什么" */
@@ -509,16 +509,12 @@ const STATUS_STYLE = {
 .team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 240px), 1fr)); gap: 14px; }
 .team-card { display: flex; flex-direction: column; }
 .card-top { display: flex; gap: 8px; align-items: center; }
-/* 来源标记靠右：它是一条"免责说明"，不该和状态标签抢左边的主位 */
+/* 来源标记靠右：它是一条"免责说明"，不该和状态标签抢左边的主位。
+   形制复用全站印章（.seal），红边淡底，像盖在卡片角上的一枚小印。 */
 .demo-flag {
   margin-left: auto;
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  color: var(--ink-4);
-  border: 1px solid var(--c-line);
-  border-radius: 3px;
-  padding: 1px 5px;
-  line-height: 1.5;
+  flex: none;
+  font-size: 11.5px;
 }
 .status-tag { font-size: 12px; padding: 3px 10px; border-radius: 4px; }
 .st-open { color: #fff; background: var(--c-green); }
@@ -545,7 +541,7 @@ const STATUS_STYLE = {
 .season-tag { color: var(--c-gold); background: rgba(232, 163, 61, 0.12); }
 .team-intro { font-size: 14px; color: var(--c-text-soft); margin: 0 0 12px; flex: 1; }
 .needs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 12px; }
-.needs-label { font-size: 11px; color: var(--c-red); font-weight: 700; }
+.needs-label { font-size: 11.5px; color: var(--c-red); font-weight: 700; }
 .need-chip {
   font-size: 11.5px; color: var(--c-red); background: var(--c-red-soft);
   border-radius: 999px; padding: 1px 8px;
@@ -557,7 +553,9 @@ const STATUS_STYLE = {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   border-top: 1px solid var(--c-line); padding-top: 12px;
 }
-.members { font-size: 12px; color: var(--c-text-soft); }
+.members { font-size: 12px; color: var(--c-text-soft); flex: 1; min-width: 0; }
+/* 按钮不参与 flex 收缩、不换行：卡片变窄时“加入队伍/申请加入”不应被挤成两行 */
+.card-foot .btn { flex: none; white-space: nowrap; }
 .join-btn, .joined-btn { min-height: 40px; padding: 9px 18px; font-size: 14.5px; border-radius: 9px; }
 .joined-btn { background: var(--c-green); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }

@@ -194,22 +194,34 @@ const quickEntries = ref([
         </div>
 
         <!-- 内容量：不做三个白盒子抢戏，收进 Hero 底部一条数据带 -->
-        <dl class="hero-stats" aria-label="平台内容量">
+        <dl class="hero-stats" aria-label="平台内容量" :aria-busy="loading">
           <div class="hs">
             <dt>实践档案</dt>
-            <dd>{{ loading ? '—' : shown.practices }}<i>篇</i></dd>
+            <dd>
+              <span v-if="loading" class="stat-skeleton" aria-hidden="true"></span>
+              <template v-else><span class="stat-value">{{ shown.practices }}</span><i>篇</i></template>
+            </dd>
           </div>
           <div class="hs">
             <dt>实践动态</dt>
-            <dd>{{ loading ? '—' : shown.articles }}<i>篇</i></dd>
+            <dd>
+              <span v-if="loading" class="stat-skeleton" aria-hidden="true"></span>
+              <template v-else><span class="stat-value">{{ shown.articles }}</span><i>篇</i></template>
+            </dd>
           </div>
           <div class="hs">
             <dt>展厅照片</dt>
-            <dd>{{ loading ? '—' : shown.gallery }}<i>张</i></dd>
+            <dd>
+              <span v-if="loading" class="stat-skeleton" aria-hidden="true"></span>
+              <template v-else><span class="stat-value">{{ shown.gallery }}</span><i>张</i></template>
+            </dd>
           </div>
           <div class="hs">
             <dt>资料模板</dt>
-            <dd>{{ loading ? '—' : shown.resources }}<i>份</i></dd>
+            <dd>
+              <span v-if="loading" class="stat-skeleton" aria-hidden="true"></span>
+              <template v-else><span class="stat-value">{{ shown.resources }}</span><i>份</i></template>
+            </dd>
           </div>
         </dl>
       </div>
@@ -648,6 +660,9 @@ const quickEntries = ref([
 }
 .hero-stats dd {
   margin: 0;
+  display: flex;
+  align-items: baseline;
+  min-height: 32px;
   font-size: 27px;
   /* 数字用宋体：衬线数字有"印刷年代感"，比黑体数字更沉，
      也让这条数据带看起来像扉页上的统计，而不是后台看板的指标卡。 */
@@ -657,6 +672,34 @@ const quickEntries = ref([
   color: #fff;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums lining-nums;
+}
+/* 首屏统计未就绪时给一条 shimmer，而不是一个"没加载出来"的破折号。
+   宽度预留到三位数，数字落位后不推动右侧分隔线。 */
+.stat-skeleton {
+  align-self: center;
+  width: 52px;
+  height: 21px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.10) 25%,
+    rgba(255, 255, 255, 0.22) 37%,
+    rgba(255, 255, 255, 0.10) 63%
+  );
+  background-size: 400% 100%;
+  animation: stat-shimmer 1.4s ease-in-out infinite;
+}
+.stat-value { animation: stat-arrive 420ms var(--ease-decelerate) both; }
+@keyframes stat-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+@keyframes stat-arrive {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat-skeleton, .stat-value { animation: none; }
 }
 .hero-stats dd i {
   font-style: normal;
