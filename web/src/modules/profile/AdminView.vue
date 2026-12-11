@@ -208,6 +208,28 @@ const errLoading = ref(false)
 const errError = ref('')
 const errExpanded = ref('')
 
+/* 近 24h 概览：列表之外先给一眼能判断“今天有没有变糟”的数字。
+   指纹按 path + message 前 60 字归并，和告警工作流的口径保持一致。 */
+const err24Rows = computed(() => {
+  const since = Date.now() - 24 * 3600 * 1000
+  return errRows.value.filter((r) => {
+    const t = new Date(r.at || 0).getTime()
+    return Number.isFinite(t) && t >= since
+  })
+})
+const errFatal24 = computed(() => err24Rows.value.filter((r) => r.level === 'fatal').length)
+const errTop = computed(() => {
+  const map = new Map()
+  for (const r of err24Rows.value) {
+    const key = `${r.path || '/'}|${String(r.message || '').slice(0, 60)}`
+    map.set(key, (map.get(key) || 0) + 1)
+  }
+  return [...map.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([key, count]) => ({ key, count }))
+})
+
 async function toggleErrLogs() {
   showErrLogs.value = !showErrLogs.value
   if (showErrLogs.value && !errRows.value.length) await loadErrLogs()
@@ -809,6 +831,26 @@ async function doBatchApprove() {
           <button class="btn btn-ghost sm" @click="loadErrLogs">🔄 重新加载</button>
         </div>
         <p class="tab-section-note">前端异常自动上报；用户不吭声的时候，这里能看出他们卡在哪一步。</p>
+        <div class="err-kpis">
+          <div class="err-kpi">
+            <b>{{ err24Rows.length }}</b>
+            <span>近 24h 错误</span>
+          </div>
+          <div class="err-kpi" :class="{ hot: errFatal24 > 0 }">
+            <b>{{ errFatal24 }}</b>
+            <span>fatal</span>
+          </div>
+          <div class="err-kpi">
+            <b>{{ errTop[0]?.count || 0 }}</b>
+            <span>最高重复</span>
+          </div>
+        </div>
+        <div v-if="errTop.length" class="err-top">
+          <p v-for="t in errTop" :key="t.key" class="err-top-row">
+            <span class="err-top-count">{{ t.count }}×</span>
+            <span class="err-top-key">{{ t.key }}</span>
+          </p>
+        </div>
         <p v-if="errLoading" class="intake-state">读取中…</p>
         <p v-else-if="errError" class="intake-state err">{{ errError }}</p>
         <div v-for="row in errRows" :key="row.id" class="card intake-row err-row">
@@ -1085,6 +1127,18 @@ async function doBatchApprove() {
 .intake-state.err { color: var(--c-red-dark); }
 
 /* 错误日志 */
+.err-kpis { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.err-kpi {
+  flex: 1 1 120px; padding: 10px 12px; border: 1px solid var(--c-line);
+  border-radius: 10px; background: var(--c-card);
+}
+.err-kpi b { display: block; font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.err-kpi span { font-size: 11.5px; color: var(--c-text-soft); }
+.err-kpi.hot b { color: var(--c-red); }
+.err-top { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--c-fill); }
+.err-top-row { display: flex; gap: 8px; margin: 0; font-size: 12px; line-height: 1.7; }
+.err-top-count { flex: none; color: var(--c-red); font-variant-numeric: tabular-nums; }
+.err-top-key { min-width: 0; color: var(--c-text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .err-row b { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .err-level {
   font-size: 11.5px; padding: 1px 6px; border-radius: 999px;

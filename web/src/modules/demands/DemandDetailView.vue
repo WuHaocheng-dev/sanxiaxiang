@@ -20,6 +20,7 @@ import DomainIcon from '../../components/icons/DomainIcon.vue'
 import UserCard from '../../components/UserCard.vue'
 import { PenLine } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/auth.js'
+import { track } from '../../utils/track.js'
 import {
   typeMeta, orgLabel, statusMeta, fmtRange, matchScore, matchTone, daysUntil, etaLabel, PROVISIONS
 } from './meta.js'
@@ -123,6 +124,7 @@ async function submit() {
   contact.value = await api.getDemandContact(d.value.id)
   sheetOpen.value = false
   bus.emit('notify', res.message)
+  track('demand_claim', { id: d.value?.id, type: (d.value?.types || [])[0] || '' })
 }
 </script>
 

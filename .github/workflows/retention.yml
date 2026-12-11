@@ -78,3 +78,18 @@ jobs:
           grep -i '^content-range' /tmp/purge-rejected.headers || true
           cat /tmp/purge-rejected.json
           [ "$code" = "200" ] || [ "$code" = "204" ] || exit 1
+
+      - name: 清理 180 天前的行为事件
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          cutoff=$(date -u -d '180 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          echo "app_events cutoff=$cutoff"
+          code=$(curl -sS -o /tmp/purge-events.json -w "%{http_code}" -m 60 -X DELETE \
+            "$SB_URL/rest/v1/app_events?created_at=lt.$cutoff" \
+            -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+            -H "Prefer: count=exact")
+          echo "purge app_events HTTP $code"
+          cat /tmp/purge-events.json || true
+          [ "$code" = "200" ] || [ "$code" = "204" ] || exit 1

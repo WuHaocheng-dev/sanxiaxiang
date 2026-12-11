@@ -16,6 +16,8 @@ import { AlertTriangle, Users, MapPin, Check, ArrowLeft } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import { useAuthStore } from '../../stores/auth.js'
 import { seasonOfDate } from '../../services/domains/teams.js'
+import { track } from '../../utils/track.js'
+import { useUnsavedGuard } from '../../utils/useUnsavedGuard.js'
 import {
   PROVINCES,
   citiesOfProvince,
@@ -53,6 +55,11 @@ const form = ref({
 const errors = ref({})
 const submitting = ref(false)
 const submitError = ref('')
+const saved = ref(false)
+useUnsavedGuard(
+  () => !saved.value && Boolean(form.value.name.trim() || form.value.intro.trim()),
+  '队伍还没创建，离开会丢掉已填内容（草稿已自动保存）。确定离开？'
+)
 
 /* 省份清单直接用本地城市表，不再依赖远端 regions（远端只有 40 行、没有地级市）。 */
 const provinceOptions = PROVINCES.filter(([code]) => citiesOfProvince(code).length).map(([code, name]) => ({
@@ -167,6 +174,8 @@ async function submit() {
       contact: form.value.contact
     })
     try { localStorage.removeItem(LS_DRAFT) } catch { /* 忽略 */ }
+    saved.value = true
+    track('team_create', { type: form.value.joinPolicy || '', theme: (form.value.themes || [])[0] || '' })
     router.replace(`/teams/${team.id}`)
   } catch (e) {
     if (e?.code === 'NEED_AUTH') {

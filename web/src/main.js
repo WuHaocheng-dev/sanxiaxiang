@@ -14,8 +14,9 @@ import GlobalOverlays from './components/ui/GlobalOverlays.vue'
 import { startRealtime, stopRealtime } from './composables/useRealtime.js'
 import { vReveal } from './directives/reveal.js'
 import { setupAppBack } from './utils/appBack.js'
-import { installErrorReporter } from './services/errorReporter.js'
+import { installErrorReporter, reportError } from './services/errorReporter.js'
 import { loadSeeds, isRemoteMode } from './services/internal.js'
+import { installTracking } from './utils/track.js'
 
 // PWA 注册与更新提示由 App.vue 统一处理（onNeedRefresh → toast → 用户确认后 skipWaiting）
 
@@ -26,6 +27,14 @@ installErrorReporter()
 
 const pinia = createPinia()
 const app = createApp(App).use(pinia).use(router)
+/* 根级兜底：组件渲染/生命周期抛错时先记录，再由 ErrorBoundary 决定是否接管视图。
+   没有这一层，错误只会进控制台，用户看到的是白屏。 */
+app.config.errorHandler = (err, _inst, info) => {
+  // 仍然上报，但保留控制台线索：右栏这类“局部组件崩了”不会白屏，
+  // 只会在 DOM 里留一个空位；没有控制台日志很难发现。
+  console.error('[vue]', err, info)
+  reportError(err, { extra: `vue:${info || 'unknown'}` })
+}
 // 全站可用的滚动揭示指令：v-reveal / v-reveal="120"
 app.directive('reveal', vReveal)
 
@@ -155,6 +164,7 @@ async function bootstrap() {
     if (isRemoteMode) loadSeeds()
     else await loadSeeds()
   } catch { /* 种子加载失败不阻塞启动，读路径各自有兜底 */ }
+  installTracking(router)
   app.mount('#app')
   mountOverlays()
 }

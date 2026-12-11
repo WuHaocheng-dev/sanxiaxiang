@@ -1,0 +1,74 @@
+name: 错误日志告警
+
+# 每 30 分钟看一次最近 60 分钟的前端错误：
+#   - 总数 ≥ 5，或出现 1 条 fatal → 推飞书
+#   - 未配置 FEISHU_WEBHOOK 时自动跳过，不把仓库卡成红叉
+# 说明：本 workflow 只读 Supabase，不写库；错误明细仍在审核台「错误日志」里看。
+# 重复告警：窗口 60 分钟、调度 30 分钟，同一批错误最多提醒两次；先接受这个噪音，
+# 等有真实告警量再换状态存储做去重。
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 检查密钥
+        id: secrets
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -n "$SB_URL" ] && [ -n "$SB_KEY" ]; then
+            echo "ready=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=0" >> "$GITHUB_OUTPUT"
+            echo "::notice::缺少 SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY，跳过告警"
+          fi
+
+      - name: 统计近 60 分钟
+        id: q
+        if: steps.secrets.outputs.ready == '1'
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          since=$(date -u -d '60 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+          base="$SB_URL/rest/v1/error_logs?select=id&created_at=gte.$since&limit=1"
+          total=$(curl -sS -D /tmp/h1 -o /dev/null -m 30 \
+            "$base" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+            -H "Prefer: count=exact" -H "Range: 0-0" \
+            | grep -i '^content-range:' | tr -d '\r' | sed 's#.*/##' || true)
+          fatal=$(curl -sS -D /tmp/h2 -o /dev/null -m 30 \
+            "$base&level=eq.fatal" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+            -H "Prefer: count=exact" -H "Range: 0-0" \
+            | grep -i '^content-range:' | tr -d '\r' | sed 's#.*/##' || true)
+          total=${total:-0}; fatal=${fatal:-0}
+          echo "total=$total" >> "$GITHUB_OUTPUT"
+          echo "fatal=$fatal" >> "$GITHUB_OUTPUT"
+          echo "近 60 分钟错误 $total 条，fatal $fatal 条"
+
+      - name: 推送飞书
+        if: steps.secrets.outputs.ready == '1' && (steps.q.outputs.total >= 5 || steps.q.outputs.fatal >= 1)
+        env:
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          TOTAL: ${{ steps.q.outputs.total }}
+          FATAL: ${{ steps.q.outputs.fatal }}
+        run: |
+          if [ -z "$FEISHU_WEBHOOK" ]; then
+            echo "::notice::未配置 FEISHU_WEBHOOK，跳过推送"
+            exit 0
+          fi
+          text="【乡土青行】近 60 分钟前端错误 ${TOTAL} 条，fatal ${FATAL} 条。审核台 → 错误日志：https://sanxiaxiang-team.pages.dev/admin"
+          body=$(printf '{"msg_type":"text","content":{"text":"%s"}}' "$text")
+          code=$(curl -sS -o /tmp/feishu.json -w "%{http_code}" -m 20 \
+            -X POST -H "Content-Type: application/json" -d "$body" "$FEISHU_WEBHOOK")
+          echo "feishu HTTP $code"; cat /tmp/feishu.json || true
+          [ "$code" = "200" ] || exit 1

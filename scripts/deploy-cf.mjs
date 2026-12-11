@@ -416,6 +416,39 @@ async function main() {
   await runWranglerWithRetry(['pages', 'deploy', '.cf-dist', '--project-name', PROJECT, '--branch', 'main', '--commit-dirty=true'])
   ok(`Pages 已发布：${SITE_URL}`)
 
+  /* 5.5 部署后自检：只读探活，失败只告警不阻断。
+     跨境访问 pages.dev 偶发超时，所以用短重试；这里判断的是“新版本是否基本可用”，
+     不是替代 CI 的完整回归。 */
+  step('5.5', '部署后自检')
+  let probeBad = 0
+  for (const p of ['/', '/teams', '/gallery']) {
+    try {
+      const r = await fetchRetry(`${SITE_URL}${p}`, {}, { tries: 2, timeout: 12000 })
+      if (r.status === 200) ok(`${p} → 200`)
+      else { warn(`${p} → HTTP ${r.status}`); probeBad++ }
+    } catch (e) {
+      warn(`${p} 探活失败：${String(e?.message || e)}`)
+      probeBad++
+    }
+  }
+  try {
+    const r = await fetchRetry(`${SITE_URL}/`, {}, { tries: 1, timeout: 12000 })
+    const csp = r.headers.get('content-security-policy') || ''
+    if (csp.includes('cdn.jsdelivr.net')) ok('CSP 含 cdn.jsdelivr.net')
+    else warn('CSP 未包含 cdn.jsdelivr.net，检查 public/_headers 是否生效')
+  } catch (e) {
+    warn(`CSP 头读取失败：${String(e?.message || e)}`)
+  }
+  try {
+    const r = await fetchRetry(`${SITE_URL}/api/mentor-apply`, { method: 'GET' }, { tries: 2, timeout: 12000 })
+    if (r.status === 405) ok('/api/mentor-apply 匿名 GET → 405（写入口收敛正常）')
+    else warn(`/api/mentor-apply GET → HTTP ${r.status}（预期 405）`)
+  } catch (e) {
+    warn(`写入口探活失败：${String(e?.message || e)}`)
+  }
+  if (!probeBad) ok('部署自检完成：核心页面均可达')
+  else warn(`部署自检：${probeBad} 个页面未返回 200，稍后复核`)
+
   /* 6. 核一遍入口页：确认再没有任何安装包入口 */
   step(6, '确认入口页已无安装包入口')
   try {

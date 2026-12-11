@@ -16,6 +16,7 @@ import {
 } from 'lucide-vue-next'
 import { MentorPath } from '../../components/ui/fieldIcons.js'
 import api from '../../services/api.js'
+import { track } from '../../utils/track.js'
 
 const ROLES = [
   { v: 'advisor', label: '指导教师', desc: '带队伍下乡，关注学生安全与成果' },
@@ -63,6 +64,7 @@ async function submit() {
     return
   }
   done.value = res
+  track('mentor_apply', { role: form.value.role || '' })
 }
 
 function goHome() { location.href = '/' }

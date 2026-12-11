@@ -5,7 +5,7 @@ import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
 <template>
   <div class="container page">
     <h1>隐私政策</h1>
-    <p class="updated">更新日期：2026 年 12 月 8 日 · 生效日期：2026 年 12 月 8 日</p>
+    <p class="updated">更新日期：2026 年 12 月 11 日 · 生效日期：2026 年 12 月 11 日</p>
 
     <div class="card doc">
       <p class="lead">
@@ -70,6 +70,13 @@ import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
         为保障服务安全和排查故障，Cloudflare 及平台接口会处理访问 IP 地址、浏览器类型、访问路径、访问时间、
         错误信息和请求来源等日志。防刷限流会在 Cloudflare KV 中短期保存带 IP 的计数键（通常 1 小时至 24 小时），
         到期自动删除。我们不会用这些信息做用户画像或广告投放。
+      </p>
+      <p>
+        为了判断功能是否好用，平台还会记录一组<b>匿名行为事件</b>：浏览器本地生成随机
+        <code>sid</code>，记录页面访问以及投稿、建队、需求认领等关键动作和发生路径。
+        事件不包含正文、搜索词、精确位置或 IP，服务端只用 IP 做每日额度限流、不把 IP 写入事件表；
+        事件记录最长保留 180 天后删除，不用于广告或用户画像。清理浏览器站点数据会重置
+        <code>sid</code>。
       </p>
 
       <h3>7. 保存在你设备上的信息</h3>

@@ -16,6 +16,8 @@ import bus from '../../utils/bus.js'
 import { enqueue, isOffline, saveDraft, loadDraft, clearDraft } from '../../utils/offline.js'
 import { compressImage, uploadImagesToStorage, LOCAL_COMPRESS_OPT, probeVideo, uploadVideosToStorage, isVideoFile, MAX_VIDEO_BYTES } from '../../utils/media.js'
 import { useAuthStore } from '../../stores/auth.js'
+import { track } from '../../utils/track.js'
+import { useUnsavedGuard } from '../../utils/useUnsavedGuard.js'
 import { isRemoteMode } from '../../services/internal.js'
 import AuthPanel from '../../components/AuthPanel.vue'
 import VerifyBanner from '../../components/VerifyBanner.vue'
@@ -40,6 +42,11 @@ const submitting = ref(false)
 const done = ref(false)
 const doneOffline = ref(false)
 const showLogin = ref(false)
+
+useUnsavedGuard(
+  () => !done.value && Boolean(title.value.trim() || content.value.trim() || pics.value.length),
+  '帖子还没发布，离开会丢掉当前内容（草稿已自动保存，可在回来时恢复）。确定离开？'
+)
 
 /* ---------------- 图片九宫格 ---------------- */
 // status 语义：processing(压缩中) → uploading(上传中) → done(已传 Storage)
@@ -401,6 +408,7 @@ async function submit() {
     await clearDraft(DRAFT_KEY)
     doneOffline.value = false
     done.value = true
+    track('post_create', { topic: topic.value || '', share: pics.value.filter((p) => p.kind === 'video').length || pics.value.length })
   } catch (e) {
     error.value = e?.message || '发布失败，请稍后重试'
   } finally {

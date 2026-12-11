@@ -6,6 +6,8 @@ import api from '../../services/api.js'
 import { isOffline, enqueue, pendingCount, saveDraft, loadDraft, clearDraft } from '../../utils/offline.js'
 import { THEMES, OUTPUT_TYPES, PITFALL_TYPES, TIMELINE_KINDS } from './meta.js'
 import { groupRegions } from './regions.js'
+import { track } from '../../utils/track.js'
+import { useUnsavedGuard } from '../../utils/useUnsavedGuard.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -31,6 +33,10 @@ const submitting = ref(false)
 const submitError = ref('')           // 提交失败的可见提示（此前 catch 缺失，失败毫无反馈）
 const agreed = ref(false)              // 合规：肖像授权必勾
 const done = ref(null)          // 提交成功后的记录（展示待审核提示）
+useUnsavedGuard(
+  () => !done.value && Boolean(form.value.title.trim() || form.value.teamName.trim() || form.value.summary.trim()),
+  '实践档案还没提交，离开会丢掉已填内容（草稿会自动保存）。确定离开？'
+)
 const offlineMode = ref(isOffline())
 // pendingCount() 返回 Promise，不能直接塞进 ref——模板会渲染成 [object Promise]
 const queueCount = ref(0)
@@ -284,6 +290,7 @@ async function submit() {
     await api.createPractice(payload)
     clearDraft(DRAFT_KEY)
     done.value = {}
+    track('practice_submit', { theme: payload.theme || '', from: payload.demandId ? 'demand' : 'self' })
   } catch (err) {
     // 此前此处没有 catch：失败时按钮复位但毫无提示，用户不知道档案没提交成功
     submitError.value = err?.message || '提交失败，请检查网络后重试'
