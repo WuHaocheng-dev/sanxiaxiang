@@ -239,7 +239,7 @@ async function loadErrLogs() {
   errLoading.value = true
   errError.value = ''
   try {
-    errRows.value = await api.listErrorLogs(80)
+    errRows.value = await api.listErrorLogs(200)
   } catch (e) {
     errError.value = e?.message || '读取失败'
   } finally {
@@ -834,7 +834,7 @@ async function doBatchApprove() {
         <div class="err-kpis">
           <div class="err-kpi">
             <b>{{ err24Rows.length }}</b>
-            <span>近 24h 错误</span>
+            <span>近 24h 错误（≤200）</span>
           </div>
           <div class="err-kpi" :class="{ hot: errFatal24 > 0 }">
             <b>{{ errFatal24 }}</b>
