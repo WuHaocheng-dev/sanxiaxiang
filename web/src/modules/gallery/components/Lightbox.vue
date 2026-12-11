@@ -374,7 +374,7 @@ onUnmounted(() => {
   z-index: 3;
   margin: 0 0 calc(10px + env(safe-area-inset-bottom));
   text-align: center;
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.34);
 }

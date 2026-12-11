@@ -535,12 +535,12 @@ function openNotice() {
 .side-soon-label {
   margin: 18px 0 6px;
   padding: 0 12px;
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.12em;
   color: var(--ink-5);
 }
 .soon-badge {
-  font-size: 10.5px; color: var(--ink-4);
+  font-size: 11.5px; color: var(--ink-4);
   border: 1px solid var(--c-line); border-radius: 4px; padding: 0 5px; margin-left: auto;
 }
 
@@ -564,7 +564,7 @@ function openNotice() {
 .drawer-link.soon { color: var(--ink-4); }
 .drawer-soon-label {
   margin: 14px 0 4px;
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.12em;
   color: var(--ink-5);
 }
@@ -589,7 +589,7 @@ function openNotice() {
   align-items: center; justify-content: center;
   gap: 2px;
   color: var(--c-text-soft);
-  font-size: 11px;
+  font-size: 11.5px;
   -webkit-tap-highlight-color: transparent;
   transition: color var(--dur-2) var(--ease-standard);
 }
@@ -693,7 +693,7 @@ function openNotice() {
   position: absolute; top: 4px; right: 5px;
   min-width: 14px; height: 14px; border-radius: 7px;
   background: var(--c-red); color: #fff;
-  font-size: 9px; line-height: 14px; text-align: center;
+  font-size: 11.5px; line-height: 14px; text-align: center;
   border: 2px solid var(--c-card);
 }
 /* 底部 Tab 中间为凸起发布钮让位 */
@@ -703,7 +703,7 @@ function openNotice() {
 .dtop { display: none; }
 .sidebar-brand { display: flex; flex-direction: column; line-height: 1.25; margin-left: 2px; }
 .sidebar-brand b { font-size: 14px; color: var(--c-text); }
-.sidebar-brand small { font-size: 11px; color: var(--c-text-soft); }
+.sidebar-brand small { font-size: 11.5px; color: var(--c-text-soft); }
 .rail-slot { display: none; }
 
 /* ---------- 桌面 / 宽屏：三栏（左导航 + 内容 + 右信息栏） ---------- */

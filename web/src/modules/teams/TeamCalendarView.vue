@@ -158,7 +158,7 @@ const SEASON_CLASS = {
 .day { font-size: 12px; color: var(--c-text-soft); }
 .today .day { color: var(--c-red); font-weight: 700; }
 .ev {
-  text-align: left; font-size: 11px; line-height: 1.3; color: #fff;
+  text-align: left; font-size: 11.5px; line-height: 1.3; color: #fff;
   border: none; border-radius: 4px; padding: 3px 5px; cursor: pointer;
   background: var(--c-red);
 }

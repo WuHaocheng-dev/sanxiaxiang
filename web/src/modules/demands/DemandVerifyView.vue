@@ -418,7 +418,7 @@ async function copyText(t) {
 .item { padding: 15px 16px; border-left: 3px solid var(--c-pending); }
 .item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--ink-3); }
 .item-head .org { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-weight: 500; }
-.org-type { font-size: 11px; color: var(--ink-4); background: var(--c-fill); padding: 1px 6px; border-radius: var(--r-xs); }
+.org-type { font-size: 11.5px; color: var(--ink-4); background: var(--c-fill); padding: 1px 6px; border-radius: var(--r-xs); }
 .date { margin-left: auto; color: var(--ink-4); font-variant-numeric: tabular-nums; }
 .item-title { font-size: 15.5px; margin: 8px 0; line-height: 1.45; }
 .item-title a { color: inherit; }

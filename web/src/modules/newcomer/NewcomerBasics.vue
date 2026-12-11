@@ -225,7 +225,7 @@ const FORMS = [
 }
 .form-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .form-tag {
-  font-size: 10.5px; color: #fff; background: var(--c-red); border-radius: 3px; padding: 1px 5px;
+  font-size: 11.5px; color: #fff; background: var(--c-red); border-radius: 3px; padding: 1px 5px;
 }
 .form-who { font-size: 11.5px; color: var(--c-text-mute); }
 .form-card h4 { font-size: 16px; margin: 0 0 9px; color: var(--c-text); }
@@ -245,7 +245,7 @@ const FORMS = [
 }
 .qs-card--red { border-top: 3px solid var(--c-red); }
 .qs-tag {
-  display: inline-block; font-size: 10.5px; color: var(--c-red);
+  display: inline-block; font-size: 11.5px; color: var(--c-red);
   background: var(--c-red-soft); border-radius: 3px; padding: 1px 6px;
 }
 .qs-card h3 { font-size: 16px; margin: 7px 0 7px; color: var(--c-text); }
@@ -263,7 +263,7 @@ const FORMS = [
   flex: none; width: 28px; height: 28px; border-radius: 8px;
   display: grid; place-items: center;
   background: var(--c-red-soft); color: var(--c-red);
-  font-size: 11px; font-weight: 700;
+  font-size: 11.5px; font-weight: 700;
 }
 .qs-steps b { font-size: 13.5px; color: var(--c-text); }
 .qs-steps p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.75; color: var(--c-text-soft); }

@@ -102,7 +102,7 @@ function play() {
 .v-duration {
   position: absolute; right: 8px; bottom: 8px;
   background: rgba(0, 0, 0, 0.62); color: #fff;
-  font-size: 11px; padding: 1px 6px; border-radius: 4px;
+  font-size: 11.5px; padding: 1px 6px; border-radius: 4px;
   font-variant-numeric: tabular-nums;
 }
 .v-caption {

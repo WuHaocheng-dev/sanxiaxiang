@@ -228,7 +228,7 @@ const showContact = computed(() => {
 .uc-name { font-size: 17px; display: block; }
 .uc-tags { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
 .role-tag {
-  font-size: 11px; padding: 1px 7px; border-radius: 4px;
+  font-size: 11.5px; padding: 1px 7px; border-radius: 4px;
   color: var(--c-green); background: rgba(46, 90, 67, 0.08);
 }
 .seal { display: inline-flex; align-items: center; gap: 3px; }

@@ -578,7 +578,7 @@ async function submitReport() {
 }
 .vfy { color: var(--c-green); flex: none; }
 .unvfy {
-  font-size: 10.5px; font-weight: 400; color: var(--c-text-mute);
+  font-size: 11.5px; font-weight: 400; color: var(--c-text-mute);
   border: 1px solid var(--c-line); border-radius: 4px; padding: 0 4px; font-style: normal;
 }
 .by-sub {
@@ -636,7 +636,7 @@ async function submitReport() {
 }
 .floor-head .author { font-size: 13.5px; }
 .lz {
-  font-size: 10.5px;
+  font-size: 11.5px;
   padding: 1px 5px;
   border-radius: 3px;
   color: var(--c-red);

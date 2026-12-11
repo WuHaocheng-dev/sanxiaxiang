@@ -197,7 +197,7 @@ async function send(text) {
   padding-top: 6px;
 }
 .b-error { margin: 6px 0 0; font-size: 12px; color: #8a5a12; }
-.b-note { margin: 6px 0 0; font-size: 11px; color: var(--c-text-soft); opacity: 0.8; }
+.b-note { margin: 6px 0 0; font-size: 11.5px; color: var(--c-text-soft); opacity: 0.8; }
 
 /* 打字中动效 */
 .typing { display: flex; align-items: center; gap: 5px; min-width: 48px; }
@@ -265,7 +265,7 @@ async function send(text) {
 .disclaimer {
   margin: 0;
   padding: 0 0 10px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--c-text-soft);
   text-align: center;
   line-height: 1.6;

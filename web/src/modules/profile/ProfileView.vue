@@ -877,7 +877,7 @@ function go(path) {
   width: 22px; height: 22px; border-radius: 50%;
   display: grid; place-items: center;
   background: var(--c-card); border: 1px solid var(--c-line);
-  color: var(--c-text-mute); font-size: 11px; font-style: normal;
+  color: var(--c-text-mute); font-size: 11.5px; font-style: normal;
 }
 .mile-dot i { font-style: normal; }
 .mile.done .mile-dot {
@@ -891,7 +891,7 @@ function go(path) {
 .mile-body b { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .mile.done .mile-body b { color: var(--c-green); }
 .mile-desc {
-  display: block; font-size: 11.2px; line-height: 1.55; margin-top: 2px;
+  display: block; font-size: 11.5px; line-height: 1.55; margin-top: 2px;
   color: var(--c-text-mute);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
@@ -920,7 +920,7 @@ function go(path) {
 .entries { display: flex; flex-direction: column; gap: 10px; }
 .vbadge {
   display: inline-block; margin-left: 6px; padding: 1px 7px;
-  border-radius: 999px; font-size: 11px; font-weight: 500; vertical-align: 1px;
+  border-radius: 999px; font-size: 11.5px; font-weight: 500; vertical-align: 1px;
 }
 .vbadge.v-verified { background: rgba(46, 90, 67, .12); color: var(--c-green); }
 .vbadge.v-pending { background: rgba(180, 130, 40, .14); color: #8A6212; }

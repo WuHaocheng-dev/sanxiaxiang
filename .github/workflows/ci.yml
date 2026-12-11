@@ -42,5 +42,8 @@ jobs:
       - name: 检查首屏 JS 预算
         run: node ../scripts/check-bundle-budget.mjs
 
+      - name: 检查字号下限
+        run: npm run check:type
+
       - name: 集成测试
         run: npm test

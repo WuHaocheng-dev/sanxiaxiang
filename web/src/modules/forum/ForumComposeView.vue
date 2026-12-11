@@ -707,12 +707,12 @@ onUnmounted(() => {
 .video-flag {
   position: absolute; left: 6px; top: 6px;
   background: rgba(28, 25, 23, 0.72); color: #fff;
-  font-size: 10px; padding: 1px 6px; border-radius: 4px;
+  font-size: 11.5px; padding: 1px 6px; border-radius: 4px;
 }
 .video-duration {
   position: absolute; right: 6px; bottom: 6px;
   background: rgba(28, 25, 23, 0.72); color: #fff;
-  font-size: 10px; padding: 1px 6px; border-radius: 4px;
+  font-size: 11.5px; padding: 1px 6px; border-radius: 4px;
   font-variant-numeric: tabular-nums;
 }
 

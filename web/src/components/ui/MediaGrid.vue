@@ -73,7 +73,7 @@ function openImage(i) {
 .img-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .img-caption {
   position: absolute; left: 0; right: 0; bottom: 0;
-  padding: 12px 8px 6px; font-size: 11px; color: #fff; text-align: left;
+  padding: 12px 8px 6px; font-size: 11.5px; color: #fff; text-align: left;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
 }
 

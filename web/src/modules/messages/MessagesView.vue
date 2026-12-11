@@ -277,7 +277,7 @@ onMounted(() => { load(false); publishUnread() })
 }
 .thread-dot {
   flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-  background: var(--c-red); color: #fff; font-size: 11px;
+  background: var(--c-red); color: #fff; font-size: 11.5px;
   display: grid; place-items: center;
 }
 .empty { text-align: center; color: var(--c-text-soft); padding: 60px 0; }
@@ -327,7 +327,7 @@ onMounted(() => { load(false); publishUnread() })
 }
 .mine .bubble { background: var(--c-green); border-color: var(--c-green); color: #fff; border-bottom-right-radius: 4px; }
 .bubble-row:not(.mine) .bubble { border-bottom-left-radius: 4px; }
-.bubble-time { font-size: 11px; color: var(--c-text-soft); margin-top: 2px; }
+.bubble-time { font-size: 11.5px; color: var(--c-text-soft); margin-top: 2px; }
 
 /* 还没收到服务器确认：半透明，别让人以为已经送达 */
 .bubble-row.pending .bubble { opacity: .55; }

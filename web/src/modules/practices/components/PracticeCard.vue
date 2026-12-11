@@ -141,7 +141,7 @@ const place = computed(() =>
   top: 9px;
   right: 9px;
   z-index: 2;
-  font-size: 10.5px;
+  font-size: 11.5px;
   letter-spacing: 0.02em;
   color: rgba(255, 255, 255, 0.92);
   background: rgba(20, 18, 15, 0.42);

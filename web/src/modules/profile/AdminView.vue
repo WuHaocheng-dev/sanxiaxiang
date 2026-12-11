@@ -1048,7 +1048,7 @@ async function doBatchApprove() {
 }
 .row-meta { font-size: 12px; color: var(--c-text-soft); }
 .src-tag {
-  font-size: 11px; padding: 1px 6px; margin-left: 6px; border-radius: 999px;
+  font-size: 11.5px; padding: 1px 6px; margin-left: 6px; border-radius: 999px;
   background: rgba(46, 90, 67, .1); color: var(--c-green); vertical-align: middle;
 }
 .row-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
@@ -1071,12 +1071,12 @@ async function doBatchApprove() {
 .ir-stat { font-size: 12px; color: var(--c-text-soft); }
 .ir-acts { display: flex; gap: 6px; flex-shrink: 0; }
 .demo-tag {
-  font-size: 11px; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+  font-size: 11.5px; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
   background: var(--c-fill); color: var(--c-text-soft); font-weight: 400;
 }
 .mentor-row { align-items: flex-start; }
 .role-tag {
-  font-size: 11px; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+  font-size: 11.5px; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
   background: var(--c-brand-weak, var(--c-fill)); color: var(--c-brand, var(--c-text-soft));
   font-weight: 400;
 }
@@ -1087,7 +1087,7 @@ async function doBatchApprove() {
 /* 错误日志 */
 .err-row b { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .err-level {
-  font-size: 11px; padding: 1px 6px; border-radius: 999px;
+  font-size: 11.5px; padding: 1px 6px; border-radius: 999px;
   background: var(--c-fill); color: var(--c-text-soft); font-weight: 500; flex-shrink: 0;
 }
 .err-level.error { background: rgba(200, 16, 46, 0.1); color: var(--c-red); }
@@ -1095,7 +1095,7 @@ async function doBatchApprove() {
 .err-stack {
   margin: 6px 0 0; padding: 8px 10px; border-radius: 8px;
   background: var(--c-fill); color: var(--c-text-soft);
-  font-size: 11px; line-height: 1.5; white-space: pre-wrap;
+  font-size: 11.5px; line-height: 1.5; white-space: pre-wrap;
   word-break: break-all; max-height: 180px; overflow: auto; cursor: pointer;
 }
 

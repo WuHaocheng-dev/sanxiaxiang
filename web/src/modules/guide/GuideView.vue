@@ -417,7 +417,7 @@ const PITFALLS = [
   font-size: 12px; color: var(--c-text-mute); display: inline-flex; align-items: center; gap: 6px;
 }
 .badge-cur {
-  font-style: normal; font-size: 10.5px; color: var(--c-red);
+  font-style: normal; font-size: 11.5px; color: var(--c-red);
   background: var(--c-red-soft); border-radius: 4px; padding: 0 5px;
 }
 .stage-title { font-size: 14.5px; font-weight: 600; color: var(--c-text); line-height: 1.5; }

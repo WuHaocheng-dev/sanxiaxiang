@@ -215,7 +215,7 @@ function seeAll() {
   max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .nearby-src {
-  font-size: 10px; font-weight: 500; color: var(--c-text-soft);
+  font-size: 11.5px; font-weight: 500; color: var(--c-text-soft);
   border: 1px solid var(--c-line); border-radius: 999px; padding: 1px 6px;
   white-space: nowrap; flex: 0 0 auto;
 }
@@ -263,7 +263,7 @@ function seeAll() {
   margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--c-line);
 }
 .picker-hint {
-  width: 100%; margin: 0 0 2px; font-size: 11px; color: var(--c-text-mute);
+  width: 100%; margin: 0 0 2px; font-size: 11.5px; color: var(--c-text-mute);
 }
 /* 城市列表：另起一块，避免和省份混在一起看不清层级 */
 .city-list {
@@ -290,15 +290,15 @@ function seeAll() {
 }
 .nearby-card:hover { border-color: var(--c-red); transform: translateY(-2px); }
 .n-theme {
-  font-size: 10px; color: var(--c-gold); border: 1px solid var(--c-gold);
+  font-size: 11.5px; color: var(--c-gold); border: 1px solid var(--c-gold);
   border-radius: 4px; padding: 0 5px;
 }
 .n-title {
   font-size: 13px; margin: 6px 0 4px; color: var(--c-text); line-height: 1.4;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.n-meta { font-size: 11px; color: var(--c-text-soft); margin: 0; }
-.n-why { font-size: 10px; color: var(--c-gold); display: block; margin-top: 6px; }
+.n-meta { font-size: 11.5px; color: var(--c-text-soft); margin: 0; }
+.n-why { font-size: 11.5px; color: var(--c-gold); display: block; margin-top: 6px; }
 
 .nearby-empty { text-align: center; padding: 14px 0 6px; }
 .nearby-empty p { margin: 0 0 4px; font-size: 14px; }
