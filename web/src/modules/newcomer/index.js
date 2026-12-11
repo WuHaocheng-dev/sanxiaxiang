@@ -19,6 +19,12 @@ export default {
       name: 'newcomer',
       component: () => import('./NewcomerView.vue'),
       meta: { title: '新人专区', noFab: true }
+    },
+    {
+      path: '/newcomer/advanced',
+      name: 'newcomer-advanced',
+      component: () => import('./AdvancedView.vue'),
+      meta: { title: '老队伍反哺与进阶', noFab: true }
     }
   ]
 }

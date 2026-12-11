@@ -361,6 +361,10 @@ function printPage() {
 
 <template>
   <div class="container page wide newcomer">
+    <nav class="track-switch" aria-label="内容版本">
+      <router-link to="/newcomer" class="active">新手版</router-link>
+      <router-link to="/newcomer/advanced">老队伍进阶</router-link>
+    </nav>
     <header class="hero">
       <div class="hero-top">
         <span class="hero-badge">新人专区</span>
@@ -787,6 +791,17 @@ function printPage() {
 
 <style scoped>
 .page.wide { max-width: 880px; padding: 26px 16px 72px; }
+
+/* 新手版 / 老队伍进阶：同一入口的两个版本，不做成两个孤岛 */
+.track-switch {
+  display: inline-flex; gap: 3px; padding: 3px; margin-bottom: 16px;
+  background: var(--c-fill, #F4EFE6); border: 1px solid var(--c-line); border-radius: 10px;
+}
+.track-switch a {
+  padding: 7px 14px; border-radius: 7px; font-size: 13px; color: var(--c-text-soft);
+  text-decoration: none; line-height: 1.4;
+}
+.track-switch a.active { background: var(--c-card, #fff); color: var(--c-red); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
 
 /* —— 头部 —— */
 .hero { margin-bottom: 18px; }
