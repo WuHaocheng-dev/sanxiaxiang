@@ -56,14 +56,16 @@ jobs:
     name: 站点可达性
     runs-on: ubuntu-latest
     steps:
-      - name: 请求首页
+      - name: 请求首页（门禁 401 也算在线）
         run: |
           for i in 1 2 3; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
               https://sanxiaxiang-team.pages.dev/) || code=000
             echo "第 $i 次：HTTP $code"
-            if [ "$code" = "200" ]; then
-              echo "✓ 站点在线"
+            # 站点已加 Basic Auth：匿名 401 说明 Pages + Functions 都在线；
+            # 000/5xx 才是真的挂了。
+            if [ "$code" = "200" ] || [ "$code" = "401" ]; then
+              echo "✓ 站点在线（401 = 访问门禁生效）"
               exit 0
             fi
             sleep 15
