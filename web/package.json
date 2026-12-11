@@ -19,7 +19,7 @@
     "gen:lqip": "node scripts/gen-hero-lqip.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "^6.2.2",
+    "@capacitor/android": "^6.2.4",
     "@capacitor/core": "^6.2.2",
     "@supabase/supabase-js": "^2.45.0",
     "lucide-vue-next": "^0.577.0",
