@@ -21,10 +21,15 @@ const root = path.dirname(fileURLToPath(import.meta.url))
 const SRC = path.join(root, '..', 'public', 'content', 'gallery')
 const OUT = SRC
 const WIDTHS = [400, 800, 1600]
+const FORCE = process.env.FORCE_IMAGES === '1'
 const HERO_SEASONS = ['spring', 'summer', 'autumn', 'winter']
 const HERO_WIDTHS = [800, 1200, 1600]
 
 await mkdir(OUT, { recursive: true })
+
+async function exists(p) {
+  try { await stat(p); return true } catch { return false }
+}
 
 const files = (await readdir(SRC)).filter(
   (f) => /^g\d+\.jpg$/i.test(f) // 只处理 g01.jpg 这类原图，跳过 thumb-* 与 build/
@@ -39,10 +44,17 @@ for (const f of files) {
   const stem = f.replace(/\.jpg$/i, '')
   totalSrc += (await stat(srcPath)).size
   for (const w of WIDTHS) {
+    const jpgPath = path.join(OUT, `${stem}-${w}w.jpg`)
+    const webpPath = path.join(OUT, `${stem}-${w}w.webp`)
+    const avifPath = path.join(OUT, `${stem}-${w}w.avif`)
+    if (!FORCE && await exists(jpgPath) && await exists(webpPath) && await exists(avifPath)) {
+      count += 3
+      continue
+    }
     const img = sharp(srcPath).resize({ width: w, withoutEnlargement: true })
-    const jpg = await img.clone().jpeg({ quality: 80 }).toFile(path.join(OUT, `${stem}-${w}w.jpg`))
-    const webp = await img.clone().webp({ quality: 78 }).toFile(path.join(OUT, `${stem}-${w}w.webp`))
-    const avif = await img.clone().avif({ quality: 50, effort: 4 }).toFile(path.join(OUT, `${stem}-${w}w.avif`))
+    const jpg = await img.clone().jpeg({ quality: 80 }).toFile(jpgPath)
+    const webp = await img.clone().webp({ quality: 78 }).toFile(webpPath)
+    const avif = await img.clone().avif({ quality: 50, effort: 4 }).toFile(avifPath)
     totalOut += jpg.size + webp.size + avif.size
     count += 3
   }
@@ -57,9 +69,15 @@ for (const s of HERO_SEASONS) {
     continue
   }
   for (const w of HERO_WIDTHS) {
+    const webpPath = path.join(OUT, `hero-${s}-${w}w.webp`)
+    const avifPath = path.join(OUT, `hero-${s}-${w}w.avif`)
+    if (!FORCE && await exists(webpPath) && await exists(avifPath)) {
+      count += 2
+      continue
+    }
     const img = sharp(srcPath).resize({ width: w, withoutEnlargement: true })
-    const webp = await img.clone().webp({ quality: 78 }).toFile(path.join(OUT, `hero-${s}-${w}w.webp`))
-    const avif = await img.clone().avif({ quality: 50, effort: 4 }).toFile(path.join(OUT, `hero-${s}-${w}w.avif`))
+    const webp = await img.clone().webp({ quality: 78 }).toFile(webpPath)
+    const avif = await img.clone().avif({ quality: 50, effort: 4 }).toFile(avifPath)
     totalOut += webp.size + avif.size
     count += 2
   }
