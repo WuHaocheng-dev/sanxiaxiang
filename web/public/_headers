@@ -18,6 +18,19 @@
 /content/*
   Cache-Control: public, max-age=604800
 
+# 后台与个人中心不进搜索引擎；真正的数据仍由登录与 RLS 拦截
+/profile/*
+  X-Robots-Tag: noindex, nofollow
+
+/review/*
+  X-Robots-Tag: noindex, nofollow
+
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+
+/api/*
+  X-Robots-Tag: noindex, nofollow
+
 /og-cover.png
   Cache-Control: public, max-age=604800
 
