@@ -105,7 +105,7 @@ async function main() {
     for (const r of rows) {
       if (r.id === null || r.id === undefined) continue
       urls.push({
-        loc: `${SITE}${s.path}/${encodeURIComponent(r.id)}`,
+        loc: `${SITE}${s.path}/${encodeURIComponent(r.id)}/`,
         lastmod: isDate(r.created_at) ? String(r.created_at).slice(0, 10) : (isDate(r.date) ? r.date : undefined),
         priority: '0.6',
         changefreq: 'monthly'

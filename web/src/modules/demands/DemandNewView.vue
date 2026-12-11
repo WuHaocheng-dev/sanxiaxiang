@@ -14,6 +14,7 @@
  *    所以输入框 46px 起、单选做成大块可点区域、提交按钮吸底。
  */
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { todayISO } from '../../utils/date.js'
 import { useRouter } from 'vue-router'
 import {
   CircleCheck, ArrowLeft, ShieldCheck, Phone, Building2, MapPin,
@@ -156,7 +157,7 @@ function toggleProvision(p) {
   else form.value.provisions.push(p)
 }
 
-const minDate = new Date().toISOString().slice(0, 10)
+const minDate = todayISO()
 
 /** 提交前自查：与服务层同规则，先把能当场改的错指出来 */
 function validate() {
@@ -181,6 +182,7 @@ function validate() {
 }
 
 async function submit() {
+  if (submitting.value) return
   submitError.value = ''
   // v1.9.0：发布需求与建队同档 —— 需求会挂到村/单位名下、会被队伍认领，
   // 是「代表学校对外」的动作，必须先把学生身份证掉。发帖不受影响。

@@ -44,6 +44,7 @@ function validate() {
 }
 
 async function submit() {
+  if (submitting.value) return
   errors.value = validate()
   if (Object.keys(errors.value).length) {
     submitError.value = '还有没填对的地方，看下面的红字提示'

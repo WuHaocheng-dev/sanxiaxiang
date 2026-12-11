@@ -17,6 +17,7 @@
  *      记录操作人、动作、对象、时间、驳回理由。
  */
 import { getData, supabase, isRemoteMode } from '../internal.js'
+import { todayISO } from '../../utils/date.js'
 
 const LS_PROFILE = 'profile:me'
 const LS_MYPOSTS = 'profile:myposts'
@@ -102,7 +103,7 @@ function bootstrapPending() {
       title: '【待审】求带：想在学校开三下乡经验分享会，场地怎么申请？',
       content: '新学期想面向大一同学做一场组队经验分享，问学生活动中心场地预约流程。',
       author: '萌新小杨',
-      date: new Date().toISOString().slice(0, 10),
+      date: todayISO(),
       topic: '筹备期',
       status: 'pending',
       replies: []
@@ -113,7 +114,7 @@ function bootstrapPending() {
     id: 902,
     title: '静宁苹果产业调研档案（待审）',
     author: '静宁实践团',
-    date: new Date().toISOString().slice(0, 10),
+    date: todayISO(),
     theme: '产业调研',
     province: '甘肃',
     summary: '围绕静宁苹果全产业链的 21 天调研：合作社、冷库、电商直播间。',

@@ -10,6 +10,7 @@
  *  学生就要点进去才知道能不能去，等于白逛。
  */
 import { ref, computed, onMounted, watch } from 'vue'
+import { todayISO } from '../../utils/date.js'
 import { useReloadCurrent } from '../../utils/useReloadCurrent.js'
 import { useRoute, useRouter } from 'vue-router'
 import { MapPin, Search, CalendarDays, Users, Sparkles, SlidersHorizontal, ChevronRight, AlertTriangle, X, Plus, BadgeCheck } from 'lucide-vue-next'
@@ -60,7 +61,7 @@ onMounted(async () => {
   const seenAt = await api.getSeenAt()
   await load()
   if (seenAt) {
-    newSince.value = new Date(seenAt).toISOString().slice(0, 10)
+    newSince.value = todayISO(new Date(seenAt))
   }
   // 记「看过」要等页面真的展示出来：否则用户一进页面新标就消失，
   // 反而看不到这次更新了什么。

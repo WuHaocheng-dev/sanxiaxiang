@@ -12,6 +12,7 @@
  * 只在该需求被当前用户认领后返回明文，列表接口一律脱敏成 139****6721。
  */
 import { supabase, getData, remoteOrLocal, sanitizeKeyword } from '../internal.js'
+import { todayISO } from '../../utils/date.js'
 
 const LS_CLAIMS = 'demands:claims'
 const LS_PREFS = 'demands:prefs'
@@ -303,7 +304,7 @@ export default {
       proof: { type: String(f.proofType || 'credit'), value: proofValue },
       role: String(f.contactRole || '').trim()
     }
-    const today = new Date().toISOString().slice(0, 10)
+    const today = todayISO()
     const hint = maskPhone(phone)
 
     if (supabase) {

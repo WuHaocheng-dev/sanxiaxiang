@@ -11,6 +11,7 @@
  * 现在：标题 + 摘录两行、整条可点回帖、按「今天/更早」分组，读不读由用户决定。
  */
 import { ref, computed, onMounted } from 'vue'
+import { todayISO } from '../../utils/date.js'
 import { useRouter } from 'vue-router'
 import { MessageCircle, ThumbsUp, AtSign, ShieldCheck, Bell, CheckCheck, ArrowRight } from 'lucide-vue-next'
 import api from '../../services/api.js'
@@ -28,7 +29,7 @@ const unreadCount = computed(() => list.value.filter((n) => !n.read).length)
 
 /** 按自然日分组，比一长串同样格式的日期好扫 */
 const groups = computed(() => {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayISO()
   const g = [
     { key: 'today', label: '今天', items: [] },
     { key: 'earlier', label: '更早', items: [] }

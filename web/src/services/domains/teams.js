@@ -9,6 +9,7 @@
  * 一旦内容 agent 放入真实数据，自动优先读取真实数据。
  */
 import { supabase, getData, remoteOrLocal } from '../internal.js'
+import { todayISO } from '../../utils/date.js'
 import { maskName } from '../../utils/privacy.js'
 import { cityInfo, findCityByName, findProvinceCode } from '../../data/cities.js'
 
@@ -404,7 +405,7 @@ export default {
       practiceCityName: practiceCity?.short || '',
       homeCityCode: row.home_city_code || '',
       homeCityName: homeCity?.short || '',
-      season: row.season || seasonOfDate(new Date().toISOString().slice(0, 10)),
+      season: row.season || seasonOfDate(todayISO()),
       intro: row.description,
       contact: row.contact || '',
       status: '招募中',
@@ -417,7 +418,7 @@ export default {
       members: [{ name: '我', role: '队长', rawRole: 'leader' }],
       pendingMembers: [],
       memberCount: 1,
-      createdAt: new Date().toISOString().slice(0, 10)
+      createdAt: todayISO()
     }
     writeLocalTeams([team, ...readLocalTeams()])
     return team
@@ -677,7 +678,7 @@ export default {
 
   /** 当前所处季节（按本地月份推断） */
   getCurrentSeason() {
-    return seasonOfDate(new Date().toISOString().slice(0, 10))
+    return seasonOfDate(todayISO())
   },
 
   /**

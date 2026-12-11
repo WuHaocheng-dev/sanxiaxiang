@@ -10,6 +10,7 @@
  * 前端不重复插成员表（否则撞 unique(team_id,user_id)）。
  */
 import { ref, computed, onMounted } from 'vue'
+import { todayISO } from '../../utils/date.js'
 import { useRouter } from 'vue-router'
 import { AlertTriangle, Users, MapPin, Check, ArrowLeft } from 'lucide-vue-next'
 import api from '../../services/api.js'
@@ -43,7 +44,7 @@ const form = ref({
   homeCityCode: '',
   themes: [],
   skillNeeds: [],
-  season: seasonOfDate(new Date().toISOString().slice(0, 10)),
+  season: seasonOfDate(todayISO()),
   maxMembers: 10,
   joinPolicy: 'open',
   intro: '',
@@ -132,6 +133,7 @@ function validate() {
 }
 
 async function submit() {
+  if (submitting.value) return
   submitError.value = ''
   // v1.9.0：建队收回认证后面（代表学校对外招募，影响面比发帖大）。
   // 资料不全先补资料，资料齐了但没认证就去认证 —— 两条路别混，否则用户跑去补资料还是建不了。

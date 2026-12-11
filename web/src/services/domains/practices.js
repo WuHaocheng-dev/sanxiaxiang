@@ -19,6 +19,7 @@
  *  - getPendingQueue 审核队列：.eq('status','pending')。
  */
 import { supabase, getData, remoteOrLocal, sanitizeKeyword } from '../internal.js'
+import { todayISO } from '../../utils/date.js'
 import api from '../api.js'
 
 const LS_PENDING_KEY = 'practices:pending-submissions'
@@ -276,7 +277,7 @@ async function createPractice(payload = {}) {
     id: Date.now(),
     status: 'pending',
     author: payload.author || '我（学生用户）',
-    date: new Date().toISOString().slice(0, 10),
+    date: todayISO(),
     cover: '',
     ...payload
   }

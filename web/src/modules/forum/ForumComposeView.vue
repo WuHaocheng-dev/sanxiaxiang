@@ -319,6 +319,8 @@ function onOfflineEvt() {
 
 /* ---------------- 提交 ---------------- */
 async function submit() {
+  // 防重：下方存在 await（敏感词检测），期间按钮尚未 disabled，双击会重复发布
+  if (submitting.value) return
   error.value = ''
   if (!auth.isAuthed) {
     showLogin.value = true

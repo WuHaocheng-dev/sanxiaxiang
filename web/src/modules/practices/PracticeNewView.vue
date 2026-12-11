@@ -249,6 +249,8 @@ function validate() {
 }
 
 async function submit() {
+  // 防重：离线分支在 await enqueue 前未置标志，双击会入队两条（缺 idempotencyKey 时不去重）
+  if (submitting.value) return
   if (!validate()) return
   if (!agreed.value) return // 合规：未勾选肖像授权禁止提交
   // 级联选择启用时：提交 6 位 GB/T 2260 代码；回退文本输入时存原文
@@ -268,6 +270,7 @@ async function submit() {
 
   // 弱网：入离线队列，联网后自动重放
   if (isOffline()) {
+    submitting.value = true // 先置位，避免 await enqueue 期间被二次点击入队重复
     await enqueue({ type: 'practices.create', payload }) // 必须 await： IndexedDB 未落盘前关页会丢
     await refreshQueueCount()
     done.value = { offline: true }
