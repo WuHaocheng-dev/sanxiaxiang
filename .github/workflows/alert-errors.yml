@@ -42,14 +42,14 @@ jobs:
         run: |
           since=$(date -u -d '60 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
           base="$SB_URL/rest/v1/error_logs?select=id&created_at=gte.$since&limit=1"
-          total=$(curl -sS -D /tmp/h1 -o /dev/null -m 30 \
+          curl -sS -D /tmp/h1 -o /dev/null -m 30 \
             "$base" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
-            -H "Prefer: count=exact" -H "Range: 0-0" \
-            | grep -i '^content-range:' | tr -d '\r' | sed 's#.*/##' || true)
-          fatal=$(curl -sS -D /tmp/h2 -o /dev/null -m 30 \
+            -H "Prefer: count=exact" -H "Range: 0-0" || true
+          total=$(grep -i '^content-range:' /tmp/h1 | tr -d '\r' | sed 's#.*/##' || true)
+          curl -sS -D /tmp/h2 -o /dev/null -m 30 \
             "$base&level=eq.fatal" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
-            -H "Prefer: count=exact" -H "Range: 0-0" \
-            | grep -i '^content-range:' | tr -d '\r' | sed 's#.*/##' || true)
+            -H "Prefer: count=exact" -H "Range: 0-0" || true
+          fatal=$(grep -i '^content-range:' /tmp/h2 | tr -d '\r' | sed 's#.*/##' || true)
           total=${total:-0}; fatal=${fatal:-0}
           echo "total=$total" >> "$GITHUB_OUTPUT"
           echo "fatal=$fatal" >> "$GITHUB_OUTPUT"

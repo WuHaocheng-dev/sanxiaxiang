@@ -432,7 +432,7 @@ async function main() {
     }
   }
   try {
-    const r = await fetchRetry(`${SITE_URL}/`, {}, { tries: 1, timeout: 12000 })
+    const r = await fetchRetry(`${SITE_URL}/`, {}, { tries: 2, timeout: 12000 })
     const csp = r.headers.get('content-security-policy') || ''
     if (csp.includes('cdn.jsdelivr.net')) ok('CSP 含 cdn.jsdelivr.net')
     else warn('CSP 未包含 cdn.jsdelivr.net，检查 public/_headers 是否生效')
@@ -440,7 +440,11 @@ async function main() {
     warn(`CSP 头读取失败：${String(e?.message || e)}`)
   }
   try {
-    const r = await fetchRetry(`${SITE_URL}/api/mentor-apply`, { method: 'GET' }, { tries: 2, timeout: 12000 })
+    // 带 Origin 才会走到方法校验；不带 Origin 先被 403 挡下，不能拿来判断 405
+    const r = await fetchRetry(`${SITE_URL}/api/mentor-apply`, {
+      method: 'GET',
+      headers: { Origin: SITE_URL }
+    }, { tries: 2, timeout: 12000 })
     if (r.status === 405) ok('/api/mentor-apply 匿名 GET → 405（写入口收敛正常）')
     else warn(`/api/mentor-apply GET → HTTP ${r.status}（预期 405）`)
   } catch (e) {
