@@ -265,6 +265,8 @@ const quickEntries = ref([
       </router-link>
       <p class="start-alt">
         已经组队、准备写申报书？<router-link to="/guide">直接看立项指南 →</router-link>
+        <span class="start-alt-sep" aria-hidden="true">·</span>
+        第一次用平台？<router-link to="/help">看帮助与资源 →</router-link>
       </p>
     </section>
 
@@ -770,6 +772,7 @@ const quickEntries = ref([
   margin: 7px 2px 0; font-size: 12px; color: var(--ink-4); line-height: 1.6;
 }
 .start-alt a { color: var(--c-red); font-weight: 500; }
+.start-alt-sep { margin: 0 7px; color: var(--ink-4); }
 
 .article-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 240px), 1fr)); gap: 14px; }
 .article-card { color: var(--c-text); display: block; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }

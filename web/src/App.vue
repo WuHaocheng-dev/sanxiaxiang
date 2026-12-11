@@ -22,7 +22,7 @@ import {
   FolderOpen, Images,
   ArrowUp, LayoutDashboard, Bot, Wrench,
   Plus, Search, Bell, PenLine, NotebookText, Newspaper, X, ClipboardList,
-  MessageCircle, Menu, Sprout
+  MessageCircle, Menu, Sprout, HelpCircle
 } from 'lucide-vue-next'
 
 // 主导航：5 个。判据不是"哪个模块开发得早"，而是"学生进来最常要去哪"。
@@ -50,6 +50,7 @@ const MORE_DEFS = [
   { id: 'gallery', label: '成果展厅', icon: Images, path: '/gallery' },
   { id: 'dashboard', label: '数据大屏', icon: LayoutDashboard, path: '/dashboard' },
   { id: 'resources', label: '资料库', icon: Wrench, path: '/resources' },
+  { id: 'help', label: '帮助与资源', icon: HelpCircle, path: '/help' },
   { id: 'ai', label: 'AI 助手', icon: Bot, path: '/ai' }
 ]
 
@@ -452,6 +453,8 @@ function openNotice() {
         </p>
         <p class="foot-links">
           <router-link to="/newcomer">新人专区</router-link>
+          <i aria-hidden="true">·</i>
+          <router-link to="/help">帮助与资源</router-link>
           <i aria-hidden="true">·</i>
           <router-link to="/privacy">隐私政策</router-link>
           <i aria-hidden="true">·</i>
