@@ -1,8 +1,7 @@
 name: 站点健康检查
 
 # 每 30 分钟探一次站点与投稿写入口。
-# 站点已开启 Basic Auth 门禁：匿名访问页面返回 401 是“正常且被锁住”，
-# 不能把 401 当成站点挂掉；只有 000/5xx/缺少 WWW-Authenticate 才算失败。
+# 站点已公开：匿名访问页面必须是 200；401/403 说明访问门禁又被打开，按失败处理。
 # 失败会让 GitHub 发邮件，等于一条免费的可用性告警；不需要额外监控服务。
 # 探测本身不依赖 Secret；配置 FEISHU_WEBHOOK 后会额外推一条飞书。
 
@@ -19,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: 站点与门禁是否正常
+      - name: 站点是否公开可访问
         run: |
           fail=0
           for u in \
@@ -27,18 +26,12 @@ jobs:
             https://sanxiaxiang-team.pages.dev/newcomer \
             https://sanxiaxiang-team.pages.dev/privacy
           do
-            h=$(mktemp)
-            code=$(curl -sS -D "$h" -o /dev/null -w "%{http_code}" -m 25 "$u" || echo 000)
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -m 25 "$u" || echo 000)
             echo "$u -> $code"
-            if [ "$code" = "200" ]; then
-              rm -f "$h"; continue
+            if [ "$code" != "200" ]; then
+              echo "  (期望匿名 200；401/403 表示访问门禁未解除)"
+              fail=1
             fi
-            # 401 + Basic realm 是门禁生效的预期状态；没有这个头才说明中间层坏了
-            if [ "$code" = "401" ] && grep -qi '^www-authenticate:.*Basic realm=' "$h"; then
-              echo "  (门禁生效，401 属正常)"
-              rm -f "$h"; continue
-            fi
-            rm -f "$h"; fail=1
           done
           exit $fail
 

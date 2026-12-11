@@ -56,19 +56,18 @@ jobs:
     name: 站点可达性
     runs-on: ubuntu-latest
     steps:
-      - name: 请求首页（门禁 401 也算在线）
+      - name: 请求首页（必须匿名 200）
         run: |
           for i in 1 2 3; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
               https://sanxiaxiang-team.pages.dev/) || code=000
             echo "第 $i 次：HTTP $code"
-            # 站点已加 Basic Auth：匿名 401 说明 Pages + Functions 都在线；
-            # 000/5xx 才是真的挂了。
-            if [ "$code" = "200" ] || [ "$code" = "401" ]; then
-              echo "✓ 站点在线（401 = 访问门禁生效）"
+            # 站点已公开：匿名必须 200；401/403 表示访问门禁未解除。
+            if [ "$code" = "200" ]; then
+              echo "✓ 站点公开可访问"
               exit 0
             fi
             sleep 15
           done
-          echo "::error::站点首页不可达，去 Cloudflare Pages 看最近一次部署"
+          echo "::error::站点首页不可达或被门禁拦截，去 Cloudflare Pages 看最近一次部署"
           exit 1
