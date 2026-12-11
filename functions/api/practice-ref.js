@@ -76,10 +76,9 @@ export async function onRequest(context) {
     }
 
     const url = new URL(request.url)
-    const id = cut(url.searchParams.get('id'), MAX_ID)
-    if (!validId(id)) return json({ ok: false, count: 0, reason: 'bad_id' }, 400)
-
     if (request.method === 'GET') {
+      const id = cut(url.searchParams.get('id'), MAX_ID)
+      if (!validId(id)) return json({ ok: false, count: 0, reason: 'bad_id' }, 400)
       return json({ ok: true, count: await countRefs(env, id) })
     }
 
@@ -97,6 +96,9 @@ export async function onRequest(context) {
 
     let body
     try { body = await request.json() } catch { return json({ ok: false, count: 0, reason: 'body' }) }
+
+    const id = cut(body?.id, MAX_ID)
+    if (!validId(id)) return json({ ok: false, count: 0, reason: 'bad_id' }, 400)
 
     const sid = cut(body?.sid, 40)
     if (!/^[A-Za-z0-9_-]{16,40}$/.test(sid)) {
