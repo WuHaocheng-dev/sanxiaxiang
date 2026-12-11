@@ -37,9 +37,10 @@ setupAppBack()
 import('./services/internal.js').then((m) => m.warmUpNet?.()).catch(() => {})
 
 /* ---------------- 图片加载失败全局兜底 ----------------
-   两级回退，每张图最多两次：
-   ① 这张图正走直连 → 改成同源 /sb 反代重试（运营商中途开始 SNI 阻断时就靠这一步）；
-   ② 分档图（g18-800w.webp 等）404 → 回落原图 g18.jpg。
+   按当前地址的类型选最可靠的一跳，每张图最多兜底一次：
+   ⓪ jsDelivr 外链失败 → 回本站同源副本（public/content 原图仍在发布产物里，同源在 CSP 白名单内）；
+   ① Supabase 直连 → 改成同源 /sb 反代重试（运营商中途开始 SNI 阻断时就靠这一步）；
+   ② 同源分档图（g18-800w.webp 等）404 → 回落原图 g18.jpg。
    捕获阶段监听：img 的 error 事件不冒泡，必须用 capture 才接得住。 */
 window.addEventListener('error', (e) => {
   const el = e.target
@@ -50,6 +51,16 @@ window.addEventListener('error', (e) => {
     import('./services/internal.js'),
     import('./utils/image-variants.js')
   ]).then(([{ forceProxyUrl }, { variantToOriginal }]) => {
+    // ⓪ jsDelivr 外链失败 → 同源副本。映射与 img-cdn.js 的 cdnImg() 严格互逆：
+    //    CDN 是 gh/<owner>/<repo>@<ref>/gallery/x → 同源是 /content/gallery/x。
+    //    分档图直接回同源原图、一次到位：CDN 缺档和整体不可达从 error 事件上分不出来，
+    //    同源分档可能同样缺失（新增图没跑 build:images 时），原图一定存在。
+    const cdn = cur.match(/^https:\/\/cdn\.jsdelivr\.net\/gh\/[^/]+@[^/]+\/(.+)$/i)
+    if (cdn) {
+      const so = '/content/' + cdn[1]
+      el.src = variantToOriginal(so) || so
+      return
+    }
     // 已经在反代上（/sb/...）就别再套一层，直接走分档图回落
     const proxied = /\/sb\//.test(cur) ? '' : forceProxyUrl(cur)
     if (proxied) {

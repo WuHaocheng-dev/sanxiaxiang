@@ -336,6 +336,11 @@
         transform: none;
       }
     </style>
+    <!-- 站内图片 2026-12-10 起走 jsDelivr（公开 sx-images 仓库，国内实测 78-104KB/s，
+         pages.dev 只有 8KB/s）。splash-guard.js 会在 head 里同步注入首屏 preload，
+         这里先建好 DNS+TCP+TLS 连接，preload 发出时直接发请求，省一趟握手。 -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
     <script src="/splash-guard.js"></script>
   </head>
     <!-- 开屏：main.js 挂载后触发退场；splash-guard.js 2.8s 兜底，防 JS 崩溃导致永久挡屏 -->

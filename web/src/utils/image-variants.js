@@ -63,10 +63,15 @@ export function fullSrc(src, fallback) {
 /**
  * 分档图地址 → 原图地址（img 加载失败的全局兜底用）。
  * /content/gallery/g18-800w.webp → /content/gallery/g18.jpg；非分档图返回 null。
+ *
+ * 注意：返回值故意不走 cdnImg() —— 这个函数只被 main.js 的错误兑底调用，
+ * 而兑底语义是「当前这个地址加载失败了」，如果 CDN 整体不可达，
+ * 兑底再跳回另一张 CDN 图只会再失败一次。原图必须落在本站同源副本上
+ * （public/content/gallery 的原图仍在发布产物里），才真正兑得住。
  */
 export function variantToOriginal(src) {
   if (!src || typeof src !== 'string') return null
   const m = src.match(/\/content\/gallery\/([^/]+?)-\d+w\.(?:webp|jpg)(?:\?.*)?$/i)
   if (!m) return null
-  return cdnImg(`/content/gallery/${m[1]}.jpg`)
+  return `/content/gallery/${m[1]}.jpg`
 }
