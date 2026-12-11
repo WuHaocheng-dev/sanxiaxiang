@@ -73,6 +73,16 @@ export async function onRequest(context) {
 
   if (!operator && !isCron) return json({ error: '请先登录' }, 401)
 
+  // 3.5 AI 预审（screen）消耗外部模型配额、且要读待审内容，只允许审核员/管理员
+  //（或带 CRON_SECRET 的定时任务）触发。此前任何登录用户都能调它借 service_role
+  // 刷 AI 配额 / 干扰 ai_checked_at 标记（2026-12-11 收紧）。
+  if (action === 'screen' && !isCron) {
+    const role = await operatorRole(env, operator)
+    if (!['moderator', 'admin'].includes(role)) {
+      return json({ error: 'AI 预审需要审核员权限' }, 403)
+    }
+  }
+
   // 4. 写操作必须是具体账号，禁止共享口令裁决（这条是"可追责"的底线）
   if (isWrite && (!operator || operator.kind !== 'user')) {
     return json({ error: '裁决操作必须使用管理员个人账号登录（共享口令不可裁决）' }, 403)

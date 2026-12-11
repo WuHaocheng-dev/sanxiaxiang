@@ -51,37 +51,43 @@ export default {
       // 早期版本把上面这个前端结构原样插进去（teamsText / createdAt / id='ma-xxx'），
       // 三处全对不上 → insert 必然 42703 / 22P02，再被 catch 吞掉退回 localStorage，
       // 页面显示「提交成功」，运营端一条也收不到。现在按表结构显式映射。
-      const row = {
-        name: rec.name,
-        school: rec.school,
-        role: rec.role,
-        phone: rec.phone,
-        title: rec.title || null,
-        email: rec.email || null,
-        teams_text: rec.teamsText || null,
-        note: rec.note || null,
-        status: 'pending'
-      }
+      // 2026-12-11 起不再直插 mentor_applications：匿名 INSERT 又没有限流，
+      // 等于把公开写入口暴露给脚本党（两轮安全审计都点名过）。统一走
+      // /api/mentor-apply：Origin 校验 + IP 每日限流 + 敏感词，服务端用 anon key
+      // 落库，RLS 仍是最终裁决。
       try {
-        // 不要加 .select()：PostgREST 带 return=representation 时会补一次 SELECT，
-        // 而匿名角色对这张表只有 INSERT 权限（读只放给审核员），加了就变成
-        // 「insert 成功但整体报 permission denied」，等于自己把路堵死。
-        const { error } = await supabase.from('mentor_applications').insert(row)
-        if (error) throw error
-        return { ok: true }
-      } catch (e) {
-        // 只有「表还没建」和「网络不通」才降级本地暂存；
-        // 其它错误（字段/权限/约束）必须让老师看到，否则又是一次静默丢失。
-        const msg = String(e?.message || '')
-        const softFail =
-          e?.code === '42P01' ||
-          /does not exist|relation .* not found/i.test(msg) ||
-          e?.name === 'TypeError'
-        if (!softFail) {
-          console.warn('[mentor] 入驻申请写入失败：', msg)
-          return { ok: false, message: '提交失败：' + (msg || '服务暂时不可用') + '，请稍后重试或直接联系平台' }
+        const res = await fetch('/api/mentor-apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: rec.name,
+            school: rec.school,
+            role: rec.role,
+            phone: rec.phone,
+            title: rec.title || null,
+            email: rec.email || null,
+            teams_text: rec.teamsText || null,
+            note: rec.note || null
+          })
+        })
+        if (res.ok) return { ok: true }
+        // 接口未部署（404）或未配置（503）：与旧「表还没建」同策略，降级本地暂存，
+        // 页面如实说明「还没真正送达」。
+        if (res.status === 404 || res.status === 503) {
+          const list = readLocal()
+          list.unshift(rec)
+          writeLocal(list.slice(0, 20))
+          return { ok: true, id: rec.id, pendingSync: true }
         }
-        // 落本地，并在提示里说清楚「还没真正送达」
+        // 服务端明确拒绝（429 限流 / 400 校验 / 403 Origin）必须让老师看到原因，
+        // 否则又是一次静默丢失。
+        let msg = ''
+        try { msg = String((await res.json())?.error || '') } catch { /* 非 JSON 响应 */ }
+        console.warn('[mentor] 入驻申请被拒：', res.status, msg)
+        return { ok: false, message: '提交失败：' + (msg || '服务暂时不可用') + '，请稍后重试或直接联系平台' }
+      } catch (e) {
+        // 网络不通：落本地，并在提示里说清楚「还没真正送达」
+        console.warn('[mentor] 入驻申请网络异常：', String(e?.message || e))
         const list = readLocal()
         list.unshift(rec)
         writeLocal(list.slice(0, 20))
