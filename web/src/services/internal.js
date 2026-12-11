@@ -310,12 +310,38 @@ export function forceProxyUrl(url) {
 
 
 // ---------- 容错数据加载 ----------
-const dataModules = import.meta.glob('../data/*.json', { eager: true })
+/* 种子数据装载策略（性能优化 2026-12-11）：
+   此前用 eager glob 把 src/data 下所有 JSON 打进主入口包（约 100KB 原始体、
+   gzip 约 25–30KB），而线上远端模式下这些种子基本只在「读失败兜底 / 演示模式」才用到，
+   等于让每个真实用户首屏都白下这批数据。
+   现在改为懒加载：只有 regions.json 保持同步（省份筛选用 provinceIndex() 需要同步数据），
+   其余一律按需 import —— 演示模式在 mount 前 await 加载完，远端模式后台静默加载，
+   首屏入口包因此瘦身，且失败了也只是回到「空列表 + 离线横幅」，不会白屏。 */
+const EAGER_SEEDS = new Set(['regions'])
 const loaded = {}
-Object.entries(dataModules).forEach(([path, mod]) => {
-  const key = path.replace(/^.*\//, '').replace(/\.json$/, '')
-  loaded[key] = mod?.default ?? mod
+const allSeedModules = import.meta.glob('../data/*.json')
+const eagerSeedModules = import.meta.glob('../data/regions.json', { eager: true })
+const seedKey = (path) => path.replace(/^.*\//, '').replace(/\.json$/, '')
+Object.entries(eagerSeedModules).forEach(([path, mod]) => {
+  const key = seedKey(path)
+  if (EAGER_SEEDS.has(key)) loaded[key] = mod?.default ?? mod
 })
+let _seedsPromise = null
+/** 懒加载其余种子数据（幂等，重复调用复用同一 Promise） */
+export function loadSeeds() {
+  if (_seedsPromise) return _seedsPromise
+  _seedsPromise = Promise.all(
+    Object.entries(allSeedModules)
+      .filter(([path]) => !EAGER_SEEDS.has(seedKey(path)))
+      .map(async ([path, importer]) => {
+        const mod = await importer()
+        loaded[seedKey(path)] = mod?.default ?? mod
+      })
+  ).catch((e) => {
+    console.warn('[seeds] 种子数据加载失败，按空数据兜底：', e?.message || e)
+  })
+  return _seedsPromise
+}
 
 /**
  * 容错读取本地数据文件。

@@ -15,6 +15,7 @@ import { startRealtime, stopRealtime } from './composables/useRealtime.js'
 import { vReveal } from './directives/reveal.js'
 import { setupAppBack } from './utils/appBack.js'
 import { installErrorReporter } from './services/errorReporter.js'
+import { loadSeeds, isRemoteMode } from './services/internal.js'
 
 // PWA 注册与更新提示由 App.vue 统一处理（onNeedRefresh → toast → 用户确认后 skipWaiting）
 
@@ -147,8 +148,17 @@ auth.init().finally(() => {
   try { startRealtime() } catch { /* 本地模式或订阅失败均忽略 */ }
 })
 
-app.mount('#app')
-mountOverlays()
+/* 启动编排：演示模式必须先把种子数据同步就绪（列表靠它渲染），
+   远端模式则后台静默加载、不拖首屏。种子 JSON 已从主入口包剥离为独立懒加载块。 */
+async function bootstrap() {
+  try {
+    if (isRemoteMode) loadSeeds()
+    else await loadSeeds()
+  } catch { /* 种子加载失败不阻塞启动，读路径各自有兜底 */ }
+  app.mount('#app')
+  mountOverlays()
+}
+bootstrap()
 
 // 页面卸载时释放 Realtime 连接（多数浏览器会自行回收，这里做显式兜底）
 window.addEventListener('pagehide', () => {
