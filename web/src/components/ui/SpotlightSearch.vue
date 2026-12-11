@@ -12,6 +12,7 @@
 import { ref, computed, nextTick, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../../services/api.js'
+import { useAuthStore } from '../../stores/auth.js'
 import {
   Search, CornerDownLeft, Home, NotebookText, MessagesSquare, Images, User,
   PenLine, MessageSquarePlus, ShieldCheck, Sprout
@@ -25,6 +26,7 @@ const props = defineProps({
 const emit = defineEmits(['close'])
 
 const router = useRouter()
+const auth = useAuthStore()
 const q = ref('')
 const active = ref(0)
 const remote = ref([])
@@ -41,14 +43,17 @@ const NAV = [
   { group: '导航', label: '成果展厅', to: '/gallery', icon: Images },
   { group: '导航', label: '我的', to: '/profile', icon: User },
   { group: '动作', label: '发布实践档案', to: '/practices/new', icon: PenLine },
-  { group: '动作', label: '发布交流帖', to: '/forum/new', icon: MessageSquarePlus },
-  { group: '动作', label: '审核台', to: '/admin', icon: ShieldCheck }
+  { group: '动作', label: '发布交流帖', to: '/forum/new', icon: MessageSquarePlus }
 ]
+
+// 审核台只给真正的审核员看，不在公开搜索里暴露入口
+const ADMIN_NAV = { group: '动作', label: '审核台', to: '/profile/admin', icon: ShieldCheck }
+const navItems = computed(() => (auth.canReview ? [...NAV, ADMIN_NAV] : NAV))
 
 const navHits = computed(() => {
   const kw = q.value.trim().toLowerCase()
-  if (!kw) return NAV.slice(0, 6)
-  return NAV.filter((n) => n.label.toLowerCase().includes(kw))
+  if (!kw) return navItems.value.slice(0, 6)
+  return navItems.value.filter((n) => n.label.toLowerCase().includes(kw))
 })
 
 const remoteHits = computed(() =>
