@@ -105,6 +105,7 @@ async function restoreDraft() {
    这条链路真正省的是「重新描述一遍要做什么」：已知的都填好，人只补团队自己的部分。
    规则：只填空白字段，不覆盖用户已经写下的内容（草稿可能是他自己写的）。 */
 const fromDemand = ref(null)
+const fromRef = ref(null)
 const DEMAND_THEME = {
   '支教助学': '支教', '产业调研': '调研', '农技指导': '助农',
   '医疗健康': '其他', '文化记录': '其他', '电商助农': '助农', '环境治理': '其他'
@@ -174,6 +175,47 @@ async function applyDemandPrefill() {
   }
 }
 
+/* ---- 从“参考了这份”立项 ----
+   只继承主题、地区、服务对象这类“事实字段”，不复制标题和总结，避免把别人的成果抄成自己的。
+   来源会显示在表单顶部，提交后由 practices.demand_id 之外的人工说明保留在时间线里。 */
+async function applyRefPrefill() {
+  if (route.query.demand) return // 需求来源优先，两个来源同时出现时以需求为准
+  const raw = route.query.ref
+  if (!raw) return
+  const src = await api.getPractice(String(raw)).catch(() => null)
+  if (!src) return
+  fromRef.value = src
+
+  if (!form.value.theme && src.theme) form.value.theme = src.theme
+  if (!form.value.serviceTarget && src.serviceTarget) form.value.serviceTarget = src.serviceTarget
+
+  const provCode = String(src.province || '').slice(0, 2)
+  const prov = provinceOptions.value.find((x) => String(x.code).slice(0, 2) === provCode)
+  if (prov && !regionForm.value.province) {
+    regionForm.value.province = prov.code
+    onProvincePick()
+    const cityCode = String(src.city || '').slice(0, 4)
+    const city = cityOptions.value.find((x) => String(x.code).slice(0, 4) === cityCode)
+    if (city) {
+      regionForm.value.city = city.code
+      onCityPick()
+      const countyCode = String(src.location || '').slice(0, 6)
+      const county = countyOptions.value.find((x) => String(x.code).slice(0, 6) === countyCode)
+      if (county) regionForm.value.county = county.code
+    }
+  }
+
+  const onlyEmptyRow = timeline.value.length === 1 && !timeline.value[0].title.trim()
+  if (onlyEmptyRow) {
+    timeline.value[0] = {
+      ...timeline.value[0],
+      kind: 'launch',
+      title: `参考《${String(src.title || '这份档案').slice(0, 36)}》后立项`,
+      desc: '记录来源：先读已有档案，再结合本队实际设计自己的实践。'
+    }
+  }
+}
+
 function onOfflineChange(e) {  offlineMode.value = isOffline()
   if (typeof e.detail?.count === 'number') queueCount.value = e.detail.count
   else refreshQueueCount()
@@ -190,6 +232,7 @@ onMounted(async () => {
   await restoreDraft() // regions 就位后恢复草稿，级联选项才能正确重建
   // 必须放在草稿恢复之后：否则草稿会把从需求带过来的预填值盖掉
   await applyDemandPrefill()
+  await applyRefPrefill()
 })
 onUnmounted(() => window.removeEventListener('offline:change', onOfflineChange))
 
@@ -336,6 +379,16 @@ function goList() { router.push('/practices') }
           <p>{{ fromDemand.title }}<span class="fd-org">· {{ fromDemand.org }}</span></p>
         </div>
         <router-link :to="`/demands/${fromDemand.id}`" class="fd-link">看原需求</router-link>
+      </div>
+
+      <!-- 来源档案：只继承事实字段，标题与总结仍由作者自己写 -->
+      <div v-if="fromRef && !fromDemand" class="from-demand">
+        <Link2 :size="15" class="fd-ic" />
+        <div class="fd-body">
+          <b>参考已有档案</b>
+          <p>{{ fromRef.title }}<span class="fd-org">· {{ fromRef.school || fromRef.teamName }}</span></p>
+        </div>
+        <router-link :to="`/practices/${fromRef.id}`" class="fd-link">看原档案</router-link>
       </div>
 
       <!-- 提交失败可见提示（与发帖页同风格，不静默失败） -->

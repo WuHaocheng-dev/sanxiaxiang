@@ -32,7 +32,7 @@ function makeSid() {
   }
 }
 
-function getSid() {
+export function getSid() {
   try {
     const saved = localStorage.getItem(SID_KEY)
     if (saved && /^[A-Za-z0-9_-]{16,40}$/.test(saved)) return saved

@@ -14,7 +14,9 @@ test.describe('双形态布局', () => {
     await expect(page.locator('.dtop')).toBeVisible()
     await expect(page.locator('.dtop-search')).toBeVisible()
     await expect(page.locator('.rail-slot')).toBeVisible()
-    await expect(page.locator('.rail-card')).toHaveCount(3) // 你附近/为你推荐/全国热榜
+    // 论坛页只出「社区热议 / 论坛热榜」两栏；「你附近」只在首页与档案页出现，
+    // 不能为了凑数在论坛页塞定位推荐。
+    await expect(page.locator('.rail-card')).toHaveCount(2)
     // 移动端元素在桌面必须隐藏
     await expect(page.locator('.tabbar')).toBeHidden()
     await expect(page.locator('.fab-publish')).toBeHidden()

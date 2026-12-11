@@ -3,7 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   FileQuestion, Route, Paperclip, TriangleAlert, Download, Link2, Share2, MessageSquare,
-  UserPlus, UserCheck, MessageCircle, Camera
+  UserPlus, UserCheck, MessageCircle, Camera, BookmarkCheck, Sparkles, ArrowUpRight
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import DomainIcon from '../../components/icons/DomainIcon.vue'
@@ -38,6 +38,54 @@ const period = computed(() => {
 
 /** 现场照片：小队录入时上传的实拍图，也是「这份档案不是编的」最直接的证据 */
 const photos = computed(() => (Array.isArray(p.value?.photos) ? p.value.photos.filter(Boolean) : []))
+
+/** 档案复用闭环：同一浏览器只记一次，计数来自 /api/practice-ref（app_events） */
+const refCount = ref(0)
+const refDone = ref(false)
+const refBusy = ref(false)
+const refKey = computed(() => (p.value?.id ? `sx:practice-ref:${p.value.id}` : ''))
+const related = ref([])
+
+async function loadRefState() {
+  refCount.value = 0
+  refDone.value = false
+  if (!p.value?.id) return
+  try { refDone.value = localStorage.getItem(refKey.value) === '1' } catch { /* 隐私模式 */ }
+  refCount.value = await api.getPracticeRefCount(p.value.id).catch(() => 0)
+}
+
+async function markReference() {
+  if (!p.value?.id || refBusy.value) return
+  refBusy.value = true
+  const res = await api.markPracticeReferenced(p.value.id)
+  if (res.ok) {
+    refDone.value = true
+    refCount.value = res.count
+    try { localStorage.setItem(refKey.value, '1') } catch { /* 隐私模式 */ }
+    showToast(res.already ? '你已经标记过这份档案' : '已记下：你参考了这份档案')
+  } else {
+    showToast('标记失败，稍后再试')
+  }
+  refBusy.value = false
+}
+
+async function writeFromRef() {
+  if (!p.value?.id) return
+  await markReference()
+  router.push({ path: '/practices/new', query: { ref: p.value.id } })
+}
+
+async function loadRelated() {
+  related.value = []
+  if (!p.value) return
+  const list = await api.getPractices({
+    theme: p.value.theme || undefined,
+    province: p.value.province_code || p.value.province || undefined
+  }).catch(() => [])
+  related.value = (list || [])
+    .filter((x) => String(x.id) !== String(p.value.id))
+    .slice(0, 3)
+}
 
 /** 踩坑记录按类型分栏 */
 const pitfallGroups = computed(() => {  const pitfalls = Array.isArray(p.value?.pitfalls) ? p.value.pitfalls : []
@@ -176,6 +224,8 @@ async function load(id) {
     if (p.value.teamName) {
       following.value = await api.isFollowing({ name: p.value.teamName, school: p.value.school })
     }
+    // 参考计数与同主题推荐是旁路，失败不影响档案主体
+    await Promise.all([loadRefState(), loadRelated()])
   }
 }
 
@@ -272,6 +322,19 @@ watch(() => route.params.id, (id) => load(id))
           </dl>
 
           <p v-if="p.summary" class="summary">{{ p.summary }}</p>
+
+          <!-- 档案复用闭环：先标记“参考了这份”，再带着来源去写自己的档案 -->
+          <div class="ref-strip">
+            <div class="ref-main">
+              <button class="ref-btn" :class="{ done: refDone }" :disabled="refBusy" @click="markReference">
+                <BookmarkCheck :size="15" />{{ refDone ? '已标记参考' : '参考了这份' }}
+              </button>
+              <button class="ref-write" :disabled="refBusy" @click="writeFromRef">
+                照着写一份 <ArrowUpRight :size="14" />
+              </button>
+            </div>
+            <span class="ref-count">{{ refCount > 0 ? `已被 ${refCount} 人参考` : '还没有人标记参考' }}</span>
+          </div>
 
           <!-- 关注 + 私信：档案的作者是一支队伍，想持续看它、想约它，动作都落在这一行 -->
           <div v-if="p.teamName" class="author-actions">
@@ -385,6 +448,19 @@ watch(() => route.params.id, (id) => load(id))
         </div>
       </section>
 
+      <!-- 同主题 / 同省档案：把“参考”从一次性动作变成下一条可走的路径 -->
+      <section v-if="related.length" class="block related-block">
+        <h2 class="block-title"><Sparkles :size="17" class="bt-ic" />同主题档案<small>照着做，少走弯路</small></h2>
+        <div class="related-grid">
+          <router-link v-for="r in related" :key="r.id" :to="`/practices/${r.id}`" class="related-card">
+            <span class="related-theme">{{ r.theme || '实践' }}</span>
+            <strong>{{ r.title }}</strong>
+            <em>{{ r.school }}<template v-if="r.teamName"> · {{ r.teamName }}</template></em>
+            <p v-if="r.summary">{{ r.summary }}</p>
+          </router-link>
+        </div>
+      </section>
+
       <!-- 行动区 -->
       <section class="actions card">
         <button class="btn action-btn" @click="copyLink"><Link2 :size="16" />复制分享链接</button>
@@ -494,6 +570,47 @@ watch(() => route.params.id, (id) => load(id))
 .fact dt { flex: 0 0 64px; color: var(--c-text-soft); }
 .fact dd { margin: 0; }
 .summary { font-size: 15px; margin: 0; }
+/* 档案复用：标记参考 + 同主题推荐 */
+.ref-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c-green) 4%, var(--c-card));
+}
+.ref-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ref-btn, .ref-write {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 34px; padding: 0 12px; border-radius: 8px;
+  font-size: 13px; cursor: pointer;
+}
+.ref-btn { border: 1px solid var(--c-green); background: var(--c-green); color: #fff; }
+.ref-btn.done { background: transparent; color: var(--c-green); }
+.ref-btn:disabled, .ref-write:disabled { opacity: 0.65; cursor: default; }
+.ref-write { border: 1px solid var(--c-line); background: var(--c-card); color: var(--c-text); }
+.ref-write:hover { border-color: var(--c-green); color: var(--c-green); }
+.ref-count { font-size: 12.5px; color: var(--c-text-soft); }
+.related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.related-card {
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 14px; border: 1px solid var(--c-line); border-radius: 10px;
+  background: var(--c-card); color: var(--c-text); min-height: 132px;
+}
+.related-card:hover { border-color: var(--c-green); text-decoration: none; }
+.related-theme { font-size: 11.5px; color: var(--c-green); }
+.related-card strong { font-size: 14.5px; line-height: 1.45; }
+.related-card em { font-style: normal; font-size: 12px; color: var(--c-text-soft); }
+.related-card p {
+  margin: 2px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--c-text-soft);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+@media (max-width: 720px) { .related-grid { grid-template-columns: 1fr; } }
+
 /* 关注 / 私信作者队伍（样式与队伍空间同款，视觉一致） */
 .author-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
 .follow-btn, .dm-btn {
