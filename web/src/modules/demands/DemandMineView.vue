@@ -9,7 +9,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ArrowLeft, ClipboardList, MapPin, CalendarDays, Users, Inbox, BadgeCheck, ShieldCheck, Loader
+  ArrowLeft, ClipboardList, MapPin, CalendarDays, Users, Inbox, BadgeCheck, ShieldCheck, Loader,
+  ChevronDown, Check, X
 } from 'lucide-vue-next'
 import api from '../../services/api.js'
 import bus from '../../utils/bus.js'
@@ -20,6 +21,10 @@ const items = ref([])
 const loading = ref(true)
 const closing = ref('')       // 正在下线的 id
 const confirmId = ref('')     // 二次确认中的 id（防止误触把需求关掉）
+const expanded = ref('')      // 展开申请列表的需求 id
+const claimsMap = ref({})     // demandId -> claims
+const claimsLoading = ref('')
+const deciding = ref('')      // 正在处理的 claim id
 
 onMounted(async () => {
   try {
@@ -54,6 +59,36 @@ async function doClose(id) {
   if (row) row.status = 'closed'
   bus.emit('notify', '已下线，队伍不会再看到这条需求')
 }
+
+async function toggleClaims(d) {
+  const id = String(d.id)
+  if (expanded.value === id) {
+    expanded.value = ''
+    return
+  }
+  expanded.value = id
+  if (claimsMap.value[id]) return
+
+  claimsLoading.value = id
+  claimsMap.value[id] = await api.getDemandClaims(d.id)
+  claimsLoading.value = ''
+}
+
+async function decide(d, c, status) {
+  if (deciding.value) return
+  deciding.value = c.id
+  const res = await api.decideClaim(c.id, status)
+  deciding.value = ''
+  if (!res.ok) {
+    bus.emit('notify', res.message || '处理失败，请稍后重试')
+    return
+  }
+  c.status = res.status
+  bus.emit('notify', status === 'accepted' ? '已接受这份申请，建议尽快联系对方' : '已拒绝这份申请')
+}
+
+const claimStatusText = (s) =>
+  s === 'accepted' ? '已接受' : s === 'declined' ? '已拒绝' : '待处理'
 
 const verifyText = (s) =>
   s === 'verified' ? '已核实' : s === 'pending' ? '待核实' : s === 'rejected' ? '未通过核实' : '未提供佐证'
@@ -116,6 +151,39 @@ const verifyIcon = (s) => (s === 'verified' ? BadgeCheck : ShieldCheck)
                 {{ d.claims > 0 ? `已有 ${d.claims} 支队伍申请` : '还没有队伍申请' }}
               </span>
             </div>
+
+            <button
+              v-if="d.claims > 0"
+              type="button"
+              class="claims-toggle"
+              :aria-expanded="expanded === String(d.id)"
+              @click="toggleClaims(d)"
+            >
+              <ChevronDown :size="14" :class="{ open: expanded === String(d.id) }" />
+              {{ expanded === String(d.id) ? '收起申请' : `查看 ${d.claims} 份申请` }}
+            </button>
+
+            <div v-if="expanded === String(d.id)" class="claims-panel">
+              <p class="claims-tip">接受后建议尽快联系队伍；招满后记得下线，避免其他队伍继续申请。</p>
+              <p v-if="claimsLoading === String(d.id)" class="claim-state"><Loader :size="14" class="spin" />正在读取申请…</p>
+              <p v-else-if="!(claimsMap[String(d.id)] || []).length" class="claim-state">没有读到申请记录，请刷新后再试。</p>
+              <article v-for="c in (claimsMap[String(d.id)] || [])" :key="c.id" class="claim">
+                <div class="claim-head">
+                  <b>{{ c.teamName || '未填写队伍名' }}</b>
+                  <span class="claim-status" :class="'cs-' + c.status">{{ claimStatusText(c.status) }}</span>
+                </div>
+                <p v-if="c.plan" class="claim-plan">{{ c.plan }}</p>
+                <p v-if="c.contact" class="claim-contact">联系方式：{{ c.contact }}</p>
+                <div v-if="c.status === 'pending'" class="claim-actions">
+                  <button class="btn btn-sm" :disabled="deciding === c.id" @click="decide(d, c, 'accepted')">
+                    <Check :size="13" />{{ deciding === c.id ? '处理中…' : '接受' }}
+                  </button>
+                  <button class="btn btn-quiet btn-sm" :disabled="deciding === c.id" @click="decide(d, c, 'declined')">
+                    <X :size="13" />拒绝
+                  </button>
+                </div>
+              </article>
+            </div>
           </div>
 
           <div class="row-act">
@@ -171,7 +239,7 @@ const verifyIcon = (s) => (s === 'verified' ? BadgeCheck : ShieldCheck)
 .summary .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--ink-5); }
 
 .list { display: flex; flex-direction: column; gap: 10px; }
-.row { display: flex; align-items: flex-start; gap: 12px; padding: 15px 16px; }
+.row { display: flex; align-items: flex-start; gap: 12px; padding: 15px 16px; flex-wrap: wrap; }
 .row.off { opacity: 0.74; }
 .row-main { min-width: 0; flex: 1; }
 
@@ -197,6 +265,34 @@ const verifyIcon = (s) => (s === 'verified' ? BadgeCheck : ShieldCheck)
 .row-meta span { display: inline-flex; align-items: center; gap: 4px; }
 .row-meta .claims { color: var(--ink-4); }
 .row-meta .claims.hot { color: var(--c-green); }
+
+.claims-toggle {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 9px; padding: 0;
+  border: 0; background: none; color: var(--c-green); font-size: 12.5px; cursor: pointer;
+}
+.claims-toggle svg { transition: transform .16s ease; }
+.claims-toggle svg.open { transform: rotate(180deg); }
+
+.claims-panel {
+  flex: 0 0 100%; display: flex; flex-direction: column; gap: 8px;
+  margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--c-line);
+}
+.claims-tip { margin: 0 0 2px; font-size: 12px; line-height: 1.7; color: var(--ink-4); }
+.claim-state { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 12.5px; color: var(--ink-4); }
+.claim {
+  padding: 10px 11px; border-radius: var(--r-sm); background: var(--c-fill, #F7F3EB);
+  border: 1px solid var(--c-line);
+}
+.claim-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.claim-head b { font-size: 13px; color: var(--ink-1); }
+.claim-status { font-size: 11.5px; padding: 1px 7px; border-radius: var(--r-xs); white-space: nowrap; }
+.claim-status.cs-pending { color: #946B23; background: rgba(200, 135, 58, 0.12); }
+.claim-status.cs-accepted { color: var(--c-green); background: rgba(46, 90, 67, 0.1); }
+.claim-status.cs-declined { color: var(--c-red); background: rgba(200, 16, 46, 0.07); }
+.claim-plan { margin: 6px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--ink-2); }
+.claim-contact { margin: 4px 0 0; font-size: 12px; color: var(--ink-3); word-break: break-all; }
+.claim-actions { display: flex; gap: 7px; margin-top: 8px; }
+.claim-actions .btn-sm { height: 30px; min-height: 30px; padding: 0 11px; font-size: 12px; }
 
 .row-act { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .row-act .btn-sm { height: 32px; min-height: 32px; padding: 0 12px; font-size: 12.5px; white-space: nowrap; }

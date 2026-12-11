@@ -51,7 +51,7 @@ onMounted(async () => {
   loading.value = false
   if (!item) return
 
-  myClaim.value = api.getMyClaim(item.id)
+  myClaim.value = await api.getMyClaim(item.id)
   if (myClaim.value) contact.value = await api.getDemandContact(item.id)
   // 表单预填：已登录用昵称当队伍名占位参考，联系方式用邮箱
   form.value.teamName = auth.profile?.nickname ? `${auth.profile.nickname}的队伍` : ''
@@ -75,6 +75,13 @@ const match = computed(() => (d.value ? matchScore(d.value, prefs.value) : null)
 const left = computed(() => (d.value ? daysUntil(d.value.startDate) : null))
 const openable = computed(() => d.value && d.value.status === 'open')
 const claimed = computed(() => Boolean(myClaim.value))
+const claimAccepted = computed(() => myClaim.value?.status === 'accepted')
+const claimDeclined = computed(() => myClaim.value?.status === 'declined')
+const claimLabel = computed(() => {
+  if (claimAccepted.value) return '发布方已接受，建议尽快联系'
+  if (claimDeclined.value) return '这次未匹配上'
+  return '已提交，等待发布方处理'
+})
 
 const toneClass = (s) => `mt-${matchTone(s)}`
 
@@ -120,7 +127,7 @@ async function submit() {
     return
   }
 
-  myClaim.value = api.getMyClaim(d.value.id) || { ...form.value, status: 'pending' }
+  myClaim.value = (await api.getMyClaim(d.value.id)) || { ...form.value, status: 'pending' }
   contact.value = await api.getDemandContact(d.value.id)
   sheetOpen.value = false
   bus.emit('notify', res.message)
@@ -209,7 +216,7 @@ async function submit() {
             <ul v-if="match" class="ac-reasons">
               <li v-for="r in match.reasons" :key="r"><Sparkles :size="12" />{{ r }}</li>
             </ul>
-            <div v-if="claimed && contact?.phone" class="ac-contact">
+            <div v-if="claimed && !claimDeclined && contact?.phone" class="ac-contact">
               <span class="ac-c-label">发布方联系方式</span>
               <a :href="contact.masked ? undefined : `tel:${contact.phone}`" class="ac-c-phone">{{ contact.phone }}</a>
               <em>{{ contact.masked ? '对方确认后会主动联系你' : (d.contactName || '发布方') + ' · 建议工作时间致电' }}</em>
@@ -218,13 +225,17 @@ async function submit() {
 
           <div class="ac-side">
             <template v-if="claimed">
-              <div class="ac-done"><CheckCircle2 :size="15" /> 已提交对接申请</div>
+              <div class="ac-done" :class="{ accepted: claimAccepted, declined: claimDeclined }">
+                <CheckCircle2 :size="15" /> {{ claimLabel }}
+              </div>
               <!-- 认领之后下一步必然是"立项"。把入口放在这里，而不是让用户
                    自己去「实践档案 → 新建」重新填一遍县名和期望产出。 -->
-              <router-link :to="`/practices/new?demand=${d.id}`" class="btn btn-sm ac-start">
+              <router-link v-if="!claimDeclined" :to="`/practices/new?demand=${d.id}`" class="btn btn-sm ac-start">
                 <PenLine :size="15" />带着这份需求立项
               </router-link>
-              <router-link to="/practices" class="ac-sub-link">先看看同类档案怎么做</router-link>
+              <router-link :to="claimDeclined ? '/demands' : '/practices'" class="ac-sub-link">
+                {{ claimDeclined ? '看看其他还在对接的需求' : '先看看同类档案怎么做' }}
+              </router-link>
             </template>
             <template v-else-if="openable">
               <button class="btn" @click="openSheet">申请对接</button>
@@ -295,8 +306,8 @@ async function submit() {
     <div v-if="d && !loading" class="mobile-bar">
       <div class="mb-info">
         <template v-if="claimed">
-          <b>{{ contact?.phone || '已申请' }}</b>
-          <span>{{ contact?.phone ? '发布方联系方式' : '等待发布方联系' }}</span>
+          <b>{{ claimDeclined ? '未匹配' : claimAccepted ? '已接受' : (contact?.phone || '已申请') }}</b>
+          <span>{{ claimDeclined ? '看看其他需求' : claimAccepted ? '建议尽快联系发布方' : (contact?.phone ? '发布方联系方式' : '等待发布方处理') }}</span>
         </template>
         <template v-else>
           <b>{{ d.slots }} 人</b>
@@ -304,7 +315,8 @@ async function submit() {
           <span v-else>{{ statusMeta(d.status).label }}</span>
         </template>
       </div>
-      <button v-if="claimed" class="btn" @click="goStart">立项建档</button>
+      <button v-if="claimed && !claimDeclined" class="btn" @click="goStart">立项建档</button>
+      <button v-else-if="claimDeclined" class="btn" @click="router.push('/demands')">看其他需求</button>
       <button v-else-if="openable" class="btn" @click="openSheet">申请对接</button>
       <button v-else class="btn" disabled>{{ statusMeta(d.status).label }}</button>
     </div>
@@ -497,6 +509,8 @@ async function submit() {
   font-size: 12.5px; color: var(--c-green); font-weight: 500;
   background: rgba(46, 90, 67, 0.09); border-radius: var(--r-sm); padding: 7px 10px;
 }
+.ac-done.accepted { color: #1F5A3C; background: rgba(46, 90, 67, 0.16); }
+.ac-done.declined { color: var(--c-red); background: rgba(200, 16, 46, 0.07); }
 
 .ac-start { width: 100%; }
 .ac-sub-link { font-size: 12.5px; color: var(--c-text-soft); text-align: center; text-decoration: none; }

@@ -67,6 +67,20 @@ function normalize(row) {
   }
 }
 
+/** 认领记录统一形状：远端 uuid 和本地演示记录都要能进同一套 UI */
+function normalizeClaim(row) {
+  if (!row) return null
+  return {
+    id: String(row.id || `${row.demand_id || row.demandId}-${row.at || row.created_at || ''}`),
+    demandId: String(row.demand_id ?? row.demandId ?? ''),
+    teamName: row.team_name ?? row.teamName ?? '',
+    plan: row.plan ?? '',
+    contact: row.contact ?? '',
+    status: row.status || 'pending',
+    createdAt: row.created_at ?? row.at ?? null
+  }
+}
+
 function readLocalDemands() {
   try {
     const v = JSON.parse(localStorage.getItem(LS_LOCAL) || '[]')
@@ -218,7 +232,80 @@ export default {
     return { ok: true, status: 'pending', message: '对接申请已提交，发布方会通过你留的方式联系' }
   },
 
-  /** 我已认领的需求 id 列表 */
+  /**
+   * 发布方查看某条需求收到的对接申请。
+   * 远端 RLS 已允许「需求发布方」读自己需求下的 claims；这里只做查询，不做越权兜底。
+   */
+  async getDemandClaims(demandId) {
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('demand_claims')
+          .select('id,demand_id,user_id,team_name,plan,contact,status,created_at')
+          .eq('demand_id', demandId)
+          .order('created_at', { ascending: false })
+        if (error) throw error
+        return (data || []).map(normalizeClaim).filter(Boolean)
+      } catch (e) {
+        console.warn('[demands] 申请列表读取失败（可能不是发布方）：', e?.message || e)
+        return []
+      }
+    }
+    return readClaims()
+      .filter((c) => String(c.demandId) === String(demandId))
+      .map(normalizeClaim)
+      .filter(Boolean)
+  },
+
+  /** 发布方接受 / 拒绝一条申请；RLS 要求当前用户是需求发布方 */
+  async decideClaim(claimId, status) {
+    const next = status === 'accepted' ? 'accepted' : status === 'declined' ? 'declined' : ''
+    if (!next) return { ok: false, message: '无效的处理结果' }
+
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('demand_claims')
+        .update({ status: next })
+        .eq('id', claimId)
+        .select('id,status')
+        .maybeSingle()
+      if (error) return { ok: false, message: error.message || '操作失败' }
+      if (!data) return { ok: false, message: '没有权限处理这条申请，或申请不存在' }
+      return { ok: true, status: data.status }
+    }
+
+    const list = readClaims()
+    const row = list.find((c) => String(c.id || `${c.demandId}-${c.at || ''}`) === String(claimId))
+    if (!row) return { ok: false, message: '申请不存在（可能已被删除）' }
+    row.status = next
+    writeClaims(list)
+    return { ok: true, status: next }
+  },
+
+  /** 我的认领记录（远端读自己的 claim，本地读 localStorage）；详情页用来回显状态 */
+  async getMyClaim(demandId) {
+    if (supabase) {
+      try {
+        const { data: userData } = await supabase.auth.getUser()
+        const uid = userData?.user?.id
+        if (uid) {
+          const { data, error } = await supabase
+            .from('demand_claims')
+            .select('id,demand_id,team_name,plan,contact,status,created_at')
+            .eq('demand_id', demandId)
+            .eq('user_id', uid)
+            .maybeSingle()
+          if (error) throw error
+          if (data) return normalizeClaim(data)
+        }
+      } catch (e) {
+        console.warn('[demands] 我的申请读取失败，降级本地记录：', e?.message || e)
+      }
+    }
+    return normalizeClaim(
+      readClaims().find((c) => String(c.demandId) === String(demandId)) || null
+    )
+  },
   /**
    * 认领后取发布方手机号明文。
    * 远端：demand_contacts 的 RLS 只放行「已提交申请的人 / 发布方本人」，
@@ -244,11 +331,6 @@ export default {
     const row = localRows().map(normalize).find((d) => String(d.id) === String(demandId))
     if (!row) return null
     return { phone: row.contactPhone, wechat: '', masked: String(row.contactPhone || '').includes('*') }
-  },
-
-  /** 我的认领记录（含本地提交的对接计划，用于详情页回显） */
-  getMyClaim(demandId) {
-    return readClaims().find((c) => String(c.demandId) === String(demandId)) || null
   },
 
   /** 统计：用于列表页头部的三个数字 */
