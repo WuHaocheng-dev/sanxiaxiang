@@ -404,6 +404,18 @@ const STATUS_STYLE = {
   transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
 .chip.on { background: var(--c-red); border-color: var(--c-red); color: #fff; }
+
+/* 与「乡约」列表统一：顶部主题筛选改为下划线 Tab，抽屉里的多选仍保留胶囊 */
+.chip-rail { gap: 16px; }
+.chip-rail .chip {
+  border: none; border-radius: 0; background: transparent;
+  padding: 8px 2px; position: relative; color: var(--c-text-soft);
+}
+.chip-rail .chip.on { background: transparent; color: var(--c-red); font-weight: 600; }
+.chip-rail .chip.on::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0;
+  height: 2px; border-radius: 2px; background: var(--c-red);
+}
 .big-select {
   width: 100%; min-height: 44px; padding: 0 10px; font-size: 16px;
   border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-card);

@@ -547,6 +547,46 @@ const toneClass = (s) => `mt-${matchTone(s)}`
 }
 .chip.on svg { color: var(--tone, var(--c-green)); }
 
+/* 内容类型统一成下划线 Tab：七种类型色只留在卡片标签上，
+   筛选层再摆七个彩色胶囊，会和“标签状态”抢同一层视觉。 */
+.type-chips {
+  gap: 20px;
+  border-bottom: 1px solid var(--c-line);
+  padding-bottom: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.type-chips::-webkit-scrollbar { display: none; }
+.type-chips .chip {
+  position: relative;
+  height: 40px;
+  padding: 0 1px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.type-chips .chip:hover { border: 0; color: var(--ink-1); }
+.type-chips .chip:hover svg { color: currentColor; }
+.type-chips .chip.on {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--c-red);
+  font-weight: 600;
+}
+.type-chips .chip.on::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--c-red);
+}
+.type-chips .chip.on svg { color: var(--c-red); }
+
 .filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .spacer { flex: 1; }
 .mini-field {

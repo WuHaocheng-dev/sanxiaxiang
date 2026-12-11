@@ -341,6 +341,30 @@
          这里先建好 DNS+TCP+TLS 连接，preload 发出时直接发请求，省一趟握手。 -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" />
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://sanxiaxiang-team.pages.dev/#website",
+            "url": "https://sanxiaxiang-team.pages.dev/",
+            "name": "乡土青行",
+            "description": "全国大学生三下乡实践交流平台：找队友、找项目、找方法。",
+            "inLanguage": "zh-CN",
+            "publisher": { "@id": "https://sanxiaxiang-team.pages.dev/#organization" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://sanxiaxiang-team.pages.dev/#organization",
+            "name": "乡土青行",
+            "url": "https://sanxiaxiang-team.pages.dev/",
+            "logo": "https://sanxiaxiang-team.pages.dev/pwa-512x512.png",
+            "description": "面向大学生与县域的公益实践对接平台。"
+          }
+        ]
+      }
+    </script>
     <script src="/splash-guard.js"></script>
   </head>
     <!-- 开屏：main.js 挂载后触发退场；splash-guard.js 2.8s 兜底，防 JS 崩溃导致永久挡屏 -->

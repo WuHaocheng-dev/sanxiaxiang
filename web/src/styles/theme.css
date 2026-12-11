@@ -418,6 +418,23 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
   border-radius: 4px;
 }
 
+/* 键盘用户 Tab 的第一站：跳过左导航与顶栏，直接进正文 */
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: -64px;
+  z-index: 10000;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--c-red);
+  color: #fff;
+  font-size: 13.5px;
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+  transition: top 0.16s var(--ease-decelerate);
+}
+.skip-link:focus-visible { top: 12px; outline-offset: 3px; }
+
 /* ---------- 空状态：插画 + 一句引导 ---------- */
 .empty-state {
   text-align: center;

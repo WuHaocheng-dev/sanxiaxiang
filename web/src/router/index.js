@@ -3,6 +3,7 @@ import NotFound from '../views/NotFound.vue'
 import { useNavStore } from '../stores/nav.js'
 import { useAuthStore } from '../stores/auth.js'
 import bus from '../utils/bus.js'
+import { reportError } from '../services/errorReporter.js'
 
 /**
  * 登录守卫白名单：以下路径前缀必须登录（2026-10-29 新增）
@@ -152,8 +153,23 @@ router.beforeEach(async (to, from) => {
   return true
 })
 
-router.onError(() => {
+router.onError((err) => {
   try { useNavStore().done() } catch { /* 忽略 */ }
+  const msg = String(err?.message || err || '')
+  const chunkFailed = /Loading chunk|dynamically imported module|Importing a module script failed|ChunkLoadError/i.test(msg)
+  reportError(err, { extra: `router:${chunkFailed ? 'chunk' : 'error'}` })
+  if (!chunkFailed) return
+  /* 发版后旧壳拿不到新 chunk：自动刷新一次换新 index。
+     只刷一次，避免 chunk 真缺失时无限循环；第二次明确告诉用户刷新。 */
+  try {
+    const KEY = 'sx:chunk-reload-v1'
+    if (!sessionStorage.getItem(KEY)) {
+      sessionStorage.setItem(KEY, '1')
+      location.reload()
+      return
+    }
+  } catch { /* 隐私模式无法记标记，直接走提示 */ }
+  alert('页面资源已更新，请刷新页面后重试。')
 })
 
 export default router

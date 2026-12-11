@@ -9,6 +9,7 @@ import RightRail from './components/ui/RightRail.vue'
 import SpotlightSearch from './components/ui/SpotlightSearch.vue'
 import ReleaseNotesDialog from './components/ui/ReleaseNotesDialog.vue'
 import RecoveryGate from './components/ui/RecoveryGate.vue'
+import ErrorBoundary from './components/ui/ErrorBoundary.vue'
 import PublicNotice from './components/ui/PublicNotice.vue'
 import WelcomeIntro from './components/ui/WelcomeIntro.vue'
 import { useAuthStore } from './stores/auth.js'
@@ -239,6 +240,7 @@ function openNotice() {
 
 <template>
   <div class="app-shell" :class="{ 'admin-wide': adminChrome, 'no-rail': noRail && !adminChrome }">
+    <a class="skip-link" href="#main-content">跳到主内容</a>
     <!-- 桌面左侧导航（≥1024px） -->
     <aside class="sidebar">
       <router-link to="/" class="brand" @click="closeDrawer">
@@ -343,12 +345,14 @@ function openNotice() {
     </header>
 
     <div class="content-row">
-      <main class="main">
-        <router-view v-slot="{ Component, route }">
-          <transition :name="transitionName" mode="out-in">
-            <component :is="Component" :key="route.fullPath" />
-          </transition>
-        </router-view>
+      <main id="main-content" class="main" tabindex="-1">
+        <ErrorBoundary :key="pageRoute.fullPath">
+          <router-view v-slot="{ Component, route }">
+            <transition :name="transitionName" mode="out-in">
+              <component :is="Component" :key="route.fullPath" />
+            </transition>
+          </router-view>
+        </ErrorBoundary>
       </main>
 
       <!-- 桌面右信息栏（≥1360px；任务页隐藏，内部自持数据，不占据主内容流） -->
