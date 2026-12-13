@@ -28,12 +28,12 @@
     "vue-router": "^4.4.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.2.2",
-    "@playwright/test": "^1.48.0",
+    "@capacitor/cli": "^6.2.4",
+    "@playwright/test": "^1.66.0",
     "@vitejs/plugin-vue": "^5.1.0",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "vite": "^5.4.0",
-    "vite-plugin-pwa": "^0.20.0",
+    "vite-plugin-pwa": "^0.21.2",
     "workbox-precaching": "7.4.1",
     "workbox-routing": "7.4.1",
     "workbox-strategies": "7.4.1",
