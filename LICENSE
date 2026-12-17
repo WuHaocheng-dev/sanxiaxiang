@@ -1,4 +1,4 @@
-MIT License
+MIT License with Additional Attribution Requirement
 
 Copyright (c) 2026 萤火·乡土青行 contributors
 
@@ -9,8 +9,26 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+2. ATTRIBUTION FOR COMMERCIAL USE AND COMPETITIONS.
+
+If you use the Software (including modified versions) for any commercial
+purpose — including but not limited to paid products, software-as-a-service,
+outsourced delivery, commercial operations, or profit-making services — or
+in any competition, award, application, roadshow, or other public evaluation,
+you must, in a prominent and readily visible location (such as the product
+About page, documentation, official website, or competition/defense materials),
+clearly state:
+
+  (a) the name of the original project "萤火·乡土青行" and its repository URL
+      https://github.com/WuHaocheng-dev/sanxiaxiang ; and
+  (b) whether your work is based on, derived from, or inspired by the Software.
+
+This attribution requirement does not apply to personal learning, research,
+or non-commercial use, provided that the copyright and permission notices
+above are retained.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

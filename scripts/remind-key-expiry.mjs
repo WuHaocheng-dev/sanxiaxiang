@@ -34,7 +34,7 @@ if (DRY) {
   process.exit(0)
 }
 if (!apiKey || !from || !to) {
-  console.error('缺少 FUNC_BREVO_API_KEY / FUNC_MAIL_FROM，无法发信（先跑 node scripts/secure-env.mjs）')
+  console.error('缺少 FUNC_BREVO_API_KEY / FUNC_MAIL_FROM，请在 .env.cf 或线上环境变量中配置')
   process.exit(1)
 }
 
@@ -49,9 +49,8 @@ const text = [
   '到期后 /api/school-email 会失效，学生收不到注册验证码。换 key 的步骤：',
   '  1) 登录 Brevo → Settings → SMTP & API → API keys → Generate API key',
   '     名字随意，Access 选 Restricted，权限只开 Transactional email = All，到期再选一年',
-  '  2) 把新 key 写进 .env.cf：FUNC_BREVO_API_KEY=xkeysib-...',
-  '  3) node scripts/secure-env.mjs',
-  '  4) node scripts/deploy-cf.mjs --pages-only',
+  '  2) 把新 key 写进 .env.cf（或 Cloudflare 环境变量）：FUNC_BREVO_API_KEY=xkeysib-...',
+  '  3) node scripts/deploy-cf.mjs --pages-only',
   '  5) node scripts/test-mail-send-e2e.mjs 验证（能收到信就说明通了）',
   '     —— 全部细节见 docs/SCHOOL_EMAIL_SETUP.md 第七节',
   '',

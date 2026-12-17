@@ -13,8 +13,6 @@
     "desktop": "npm --prefix desktop run dist",
     "smoke": "node scripts/smoke.mjs",
     "deploy": "node scripts/deploy-cf.mjs",
-    "secrets": "node scripts/secrets-status.mjs",
-    "secrets:remote": "node scripts/secrets-status.mjs --remote",
     "check:secrets": "node scripts/check-secrets.mjs",
     "hooks": "git config core.hooksPath .githooks"
   }

@@ -74,7 +74,7 @@ async function call(path, { method = 'GET', headers = {}, body } = {}) {
 }
 
 if (!SMOKE_EMAIL || !SMOKE_PASSWORD) {
-  console.error('缺 SMOKE_EMAIL / SMOKE_PASSWORD：前者在 .env.cf，后者在加密仓（scripts/secure-env.mjs 写入）')
+  console.error('缺 SMOKE_EMAIL / SMOKE_PASSWORD，请在 .env.cf 或环境变量中配置')
   process.exit(1)
 }
 
@@ -86,7 +86,7 @@ const login = await call('/auth/v1/token?grant_type=password', {
 const token = login.json?.access_token || ''
 ok('拿到 access_token', Boolean(token), (login.json?.error_description || login.json?.msg || login.text).slice(0, 160))
 if (!token) {
-  console.log('提示：密码不对时，先在 Supabase 后台把该账号密码重置，再跑 scripts/secure-env.mjs 更新 SMOKE_PASSWORD')
+  console.log('提示：密码不对时，先在 Supabase 后台重置该账号密码，并更新 .env.cf 中的 SMOKE_PASSWORD')
   process.exit(1)
 }
 

@@ -12,7 +12,7 @@ import { loadEnv as loadSecrets } from './lib/secrets.mjs'
  * api.supabase.com 可通，SQL 端点能等价执行。
  *
  * 需要 SUPABASE_ACCESS_TOKEN（sbp_ 开头）、SUPABASE_PROJECT_REF。
- * 令牌优先读进程环境 / .env.cf，其次读 %USERPROFILE%\.sx-secrets\env.dpapi。
+ * 令牌优先读进程环境变量，其次读 .env.cf。
  */
 import fs from 'node:fs'
 import path from 'node:path'

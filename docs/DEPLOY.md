@@ -272,7 +272,7 @@ Cloudflare Pages 自动识别 `functions/` 目录，文件路径即路由：`fun
 
 绑定 KV：Pages 项目 → Settings → Functions → KV namespace bindings → 分别绑定 `RL_KV` 与 `SENSITIVE_WORDS_KV`。
 
-> 本机运行部署/备份脚本所需的密钥（`CF_API_TOKEN`、`SUPABASE_ACCESS_TOKEN`、`ADMIN_PANEL_TOKEN` 等）不放进仓库 `.env.cf`，统一存于 DPAPI 加密仓；初始化、换机迁移与轮换见 [SECRETS.md](./SECRETS.md)。
+> 本机运行部署/备份脚本所需的密钥（`CF_API_TOKEN`、`SUPABASE_ACCESS_TOKEN`、`ADMIN_PANEL_TOKEN` 等）可写入仓库根目录的 `.env.cf`（已被 `.gitignore` 忽略），或直接通过环境变量传入；**切勿把真实密钥提交到仓库**。
 
 **生成随机串**（PowerShell）：
 

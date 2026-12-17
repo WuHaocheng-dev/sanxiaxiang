@@ -1,42 +1,72 @@
-# 萤火·乡土青行 · 大学生三下乡实践交流平台
+<div align="center">
 
-> 面向全国大学生暑期“三下乡”社会实践团队的**公益交流与协作平台**。
-> 提供实践档案、组队、需求对接、实践动态、交流社区、成果展厅、资料库、导师对接、实名认证、内容审核与**大学生考证/升学/就业导航**等功能。
->
-> 技术栈：Vue 3 + Vite + Pinia + Vue Router + PWA · Supabase（PostgreSQL / Auth / Storage / RLS）· Cloudflare Pages Functions。
-> 全部可基于免费额度运行，无需自建服务器。
+# 萤火·乡土青行
 
-> 本项目是学生自发的学习与实践作品，**与任何政府部门、高校或“三下乡”官方组织无隶属关系**；线上数据均为演示/试点数据。
+### 面向大学生“三下乡”社会实践的开源协作与交流平台
+
+[![License: MIT + Attribution](https://img.shields.io/badge/license-MIT%2BAttribution-blue.svg)](./LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org/)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![GitHub stars](https://img.shields.io/github/stars/WuHaocheng-dev/sanxiaxiang?style=social)](https://github.com/WuHaocheng-dev/sanxiaxiang/stargazers)
+
+[在线演示](https://sanxiaxiang-team.pages.dev) · [功能与数据库文档](./docs/DATABASE.md) · [部署指南](./docs/DEPLOY.md) · [贡献指南](./CONTRIBUTING.md)
+
+</div>
 
 ---
 
-## 功能一览
+## 项目简介
 
-- **实践档案**：团队实践成果、图文记录、经验沉淀与踩坑库。
-- **组队与需求（乡约）**：发布/认领实践需求、团队招募、联系方式受控展示。
+**萤火·乡土青行**是一个面向全国大学生暑期“三下乡”社会实践团队的**公益交流与协作平台**。它把实践档案、组队招募、需求对接、社区讨论、成果展示、资料库、导师对接、实名认证与内容审核整合到一起，并内置了覆盖四六级、计算机等级、教资、考研、考公、财会、法律、医学、金融等方向的**考证/升学/就业官方网址导航**。
+
+项目采用「前端静态站 + 边缘函数 + 托管数据库」的轻量架构，可基于免费额度运行，无需自建服务器；未配置后端时会自动使用内置模拟数据，方便直接体验与二次开发。
+
+> 本项目是学生自发的学习与实践作品，**与任何政府部门、高校或“三下乡”官方组织无隶属关系**；线上数据均为演示或试点数据。
+
+---
+
+## 功能特性
+
+- **实践档案**：团队实践项目、图文记录、产出物与“踩坑经验”沉淀。
+- **组队与需求（乡约）**：发布/认领实践需求、团队招募，联系方式按权限受控展示。
 - **交流社区**：发帖、评论、点赞、收藏、关注、举报；敏感词过滤、发帖额度与人工审核。
-- **成果展厅 / 资料库 / 数据看板**：作品展示、资料下载、公开统计。
+- **成果展厅 / 资料库 / 数据看板**：作品展示、资料下载与公开统计。
 - **导师与私信**：导师申请、站内私信、学校邮箱认证与实名认证。
-- **考证导航**：四六级、计算机等级、教资、考研、考公、财会、法律、医学、金融等官方报名/查询入口的可搜索数据库（纯静态，可自行增删）。
-- **多端**：响应式 Web（含 PWA 离线缓存）、可选 Electron 桌面壳、可选微信小程序。
+- **考证导航**：9 大分类、26+ 个官方报名/查询入口，支持关键词搜索与分类筛选，数据为纯静态文件，可自行增删。
+- **多端适配**：响应式 Web、PWA 离线缓存；可选 Electron 桌面壳与微信小程序。
+- **安全与治理**：数据库行级安全（RLS）、服务端 JWT 校验、IP 限流、Origin 校验、操作审计与内容审核流。
 
 ---
 
-## 技术架构
+## 技术栈
+
+| 层 | 技术 |
+| --- | --- |
+| 前端框架 | Vue 3、Vite、Vue Router、Pinia |
+| 样式与 PWA | 原生 CSS、vite-plugin-pwa（Workbox 离线缓存） |
+| 后端 / 数据库 | Supabase（PostgreSQL、Auth、Storage、RLS、RPC/触发器） |
+| 边缘接口 | Cloudflare Pages Functions（限流、邮件、代理、认证等） |
+| 可选端 | Electron 桌面壳、Capacitor Android、微信小程序 |
+| 测试 | Playwright E2E、Node 脚本校验 |
+| 部署 | Cloudflare Pages、GitHub Actions（备份/定时任务） |
+
+数据库约 **46 张业务表、160+ 条 RLS 策略、80+ 个函数、29 个触发器**，完整结构与迁移顺序见 [**docs/DATABASE.md**](./docs/DATABASE.md)。
+
+---
+
+## 系统架构
 
 ```
 浏览器 / PWA / 桌面壳 / 小程序
-        │  HTTPS
-        ▼
+          │  HTTPS
+          ▼
 Cloudflare Pages（静态资源 + Pages Functions 边缘接口）
-        │  服务端 JWT 校验、限流、Origin 校验、邮件/代理等
-        ▼
-Supabase（PostgreSQL + Auth + Storage + 行级安全 RLS + 数据库函数/触发器）
+          │  JWT 校验 · Origin 校验 · IP 限流 · 邮件/代理
+          ▼
+Supabase（PostgreSQL + Auth + Storage + RLS + 数据库函数/触发器）
 ```
 
-前端在未配置 Supabase 时会回退到内置本地模拟数据，便于直接体验界面；配置后切换为真实数据模式。
-
-详细架构见 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)，数据库设计与初始化见 [`docs/DATABASE.md`](./docs/DATABASE.md)。
+前端在缺少 Supabase 环境变量时回退到本地模拟数据源；配置后切换为真实数据模式。
 
 ---
 
@@ -45,13 +75,13 @@ Supabase（PostgreSQL + Auth + Storage + 行级安全 RLS + 数据库函数/触�
 ### 环境要求
 
 - Node.js **20+**（推荐 22 LTS 或更高）
-- npm 10+（或 pnpm/yarn 均可）
+- npm 10+（也可使用 pnpm / yarn）
 - 可选：一个 Supabase 项目（不配置也能以 mock 模式运行）
 
-### 1. 克隆并安装依赖
+### 1. 克隆与安装
 
 ```bash
-git clone https://github.com/<your-name>/sanxiaxiang.git
+git clone https://github.com/WuHaocheng-dev/sanxiaxiang.git
 cd sanxiaxiang/web
 npm install
 ```
@@ -69,9 +99,9 @@ VITE_SUPABASE_URL=https://your-project-ref.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-public-key
 ```
 
-> `VITE_SUPABASE_ANON_KEY` 是前端公开密钥，本身设计为可暴露在浏览器中；真正的数据安全由数据库 RLS 与服务端校验保证。**切勿**把 `service_role` 密钥、数据库密码、Cloudflare Token、邮件密钥等服务端密钥放进 `VITE_` 变量或提交到仓库。
+> `VITE_SUPABASE_ANON_KEY` 是可公开的前端密钥，数据安全由 RLS 与服务端校验保证。**切勿**把 `service_role`、数据库密码、Cloudflare Token、邮件密钥等服务端密钥放进 `VITE_` 变量或提交到仓库。
 
-其余变量（AI 代理、管理令牌、Supabase 代理等）均为可选项，见 [`web/.env.example`](./web/.env.example)。
+完整变量见 [`web/.env.example`](./web/.env.example) 与根目录 [`.env.cf.example`](./.env.cf.example)。
 
 ### 3. 启动开发服务器
 
@@ -84,33 +114,35 @@ npm run dev
 ### 4. 构建与测试
 
 ```bash
-npm run build      # 类型/构建 + 预渲染，产物在 web/dist
+npm run build     # 构建 + 预渲染，产物在 web/dist
 npm run preview    # 本地预览生产构建
-npm test           # Playwright 端到端测试（需先安装浏览器：npx playwright install）
+npm test          # Playwright 端到端测试（首次需 npx playwright install）
 ```
 
 ---
 
 ## 数据库初始化
 
-数据库使用 Supabase PostgreSQL，包含约 46 张业务表、160+ 条 RLS 策略、80+ 个数据库函数与若干触发器。
+数据库使用 Supabase PostgreSQL，脚本位于 `supabase/`：
 
-完整步骤（建库、迁移顺序、存储桶、认证配置、种子数据、备份）见 **[`docs/DATABASE.md`](./docs/DATABASE.md)**。
+- `schema.sql`：核心基线（表、RLS、触发器）。
+- `migrate_YYYYMMDD_*.sql`：按日期递增的增量迁移。
+- `apply_all_20261029.sql`：2026-10-29 当天变更的合并快照。
+
+推荐在空库上先执行 `schema.sql`，再按文件名顺序执行 `migrate_*.sql`；若某条语句提示“已存在”，说明该变更已包含在基线或更早迁移中，跳过即可。
+
+详细的建库顺序、表分组、RLS 模型、存储桶、认证配置、种子数据与备份方法见 [**docs/DATABASE.md**](./docs/DATABASE.md)。
 
 ---
 
 ## 部署
 
-项目可部署到 Cloudflare Pages：
+1. 构建目录设为 `web/dist`，构建命令在 `web/` 下执行 `npm run build`。
+2. `functions/` 会作为 Cloudflare Pages Functions 自动部署。
+3. 在 Pages 环境变量中配置 `SUPABASE_URL`、`SUPABASE_SERVICE_ROLE_KEY` 等（服务端密钥仅放云端，不要进前端）。
+4. 可选绑定 KV 命名空间用于限流与敏感词热更新。
 
-1. 构建目录设为 `web/dist`，构建命令 `npm run build`（在 `web/` 下）。
-2. `functions/` 目录会作为 Pages Functions 自动部署。
-3. 在 Pages 项目设置中配置所需环境变量（参考根目录 `.env.cf.example`）。
-4. 前端所需的 Supabase 变量使用 `VITE_` 前缀；服务端密钥（如 `SUPABASE_SERVICE_ROLE_KEY`、邮件密钥等）只配置在 Cloudflare 环境变量中，不要写入前端。
-
-更详细的部署与自定义域名说明见 [`docs/DEPLOY.md`](./docs/DEPLOY.md) 与 [`docs/CLOUDFLARE_DEPLOY.md`](./docs/CLOUDFLARE_DEPLOY.md)。
-
-> 仓库中的 `scripts/deploy-cf.mjs` 等脚本是原作者的一键发布工具，依赖其本地密钥管理方式；二次开发者可直接使用 Cloudflare 控制台或 Wrangler，不必使用这些脚本。
+完整步骤、自定义域名、管理员登录与自动备份见 [**docs/DEPLOY.md**](./docs/DEPLOY.md)。
 
 ---
 
@@ -118,45 +150,50 @@ npm test           # Playwright 端到端测试（需先安装浏览器：npx pl
 
 ```
 sanxiaxiang/
-├── web/                     # Vue 3 前端（主要开发目录）
-│   ├── src/
-│   │   ├── modules/         # 各业务模块（home/forum/teams/cert ...）
-│   │   ├── components/      # 通用组件
-│   │   ├── data/            # 静态数据（如考证导航 certLinks.js）
-│   │   ├── utils/           # 工具（图片 CDN、隐私脱敏、API 封装等）
-│   │   └── sw.js            # PWA Service Worker
-│   ├── public/              # 静态资源、_headers、_redirects
-│   └── tests/                # Playwright E2E
-├── functions/               # Cloudflare Pages Functions（边缘接口）
-│   └── api/                 # 发帖、认证、限流、邮件、代理等
-├── supabase/                # 数据库基线、增量迁移、备份脚本
-├── scripts/                 # 构建/部署/校验/种子等脚本
-├── desktop/                # 可选 Electron 桌面壳
-├── miniprogram/            # 可选微信小程序
-├── ai-proxy/                # 可选 AI 代理（Cloudflare Worker / Vercel）
-├── docs/                    # 架构、部署、安全、数据库等文档
-└── package.json             # 根级脚本（转发到 web/）
+├── web/                  # Vue 3 前端（主要开发目录）
+│   ├── src/modules/      # 各业务模块（home/forum/teams/cert ...）
+│   ├── src/data/         # 静态数据（如考证导航 certLinks.js）
+│   ├── src/utils/        # 图片 CDN、隐私脱敏、API 封装等
+│   ├── public/           # 静态资源、_headers、_redirects
+│   └── tests/            # Playwright E2E
+├── functions/            # Cloudflare Pages Functions
+├── supabase/             # 数据库基线、增量迁移、备份脚本
+├── scripts/              # 构建/部署/校验/种子等脚本
+├── desktop/              # 可选 Electron 桌面壳
+├── miniprogram/          # 可选微信小程序
+├── ai-proxy/             # 可选 AI 代理（Worker / Vercel）
+└── docs/                 # 架构、部署、数据库、安全等文档
 ```
 
 ---
 
-## 安全说明
+## 路线图（可选贡献方向）
 
-- 仓库**不包含**任何真实密钥、用户数据或个人隐私信息；`.env`、`.env.cf`、本地密钥仓等均被 `.gitignore` 忽略。
-- 前端只使用可公开的 `anon key`；`service_role`、数据库密码、第三方邮件/AI/云厂商密钥只能存在于服务端环境。
-- 所有写操作在数据库层通过 RLS、配额函数与触发器兜底；边缘函数额外做 Origin 校验、限流与 JWT 身份解析。
-- 若你发现任何密钥被误提交，请**立即轮换该密钥**，并从历史中清除（参见 GitHub 文档）。
+- 考证库按专业/年级细分，并支持后台可编辑的检索表。
+- 实践档案与成果的多端同步、图片懒加载与 CDN 兜底继续优化。
+- 更完善的消息通知、审核工作台与数据看板。
+- 补充单元测试、国际化与无障碍支持。
+
+欢迎在 [Issues](https://github.com/WuHaocheng-dev/sanxiaxiang/issues) 讨论或提交 PR。
 
 ---
 
 ## 参与贡献
 
-欢迎 Issue 与 Pull Request。提交前请阅读 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。
+提交前请阅读 [**CONTRIBUTING.md**](./CONTRIBUTING.md)。本项目采用约定式提交信息（`feat:` / `fix:` / `docs:` / `refactor:` / `chore:`），数据库变更请新增带日期的增量迁移。
 
 ---
 
-## 许可
+## 许可与署名
 
-本项目以 [MIT License](./LICENSE) 开源。你可以自由使用、修改与分发，但需保留原始版权与许可声明。
+本项目采用 **MIT 许可 + 额外署名要求**，完整文本见 [**LICENSE**](./LICENSE)，引用格式见 [**CITATION.cff**](./CITATION.cff)。
 
-> 项目中引用的第三方网站、商标与数据归各自权利人所有；考证入口仅为公开网址导航，不代表对应考试机构。
+- 个人学习、研究与非商业用途可自由使用、修改与分发，但需保留版权与许可声明。
+- **任何商业用途**（付费产品、SaaS、外包交付、商业化运营、盈利性服务等），或用于**竞赛、评奖、申报、路演、公开评比**时，必须在作品显著位置（关于页、文档、官网、答辩/申报材料等）注明本项目名称、仓库地址，以及你的作品是“基于本项目构建”还是“受其启发”。
+- 第三方网站、商标、考试入口与素材归各自权利人所有；考证导航仅为公开网址整理，不代表对应考试机构。
+
+---
+
+## 致谢
+
+感谢所有参与三下乡实践、开源社区与 Supabase / Vue / Cloudflare 生态的贡献者。本项目的功能设计参考了志愿服务、社区治理与高校实践类产品的公开实践，在此一并致谢。

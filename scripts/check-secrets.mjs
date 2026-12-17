@@ -152,7 +152,7 @@ for (const f of findings) {
   console.error(`    内容：${f.hit}`)
 }
 console.error('\n处理办法：')
-console.error('  1) 把值挪进 %USERPROFILE%\\.sx-secrets\\env.dpapi —— 加进 .env.cf 后跑 node scripts/secure-env.mjs')
+console.error('  1) 把密钥移出代码，改放到本地 .env.cf（已忽略）或 CI/线上环境变量')
 console.error('  2) 确认真的泄露过，就去服务商后台吊销重发，别只改文件（历史里还留着）')
 console.error('  3) 确实只是文档示例，就在那一行写 secrets:allow 注明\n')
 process.exit(1)

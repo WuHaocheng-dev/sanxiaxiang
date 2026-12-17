@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "萤火·乡土青行 — 大学生三下乡实践交流平台"
+version: 1.19.0
+date-released: 2026-12-17
+authors:
+  - family-names: "Wu"
+    given-names: "Haocheng"
+    alias: "WuHaocheng-dev"
+repository-code: "https://github.com/WuHaocheng-dev/sanxiaxiang"
+url: "https://sanxiaxiang-team.pages.dev"
+license-url: "https://github.com/WuHaocheng-dev/sanxiaxiang/blob/main/LICENSE"

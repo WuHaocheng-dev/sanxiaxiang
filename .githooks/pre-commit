@@ -4,6 +4,6 @@
 node scripts/check-secrets.mjs --staged || {
   echo ""
   echo "提交已中止：暂存区里有疑似明文密钥。"
-  echo "把值挪进加密仓：加到 .env.cf 后跑 node scripts/secure-env.mjs"
+  echo "请把密钥移出代码，改用本地 .env.cf（已忽略）或 CI/线上环境变量。"
   exit 1
 }
