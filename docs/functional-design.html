@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>三下乡实践交流平台 · 功能设计总览</title>
+<style>
+  :root{
+    --red:#C8102E; --red-dark:#9E0C23;
+    --green:#2E5A43; --green-dark:#1F3F2F;
+    --cream:#FAF7F2; --ink:#2B2B2B; --ink-soft:#5a5a5a;
+    --line:#e6dfd3; --gold:#B98A2F;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:var(--cream);color:var(--ink);line-height:1.7;}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px 80px;}
+
+  .hero{background:linear-gradient(135deg,var(--red) 0%,var(--red-dark) 60%,#7a091b 100%);color:#fff;padding:60px 0;position:relative;overflow:hidden;}
+  .hero::after{content:"";position:absolute;right:-80px;top:-80px;width:340px;height:340px;border-radius:50%;background:rgba(255,255,255,.07);}
+  .hero::before{content:"";position:absolute;right:60px;bottom:-120px;width:260px;height:260px;border-radius:50%;background:rgba(46,90,67,.35);}
+  .hero .wrap{position:relative;z-index:2;}
+  .hero .tag{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);padding:4px 14px;border-radius:999px;font-size:13px;letter-spacing:2px;margin-bottom:16px;}
+  .hero h1{font-size:36px;letter-spacing:2px;margin-bottom:12px;}
+  .hero .slogan{font-size:19px;font-weight:700;margin-bottom:10px;}
+  .hero p.sub{font-size:15px;opacity:.92;max-width:800px;}
+  .hero .stack{margin-top:24px;display:flex;flex-wrap:wrap;gap:10px;}
+  .hero .stack span{background:rgba(255,255,255,.14);border-radius:6px;padding:5px 12px;font-size:13px;}
+
+  section{margin-top:52px;}
+  h2.sec{font-size:24px;color:var(--green-dark);display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:3px solid var(--green);margin-bottom:22px;}
+  h2.sec .no{background:var(--red);color:#fff;width:36px;height:36px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:17px;}
+
+  .boundary{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
+  .box{border-radius:10px;padding:18px 20px;}
+  .box.no{background:#f3e9e7;border:1px solid #e0c9c5;}
+  .box.yes{background:#eaf1ec;border:1px solid #c8d8cd;}
+  .box h4{margin-bottom:8px;font-size:16px;}
+  .box.no h4{color:var(--red-dark);}
+  .box.yes h4{color:var(--green-dark);}
+  .box ul{margin-left:18px;font-size:14px;color:var(--ink-soft);}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+  .layer{background:#fff;border:1px solid var(--line);border-top:5px solid var(--green);border-radius:10px;padding:18px;box-shadow:0 2px 8px rgba(46,90,67,.06);}
+  .layer.l1{border-top-color:var(--red);}
+  .layer h4{font-size:16px;color:var(--red-dark);margin-bottom:4px;}
+  .layer .lv{font-size:12px;color:var(--gold);font-weight:700;letter-spacing:1px;margin-bottom:10px;}
+  .layer ul{margin-left:18px;font-size:13.5px;color:var(--ink-soft);}
+  .layer li{margin-bottom:5px;}
+
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(43,43,43,.08);font-size:13.5px;}
+  thead th{background:var(--green);color:#fff;padding:10px;text-align:left;}
+  tbody td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  tbody tr:nth-child(even){background:#fbf8f2;}
+  .chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;}
+  .p0{background:var(--red);} .p1{background:var(--gold);} .p2{background:#8a8a8a;}
+  .early{font-size:11px;color:var(--green);font-weight:700;}
+  .cloud{font-size:12px;color:var(--gold);font-weight:600;}
+
+  .road{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:16px;}
+  .lane{border-radius:10px;padding:18px;color:#fff;}
+  .lane h4{font-size:18px;margin-bottom:4px;}
+  .lane .why{font-size:12.5px;opacity:.88;margin-bottom:12px;}
+  .lane ul{margin-left:18px;font-size:13.5px;}
+  .lane li{margin-bottom:6px;}
+  .lane.p0{background:linear-gradient(160deg,var(--red),var(--red-dark));}
+  .lane.p1{background:linear-gradient(160deg,var(--gold),#966c22);}
+  .lane.p2{background:linear-gradient(160deg,#6d6d6d,#4a4a4a);}
+
+  .kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px;}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;text-align:center;}
+  .kpi .num{font-size:30px;font-weight:800;color:var(--red);}
+  .kpi .lab{font-size:13px;color:var(--ink-soft);}
+  .ok{color:var(--green);font-weight:700;}
+
+  .quote{background:var(--green-dark);color:#f3efe6;border-radius:12px;padding:26px 30px;font-size:15px;line-height:1.9;position:relative;}
+  .quote::before{content:"“";font-size:52px;color:var(--red);position:absolute;top:6px;left:14px;opacity:.7;}
+  .quote p{margin-left:34px;margin-bottom:10px;}
+
+  footer{margin-top:56px;text-align:center;color:var(--ink-soft);font-size:13px;}
+  @media (max-width:900px){.grid2,.road,.boundary,.kpi-row{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="wrap">
+    <span class="tag">不做管理系统 · 官方系统覆盖不到的那一层</span>
+    <h1>萤火实践 · 三下乡经验交流平台</h1>
+    <div class="slogan">让每一次实践的经验，成为下一次实践的起点</div>
+    <p class="sub">三大痛点：供需错配 · <b>经验断层</b> · 成果流失。功能重心＝记录、连接、复用，不是审批。移动优先 PWA，全程零成本。</p>
+    <div class="stack">
+      <span>Vue3 + Vite</span><span>Supabase 免费层</span><span>免费 AI API</span>
+      <span>Cloudflare Pages</span><span>R2 零出站费存储</span><span>免登录可读</span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- 边界 -->
+  <section>
+    <h2 class="sec"><span class="no">1</span>边界声明：不做什么 / 做什么</h2>
+    <div class="boundary">
+      <div class="box no">
+        <h4>✕ 不做（官方系统已覆盖 / 产品克制）</h4>
+        <ul>
+          <li>团队报备登记、校团委审核、立项审批</li>
+          <li>学时认定、打卡签到定位</li>
+          <li>积分墙 / 等级 / 勋章激励</li>
+          <li>万能社区：讨论/私信/排行榜后置 P2</li>
+        </ul>
+      </div>
+      <div class="box yes">
+        <h4>✓ 我们做（经验沉淀层）</h4>
+        <ul>
+          <li>实践档案：画像＋可复用产出＋踩坑记录</li>
+          <li>经验图谱：主题/地域聚合，过来人可被咨询</li>
+          <li>轻量交流：阶段话题、成果互评置顶精选、公告聚合入口</li>
+          <li>移动优先 PWA＋弱网离线发帖</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 三层架构 -->
+  <section>
+    <h2 class="sec"><span class="no">2</span>三层功能架构</h2>
+    <div class="grid2">
+      <div class="layer l1">
+        <div class="lv">P0 · 数据底座</div>
+        <h4>实践档案（全站核心）</h4>
+        <ul>
+          <li><b>实践画像</b>：地点/主题（支教·调研·助农·红色寻访）/服务对象/时长</li>
+          <li><b>可复用产出</b>：教案、问卷、访谈提纲、宣传物料、安全预案</li>
+          <li><b>踩坑记录</b>：有效做法/无效做法/对接注意/物资经验</li>
+          <li>免登录可浏览、可被搜索引擎收录</li>
+        </ul>
+      </div>
+      <div class="layer">
+        <div class="lv">P1 · 连接</div>
+        <h4>经验图谱</h4>
+        <ul>
+          <li>主题聚合页："乡村支教类"</li>
+          <li>地域聚合页："某省某县方向"</li>
+          <li>"过来人"咨询状态＋定向轻量提问</li>
+        </ul>
+      </div>
+      <div class="layer">
+        <div class="lv">P1/P2 · 展示</div>
+        <h4>轻量交流与展示</h4>
+        <ul>
+          <li>筹备期/进行中/复盘期 阶段话题区</li>
+          <li>成果展示互评：置顶 / 精选</li>
+          <li>高校团委通知公告聚合入口（只做外链）</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:14px;font-size:13.5px;color:var(--ink-soft);">
+      <b>克制原则</b>：不做积分/等级/勋章激励（只评判数量不评判动机）；论坛/展示/排行榜后置 P2。本轮提前落地的 forum/gallery/地图大屏<b>仅为演示</b>，运营重心始终在实践档案。
+    </p>
+  </section>
+
+  <!-- 模块总表 -->
+  <section>
+    <h2 class="sec"><span class="no">3</span>功能模块总表</h2>
+    <table>
+      <thead><tr><th>模块</th><th>功能点</th><th>优先级</th><th>云端依赖</th><th>数据表</th></tr></thead>
+      <tbody>
+        <tr><td>数据底座</td><td>实践档案：画像/产出/踩坑（免登录浏览）</td><td><span class="chip p0">P0</span></td><td>部分</td><td>practices / practice_outputs / practice_pitfalls</td></tr>
+        <tr><td>数据底座</td><td>提交表单：团队名＋联系方式，免账号；弱网队列（iOS 仅 online 兜底）</td><td><span class="chip p0">P0</span></td><td>无</td><td>practices.submitter_name/contact</td></tr>
+        <tr><td>平台壳</td><td>移动优先 PWA＋SEO＋iOS 添加桌面说明</td><td><span class="chip p0">P0</span></td><td>无</td><td>构建产物</td></tr>
+        <tr><td>治理</td><td>审核流：先审后发＋举报入口（后台单密码）＋备份</td><td><span class="chip p0">P0</span></td><td>无</td><td>practices.review_status / reports</td></tr>
+        <tr><td>内容</td><td>模板库 / 知识库 / 组队需求对接</td><td><span class="chip p1">P1</span></td><td>无</td><td>resources / teams</td></tr>
+        <tr><td>数据</td><td>SVG 地图热力图＋全国数据大屏</td><td><span class="chip p1">P1</span> <span class="early">演示静态页</span></td><td>无</td><td>map.json / stats.json</td></tr>
+        <tr><td>内容</td><td>徽章展示（schema 预留，不激活积分规则）</td><td><span class="chip p1">P1</span> <span class="early">不激活</span></td><td>无</td><td>badges</td></tr>
+        <tr><td>图谱</td><td>主题/地域聚合页 · 过来人咨询</td><td><span class="chip p1">P1</span></td><td>部分</td><td>practices by theme/province_code</td></tr>
+        <tr><td>交流</td><td>阶段话题区 / 评论 / 私信</td><td><span class="chip p2">P2</span> <span class="early">演示静态页</span></td><td>无</td><td>posts / notifications</td></tr>
+        <tr><td>激励</td><td>积分墙 / 等级 / 可见信誉分</td><td><span class="chip p2">P2</span> 不做</td><td>—</td><td>—</td></tr>
+        <tr><td>云端/终端</td><td>Realtime / Web Push / AI 接真实 API / 小程序（uni-app）/ Capacitor APK</td><td><span class="chip p1">P1</span>/<span class="chip p2">P2</span></td><td class="cloud">P1 待配置</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 路线图 -->
+  <section>
+    <h2 class="sec"><span class="no">4</span>MVP 节奏与 P0/P1/P2</h2>
+    <div class="quote" style="margin-bottom:18px;padding:16px 22px;">
+      <p style="margin-left:20px;">硬上线日期 <b>2026-11-04</b>：哪怕只有"列表浏览＋提交表单＋后台审核"三页，到点发出、只发 3 个人。MVP 无账号体系（提交仅团队名＋联系方式，后台单密码）；主题五类枚举＋GB/T 2260 地域代码＋幂等键唯一约束，数据模型定死。</p>
+    </div>
+    <div class="road">
+      <div class="lane p0">
+        <h4>P0 · MVP（11/04 上线）</h4>
+        <div class="why">档案打透之前，不做别的</div>
+        <ul>
+          <li>实践档案三件套：画像/产出/踩坑</li>
+          <li>弱网队列（localStorage＋online）</li>
+          <li>移动优先 PWA＋SEO</li>
+          <li>审核流：先审后发＋举报＋后台单密码</li>
+          <li>备份：pg_dump＋R2 导出</li>
+        </ul>
+      </div>
+      <div class="lane p1">
+        <h4>P1 · 有人用后第二批</h4>
+        <div class="why">经验图谱与复用</div>
+        <ul>
+          <li>模板库 / 知识库 / 组队对接</li>
+          <li>主题/地域聚合页</li>
+          <li>数据大屏 / 徽章展示（不激活积分）</li>
+          <li>AI 助手接真实 API、云端推送</li>
+        </ul>
+      </div>
+      <div class="lane p2">
+        <h4>P2 · 验证需求后再谈</h4>
+        <div class="why">克制：万能社区与激励系统后置</div>
+        <ul>
+          <li>轻讨论深化 / 私信</li>
+          <li>推荐匹配 / 积分激励（不做）</li>
+          <li>微信小程序 uni-app / Capacitor APK</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:14px;font-size:13.5px;color:var(--ink-soft);">
+      <b>退出条件</b>：下一实践季开始后 6 周内，若无 ≥5 支不认识的团队主动提交经验卡、或浏览量无自然增长，判定需求未验证——停下重新想，而非继续加功能。
+    </p>
+  </section>
+
+  <!-- 额度测算 -->
+  <section>
+    <h2 class="sec"><span class="no">5</span>免费额度测算</h2>
+    <div class="kpi-row">
+      <div class="kpi"><div class="num">0 元</div><div class="lab">试点期总成本</div></div>
+      <div class="kpi"><div class="num">2000</div><div class="lab">免费层可支撑月活用户</div></div>
+      <div class="kpi"><div class="num">0 元</div><div class="lab">R2 文件出站流量费</div></div>
+    </div>
+    <table>
+      <thead><tr><th>指标</th><th>免费层上限</th><th>100 MAU</th><th>500 MAU</th><th>2000 MAU</th></tr></thead>
+      <tbody>
+        <tr><td>Auth 用户</td><td>Supabase 5 万/月</td><td class="ok">✅</td><td class="ok">✅</td><td class="ok">✅</td></tr>
+        <tr><td>数据库存储</td><td>Supabase 500MB</td><td class="ok">~3MB ✅</td><td class="ok">~15MB ✅</td><td class="ok">~60MB ✅</td></tr>
+        <tr><td>文件存储</td><td>R2 10GB 免费</td><td class="ok">~40MB ✅</td><td class="ok">~200MB ✅</td><td class="ok">~800MB ✅</td></tr>
+        <tr><td>月出站流量</td><td>Supabase 2GB/月；R2 出站不限量</td><td class="ok">DB ~0.6GB ✅<br>文件走 R2 免费</td><td class="ok">DB ~1.5GB ✅<br>文件走 R2 免费</td><td class="ok">DB ~0.5GB ✅<br>文件全走 R2</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;font-size:13.5px;color:var(--ink-soft);">结论：附件全走 R2（零出站费），免费层覆盖 2000 MAU；超限再升级 Supabase Pro（$25/月起，可申请高校开源计划）。</p>
+  </section>
+
+  <!-- 答辩口径 -->
+  <section>
+    <h2 class="sec"><span class="no">6</span>答辩口径</h2>
+    <div class="quote">
+      <p>我们先想清楚：创青春平台已经把报备、审核、立项都做完了，再做管理系统就是重复建设。三下乡真正缺的是经验——上一支队伍踩过的坑、写好的教案，随毕业就消失，下一届从零再来，这就是"经验断层"。</p>
+      <p>所以我们定位官方系统覆盖不到的那一层。核心产品是"实践档案"：免登录可看的结构化档案——实践画像、可复用产出、踩坑记录。档案本身就是最好的 SEO 入口和分享素材。</p>
+      <p>三层架构：底座实践档案，中间主题/地域经验图谱，上层按筹备/进行/复盘的轻量交流。治理走"规则初审＋人工复核"两车道。100/500/2000 月活三档测算全程零元。先邀请三五支队伍填满档案验证需求，再开放注册，最后做推荐匹配——今天就有真实内容，下个申报季就能被下一支队伍用起来。</p>
+    </div>
+  </section>
+
+  <footer>
+    三下乡全国大学生实践交流平台 · 功能设计 v2.2 ｜ 配套：ARCHITECTURE / SECURITY / DEPLOY / SUPABASE_SETUP / OPERATIONS<br>
+    色彩：中国红 #C8102E · 山野绿 #2E5A43 · 米白 #FAF7F2
+  </footer>
+</div>
+</body>
+</html>

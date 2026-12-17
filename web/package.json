@@ -1,0 +1,42 @@
+{
+  "name": "sanxiaxiang-platform-web",
+  "private": true,
+  "version": "1.19.0",
+  "type": "module",
+  "description": "萤火·乡土青行——三下乡全国大学生实践交流平台 前端",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/prerender.mjs",
+    "build:images": "node scripts/build-images.mjs",
+    "build:apk": "node scripts/build-apk.cjs",
+    "prebuild": "node scripts/prep-dist.mjs && node scripts/build-images.mjs",
+    "preview": "vite preview",
+    "test": "playwright test",
+    "clean:stale": "node -e \"const fs=require('fs');for(const n of fs.readdirSync('..'))if(n.startsWith('.dist-stale-')){try{fs.rmSync('../'+n,{recursive:true,force:true});console.log('rm',n)}catch(e){console.log('locked',n)}}\"",
+    "audit": "node scripts/audit-all.mjs",
+    "check:type": "node scripts/check-type-scale.mjs",
+    "sitemap": "node ../scripts/gen-sitemap.mjs",
+    "gen:lqip": "node scripts/gen-hero-lqip.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.2",
+    "@capacitor/core": "^6.2.2",
+    "@supabase/supabase-js": "^2.45.0",
+    "lucide-vue-next": "^0.577.0",
+    "pinia": "^2.2.0",
+    "vue": "^3.4.0",
+    "vue-router": "^4.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.2",
+    "@playwright/test": "^1.48.0",
+    "@vitejs/plugin-vue": "^5.1.0",
+    "sharp": "^0.35.5",
+    "vite": "^5.4.0",
+    "vite-plugin-pwa": "^0.20.0",
+    "workbox-precaching": "7.4.1",
+    "workbox-routing": "7.4.1",
+    "workbox-strategies": "7.4.1",
+    "workbox-expiration": "7.4.1"
+  }
+}

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ Splash Screen —— 纸黄色底 + 中心简化品牌图案
+  
+  替代 Capacitor 默认的白色 splash.png：
+    - 背景：和 Web 开屏同材质的宣纸径向渐变
+    - 前景：白色梯田 + 幼苗，居中显示
+  
+  注意：API<31 的设备不走 SplashScreen API，仍然用
+    drawable-port-*/splash.png 那套（已由 scripts/gen-brand-assets.mjs 生成为品牌版）。
+    startX/startY 只接受 0~1 的浮点，写 "50%" 会被 AAPT 直接拒绝。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 宣纸底：从中心暖色向外渐变 -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="900dp"
+                android:startX="0.5"
+                android:startY="0.4"
+                android:startColor="#FAF6ED"
+                android:centerColor="#F4EEE1"
+                android:endColor="#EAE1CE" />
+        </shape>
+    </item>
+
+    <!-- 中心 logo 层：用 layer-list + gravity 居中 -->
+    <item
+        android:drawable="@drawable/ic_splash_logo"
+        android:gravity="center" />
+
+</layer-list>

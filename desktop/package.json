@@ -1,0 +1,80 @@
+{
+  "name": "sanxiaxiang-desktop",
+  "version": "1.19.0",
+  "description": "乡土青行（萤火）三下乡全国大学生实践交流平台 Windows 桌面版",
+  "main": "main.js",
+  "author": "sanxiaxiang",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "sync": "node scripts/sync-web.js",
+    "dist": "node scripts/dist.js",
+    "dist:fast": "node scripts/sync-web.js && electron-builder --dir",
+    "bump": "node scripts/bump.js",
+    "clean": "node -e \"require('fs').rmSync('dist-win',{recursive:true,force:true})\"",
+    "icons": "node ../web/scripts/make-app-icons.mjs"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.sanxiaxiang.app",
+    "productName": "乡土青行",
+    "copyright": "萤火·乡土青行",
+    "directories": {
+      "output": "dist-win",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "dist/**/*",
+      "!dist/**/*.map"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "三下乡交流平台",
+      "installerLanguages": [
+        "zh_CN",
+        "en_US"
+      ],
+      "language": "2052",
+      "artifactName": "三下乡交流平台-Setup-${version}.exe",
+      "installerIcon": "build/installerIcon.ico",
+      "uninstallerIcon": "build/uninstallerIcon.ico",
+      "installerHeaderIcon": "build/installerHeaderIcon.ico",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "uninstallDisplayName": "${productName} ${version}",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "三下乡交流平台-便携版-${version}.exe"
+    }
+  }
+}

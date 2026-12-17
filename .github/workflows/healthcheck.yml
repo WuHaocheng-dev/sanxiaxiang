@@ -1,0 +1,66 @@
+name: 站点健康检查
+
+# 每 30 分钟探一次站点与投稿写入口。
+# 站点已公开：匿名访问页面必须是 200；401/403 说明访问门禁又被打开，按失败处理。
+# 失败会让 GitHub 发邮件，等于一条免费的可用性告警；不需要额外监控服务。
+# 探测本身不依赖 Secret；配置 FEISHU_WEBHOOK 后会额外推一条飞书。
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 站点是否公开可访问
+        run: |
+          fail=0
+          for u in \
+            https://sanxiaxiang-team.pages.dev/ \
+            https://sanxiaxiang-team.pages.dev/newcomer \
+            https://sanxiaxiang-team.pages.dev/privacy
+          do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -m 25 "$u" || echo 000)
+            echo "$u -> $code"
+            if [ "$code" != "200" ]; then
+              echo "  (期望匿名 200；401/403 表示访问门禁未解除)"
+              fail=1
+            fi
+          done
+          exit $fail
+
+      - name: 投稿接口仍然拒绝匿名写入
+        run: |
+          # 这是安全回归：匿名 POST 必须是 401。若哪天变成 200，
+          # 说明写入门票被误删，比页面打不开更严重。
+          code=$(curl -s -o /tmp/submit.json -w "%{http_code}" -m 25 \
+            -X POST \
+            -H "Content-Type: application/json" \
+            -H "Origin: https://sanxiaxiang-team.pages.dev" \
+            -d '{"title":"healthcheck","content":"healthcheck"}' \
+            https://sanxiaxiang-team.pages.dev/api/submit-post || echo 000)
+          echo "匿名 POST /api/submit-post -> $code"
+          cat /tmp/submit.json || true
+          [ "$code" = "401" ] || exit 1
+
+      - name: 失败时推送飞书
+        if: failure()
+        env:
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+        run: |
+          if [ -z "$FEISHU_WEBHOOK" ]; then
+            echo "::notice::未配置 FEISHU_WEBHOOK，跳过推送"
+            exit 0
+          fi
+          text="【乡土青行】站点健康检查失败：页面不可达或匿名投稿门禁被突破。请立即看 Actions 日志：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          body=$(printf '{"msg_type":"text","content":{"text":"%s"}}' "$text")
+          code=$(curl -sS -o /tmp/feishu.json -w "%{http_code}" -m 20 \
+            -X POST -H "Content-Type: application/json" -d "$body" "$FEISHU_WEBHOOK")
+          echo "feishu HTTP $code"; cat /tmp/feishu.json || true
+          [ "$code" = "200" ] || exit 1

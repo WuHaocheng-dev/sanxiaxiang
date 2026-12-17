@@ -1,0 +1,58 @@
+name: CI
+
+# 前端构建 + 集成测试；main 分支测试通过后自动部署到 Cloudflare Pages。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    env:
+      PLAYWRIGHT_CHANNEL: chromium
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: 安装锁定依赖
+        run: npm ci
+
+      - name: 安装 Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: 生产构建
+        run: npm run build
+
+      - name: 检查首屏 JS 预算
+        run: node ../scripts/check-bundle-budget.mjs
+
+      - name: 检查字号下限
+        run: npm run check:type
+
+      - name: 集成测试
+        run: npm test
+
+      - name: 部署到 Cloudflare Pages（仅 main 推送）
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: .
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_PROJECT: sanxiaxiang-team
+        run: node scripts/deploy-cf.mjs --pages-only --skip-build

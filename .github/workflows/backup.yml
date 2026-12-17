@@ -1,0 +1,64 @@
+name: Supabase 备份
+
+# 每周一次 JSON 全表导出（不依赖 5432 直连，也不依赖 Management API PAT）。
+# 走 PostgREST + service_role：service_role 绕过 RLS 读取全部业务表。
+# 导出内容含用户邮箱与投稿正文，属于敏感数据：只上传为 GitHub artifact，
+# 仓库成员可下载；不要把它推到公开 Release 或 Pages。
+#
+# 启用前在仓库 Settings → Secrets and variables → Actions 添加：
+#   SUPABASE_URL                https://<ref>.supabase.co
+#   SUPABASE_SERVICE_ROLE_KEY   service_role key（只放 Actions Secret）
+#
+# 本地等价命令：node scripts/backup-db-rest.mjs --keep 8
+
+on:
+  schedule:
+    - cron: '0 19 * * 0'   # 周日 19:00 UTC = 周一 03:00 北京时间
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 导出全表 JSON
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::缺少 SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY"
+            exit 1
+          fi
+          node scripts/backup-db-rest.mjs --keep 8
+
+      - name: 校验最新备份完整性
+        run: |
+          latest=$(ls -dt backups/db-* | head -n 1)
+          echo "校验：$latest"
+          node scripts/verify-backup.mjs "$latest"
+
+      - name: 整理待上传目录
+        run: |
+          latest=$(ls -dt backups/db-* | head -n 1)
+          mkdir -p backup
+          cp -r "$latest" backup/
+          du -sh backup
+
+      - name: 上传备份 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: backup/
+          retention-days: 30

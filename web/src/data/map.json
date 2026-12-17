@@ -1,0 +1,29 @@
+{
+  "year": 2026,
+  "totalTeams": 3,
+  "totalVolunteers": 28,
+  "totalHours": 583,
+  "provinces": [
+    {
+      "name": "甘肃",
+      "code": "620000",
+      "teams": 1,
+      "volunteers": 12,
+      "hours": 293
+    },
+    {
+      "name": "贵州",
+      "code": "520000",
+      "teams": 1,
+      "volunteers": 9,
+      "hours": 210
+    },
+    {
+      "name": "江西",
+      "code": "360000",
+      "teams": 1,
+      "volunteers": 7,
+      "hours": 80
+    }
+  ]
+}

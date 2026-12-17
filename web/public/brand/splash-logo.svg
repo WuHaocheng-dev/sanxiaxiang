@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="乡土青行">
+  <defs>
+    <radialGradient id="spark" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#D69E40" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#D69E40" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 远山：一笔淡墨，交代"乡土" -->
+  <path d="M64 236l74-84 52 60 50-48 78 72" fill="none" stroke="#B9AE97"
+        stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+
+  <!-- 三级梯田 -->
+  <rect x="106" y="316" width="300" height="24" rx="12" fill="#3A362F" fill-opacity="0.42"/>
+  <rect x="134" y="360" width="244" height="24" rx="12" fill="#3A362F" fill-opacity="0.62"/>
+  <rect x="162" y="404" width="188" height="26" rx="13" fill="#3A362F"/>
+
+  <!-- 幼苗 -->
+  <path d="M256 350V244" stroke="#3A362F" stroke-width="14" stroke-linecap="round"/>
+  <path d="M256 276c-30-4-46-24-46-46 26 0 44 16 46 46z" fill="#4E7A57"/>
+  <path d="M256 262c28-2 44-20 44-42-24 0-42 14-44 42z" fill="#6FB57F" fill-opacity="0.82"/>
+
+  <!-- 金色萤火 -->
+  <circle cx="378" cy="158" r="86" fill="url(#spark)"/>
+  <circle cx="378" cy="158" r="16" fill="#D69E40"/>
+  <circle cx="378" cy="158" r="6.5" fill="#B07420"/>
+</svg>

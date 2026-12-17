@@ -1,0 +1,9 @@
+{
+  "desc": "登录确认页不需要被搜索收录",
+  "rules": [
+    {
+      "action": "disallow",
+      "page": "*"
+    }
+  ]
+}

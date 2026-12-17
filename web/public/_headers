@@ -1,0 +1,45 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://cdn.jsdelivr.net https://gcore.jsdelivr.net; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.workers.dev; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), microphone=(), camera=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+/index.html
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/content/*
+  Cache-Control: public, max-age=604800
+
+# 后台与个人中心不进搜索引擎；真正的数据仍由登录与 RLS 拦截
+/profile/*
+  X-Robots-Tag: noindex, nofollow
+
+/review/*
+  X-Robots-Tag: noindex, nofollow
+
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+
+/api/*
+  X-Robots-Tag: noindex, nofollow
+
+/og-cover.png
+  Cache-Control: public, max-age=604800
+
+# 预渲染详情页（scripts/prerender.mjs 生成）：内容随发版更新，短缓存即可
+/practices/*
+  Cache-Control: public, max-age=600
+
+/teams/*
+  Cache-Control: public, max-age=600
+
+/articles/*
+  Cache-Control: public, max-age=600

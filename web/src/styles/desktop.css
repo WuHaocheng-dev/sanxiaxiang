@@ -1,0 +1,502 @@
+/**
+ * 桌面 / 平板 / 移动 三形态布局体系
+ *
+ * 断点（只此四档，全站不得另立断点）：
+ *   sm  手机竖屏      < 768    单列 + 底部 TabBar + 中间凸起发布钮
+ *   md  平板 / 大手机  768-1023 单列加宽 + 双列卡片网格 + 底部 TabBar
+ *   lg  桌面         1024-1359 左侧栏 240 + 内容 720，右信息栏隐藏
+ *   lg+ 桌面宽屏     1360-1479 左侧栏 240 + 内容 720 + 右信息栏 300
+ *   xl  宽屏         ≥ 1480    左侧栏 260 + 内容 800 + 右信息栏 340
+ *
+ * 之所以把右栏推迟到 1360 才出现：240 侧栏 + 48 内边距 + 720 正文 + 24 栏距 + 300 右栏
+ * 实际需要 1332px。1024–1331 强行三栏会把正文压到 400–670px，列表三列卡片不可读。
+ *
+ * 设计取向（对标 Linear / Notion / 小红书桌面版）：
+ *   - 内容区永远有 max-width，1440 以上也不拉伸成"一望无际的文字墙"
+ *   - 桌面用「左导航 + 中 content + 右 rail」三栏，rail 只放算法位与状态位，不放主内容
+ *   - 移动端不在桌面元素上打补丁：两套导航各自完整，不做 display:none 拼凑
+ *   - 所有尺寸走 token，禁止在组件里写死 768/1024
+ */
+
+:root {
+  /* 布局尺寸 token */
+  --layout-sidebar: 240px;
+  --layout-rail: 300px;
+  --layout-content: 720px;
+  --layout-gap: 24px;
+  --layout-pad: 24px;
+  --topbar-h: 56px;
+  --dtop-h: 60px;
+
+  /* 栅格：卡片网格最小列宽，容器宽度自适应列数 */
+  --grid-min: 240px;
+
+  /* 桌面专属层级（与 motion.css 的 6 层 z-index 对齐） */
+  --z-spotlight: 400;
+
+  /* 桌面阴影更克制：移动端靠分隔线，桌面靠层次 */
+  --shadow-rail: 0 1px 2px rgba(43, 43, 43, 0.04);
+}
+
+/* 桌面正文 720 起可容纳三列 220：1024 下卡片 230，1280 下约 277。
+   平板 768–1023 仍用 240，维持双列；不靠组件各写一套断点。 */
+@media (min-width: 1024px) {
+  :root { --grid-min: 220px; }
+}
+
+@media (min-width: 1100px) and (max-width: 1359px) {
+  :root {
+    /* 右栏收起后把正文吃宽：1280 下三列卡片约 268px，不再留一大片空白 */
+    --layout-content: 860px;
+  }
+}
+
+@media (min-width: 1440px) and (max-width: 1479px) {
+  :root {
+    /* 240 + 48 + 788 + 24 + 300 = 1400，1440 下三列卡片回到 240px 以上 */
+    --layout-content: 788px;
+  }
+}
+
+@media (min-width: 1480px) {
+  :root {
+    --layout-sidebar: 260px;
+    --layout-rail: 340px;
+    --layout-content: 800px;
+    --layout-gap: 32px;
+  }
+}
+
+/* ---------------- 形态显示开关 ----------------
+   只在「确实需要在两种形态下换元素」时用，布局差异尽量靠 CSS 而非两套 DOM。 */
+.only-desktop { display: none !important; }
+.only-mobile { display: block; }
+@media (min-width: 1024px) {
+  .only-desktop { display: flex !important; }
+  .only-mobile { display: none !important; }
+}
+
+/* ---------------- 卡片网格 ----------------
+   一行 CSS 搞定 1/2/3/4 列自适应，组件里不必再写 media query。 */
+.u-grid {
+  display: grid;
+  gap: var(--sp-3, 12px);
+  grid-template-columns: repeat(auto-fill, minmax(var(--grid-min), 1fr));
+}
+.u-grid-2 { --grid-min: 320px; }
+.u-grid-compact { --grid-min: 200px; }
+
+/* ---------------- 右信息栏（桌面专属） ---------------- */
+.rail {
+  position: sticky;
+  top: calc(var(--dtop-h) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-self: start;
+  max-height: calc(100vh - var(--dtop-h) - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+/* 细滚动条：桌面才有，移动交给系统 */
+.rail::-webkit-scrollbar { width: 6px; }
+.rail::-webkit-scrollbar-thumb { background: var(--c-line); border-radius: 3px; }
+.rail::-webkit-scrollbar-track { background: transparent; }
+
+.rail-card {
+  background: var(--c-card);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-rail);
+}
+.rail-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-text);
+  margin: 0 0 10px;
+}
+.rail-title .more {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--c-text-soft);
+}
+/* 「切换地区」：判错省时的自救入口，默认淡、hover 变红，不抢标题 */
+.rail-title .more-btn {
+  margin-left: 8px; border: 0; background: none; padding: 0; cursor: pointer;
+  font-size: 11.5px; color: var(--c-text-mute); font-family: inherit;
+}
+.rail-title .more-btn:hover { color: var(--c-red); }
+.rail-list { display: flex; flex-direction: column; gap: 10px; }
+.rail-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 6px 8px;
+  margin: -6px -8px;
+  border-radius: 8px;
+  transition: background var(--dur-1) var(--ease-standard);
+}
+.rail-item:hover { background: rgba(200, 16, 46, 0.05); text-decoration: none; }
+.rail-rank {
+  flex: none;
+  width: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-gold);
+  font-variant-numeric: tabular-nums;
+}
+.rail-body { min-width: 0; }
+.rail-item-title {
+  font-size: 13px;
+  color: var(--c-text);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rail-meta { font-size: 11.5px; color: var(--c-text-soft); margin-top: 2px; }
+.rail-why {
+  font-size: 11.5px;
+  color: var(--c-gold);
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 地理授权条：不下发经纬度，只说明用途 */
+.rail-geo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--c-text-soft);
+}
+/* 右栏只有 270px 宽，长句和按钮并排会把文字挤成窄柱、按钮拉成竖条 */
+.rail-geo-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  line-height: 1.6;
+}
+.rail-geo-text svg { flex-shrink: 0; margin-top: 2px; }
+.rail-geo .btn-mini {
+  border: 1px solid var(--c-red);
+  color: var(--c-red);
+  background: transparent;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+/* 定位失败时的明确反馈：旧实现点了按钮没任何反应，用户以为按钮坏了 */
+.rail-geo-err {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--c-text-soft);
+}
+
+/* ---------------- 右栏「切换地区」两级选择 ----------------
+   右栏只有 270px 宽，省份名本身已是 2~3 字，所以用小号胶囊按钮排成多行。 */
+.rail-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 4px;
+  padding: 9px 0 2px;
+  border-top: 1px dashed var(--c-line);
+}
+.rail-picker-hint {
+  width: 100%;
+  margin: 0 0 2px;
+  font-size: 11.5px;
+  color: var(--c-text-mute);
+}
+.rail-city-list {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--c-line);
+}
+.rail-chip {
+  border: 1px solid var(--c-line);
+  background: var(--c-bg);
+  color: var(--c-text);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rail-chip:hover { border-color: var(--c-red); color: var(--c-red); }
+.rail-chip.on {
+  border-color: var(--c-red);
+  background: var(--c-red-soft);
+  color: var(--c-red);
+  font-weight: 600;
+}
+
+/* ---------------- 移动发布 FAB（凸起大红钮） ---------------- */
+.fab-publish {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: none;
+  background: var(--c-red);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 原来的红色柔光（0 6px 18px / .38）在纸白底上像一颗会发光的糖。
+     纸本感的做法是给它一个"落在纸上"的硬投影 + 一圈极细的压边。 */
+  box-shadow: 0 2px 6px rgba(28, 26, 23, 0.18), 0 0 0 1px rgba(165, 11, 36, 0.28);
+  z-index: 101;
+  cursor: pointer;
+  transition: transform var(--dur-1) var(--ease-spring);
+}
+.fab-publish:active { transform: translateX(-50%) scale(0.92); }
+/* 凸起钮需要底部 TabBar 让位：中间一格留空 */
+@media (max-width: 1023px) {
+  .tabbar { padding-bottom: env(safe-area-inset-bottom); }
+  .tabbar::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -14px;
+    transform: translateX(-50%);
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: var(--c-card);
+    border-top: 1px solid var(--c-line);
+    z-index: -1;
+  }
+}
+
+/* ---------------- 命令面板（Cmd/Ctrl + K） ---------------- */
+.spotlight-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 25, 23, 0.42);
+  backdrop-filter: blur(2px);
+  z-index: var(--z-spotlight);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 16px;
+}
+.spotlight {
+  width: min(640px, 100%);
+  background: var(--c-card);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(28, 25, 23, 0.28);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+}
+.spotlight-input {
+  border: none;
+  outline: none;
+  padding: 16px 18px;
+  font-size: 16px;
+  color: var(--c-text);
+  border-bottom: 1px solid var(--c-line);
+  background: transparent;
+}
+.spotlight-list { overflow-y: auto; padding: 6px; }
+.spotlight-group {
+  font-size: 11.5px;
+  color: var(--c-text-soft);
+  padding: 8px 12px 4px;
+  letter-spacing: 0.04em;
+}
+.spotlight-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--c-text);
+  cursor: pointer;
+  text-align: left;
+}
+.spotlight-item[data-active='1'] { background: rgba(200, 16, 46, 0.08); color: var(--c-red); }
+.spotlight-item .sp-icon { flex: none; color: var(--ink-4); transition: color 0.15s; }
+.spotlight-item[data-active='1'] .sp-icon { color: var(--c-red); }
+.spotlight-item .sp-hint {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--c-text-soft);
+  border: 1px solid var(--c-line);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.spotlight-foot {
+  border-top: 1px solid var(--c-line);
+  padding: 8px 14px;
+  font-size: 11.5px;
+  color: var(--c-text-soft);
+  display: flex;
+  gap: 14px;
+}
+kbd {
+  font-family: inherit;
+  border: 1px solid var(--c-line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 11.5px;
+  background: var(--c-bg);
+}
+
+/* ---------------- 桌面顶栏 ---------------- */
+.dtop {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--dtop-h);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--c-line);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px;
+}
+.dtop-search {
+  flex: 1;
+  max-width: 460px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.dtop-search input {
+  width: 100%;
+  height: 38px;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  padding: 0 76px 0 36px;
+  font-size: 14px;
+  background: var(--c-bg);
+  color: var(--c-text);
+  outline: none;
+  transition: border-color var(--dur-1) var(--ease-standard), box-shadow var(--dur-1) var(--ease-standard);
+}
+.dtop-search input:focus {
+  border-color: var(--c-red);
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.12);
+}
+.dtop-search .sp-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--c-text-soft);
+  pointer-events: none;
+}
+.dtop-search .sp-kbd {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+.dtop-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.dtop-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line);
+  background: var(--c-card);
+  color: var(--c-text);
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dtop-btn:hover { border-color: var(--c-red); color: var(--c-red); }
+.dtop-btn.primary {
+  background: var(--c-red);
+  border-color: var(--c-red);
+  color: #fff;
+  font-weight: 600;
+}
+.dtop-btn.primary:hover { background: var(--c-red-dark); color: #fff; }
+.dtop-iconbtn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--c-line);
+  background: var(--c-card);
+  color: var(--c-text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.dtop-iconbtn:hover { border-color: var(--c-red); color: var(--c-red); }
+.dtop-dot {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--c-red);
+  color: #fff;
+  font-size: 11.5px;
+  line-height: 14px;
+  padding: 0 3px;
+  border: 2px solid var(--c-card);
+}
+
+/* 在线人数徽标 */
+.dtop-online {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--c-text-soft);
+}
+.dtop-online .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-green);
+  box-shadow: 0 0 0 3px rgba(46, 90, 67, 0.16);
+}
+
+/* ---------------- 平板：卡片双列 ---------------- */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .u-grid { --grid-min: 300px; }
+}
+
+/* ---------------- 打印（实践档案常需打印提交） ---------------- */
+@media print {
+  .sidebar, .dtop, .tabbar, .topbar, .rail, .fab-publish, .back-top, .footer { display: none !important; }
+  .main { margin: 0 !important; padding: 0 !important; }
+  body { background: #fff; }
+}
+
+/* ---------------- 无障碍：尊重减少动效 ---------------- */
+@media (prefers-reduced-motion: reduce) {
+  .fab-publish, .rail-item, .dtop-search input { transition: none !important; }
+}

@@ -1,0 +1,9 @@
+#!/bin/sh
+# 提交前挡住明文密钥：只在「看起来像真 key」时拦，占位符放行。
+# 绕过：git commit --no-verify（真需要时再用，用完记得补一次全量扫描）
+node scripts/check-secrets.mjs --staged || {
+  echo ""
+  echo "提交已中止：暂存区里有疑似明文密钥。"
+  echo "把值挪进加密仓：加到 .env.cf 后跑 node scripts/secure-env.mjs"
+  exit 1
+}

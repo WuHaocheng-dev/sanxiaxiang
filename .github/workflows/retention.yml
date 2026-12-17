@@ -1,0 +1,95 @@
+name: 数据留存清理
+
+# 每天调用两个已有的 SECURITY DEFINER 函数：
+#   archive_stale_rejected()   90 天前的 rejected 帖子移入归档表
+#   purge_old_notifications()  删除 90 天前的已读通知
+# 再用 PostgREST 直接删除 180 天前的归档记录（不依赖 pg_cron 迁移是否执行）。
+#
+# 为什么不用 pg_cron：本机没有数据库 DDL 权限时无法 create extension / cron.schedule；
+# 这两个函数本来就已经 grant 给 service_role，用 GitHub Actions 定时调用即可。
+# 若以后能执行 supabase/migrate_20261207_retention_cron.sql，可切回数据库内调度；
+# 当前 Actions 方案已覆盖 90 天归档、90 天通知、180 天归档彻底删除三件事。
+#
+# 需要仓库 Secrets：SUPABASE_URL、SUPABASE_SERVICE_ROLE_KEY
+# 注意：service key 只放 Actions Secret，不写进仓库、不进前端。
+
+on:
+  schedule:
+    - cron: '50 19 * * *'   # 03:50 北京时间
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检查密钥
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ]; then
+            echo "::error::缺少 SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY"
+            exit 1
+          fi
+
+      - name: 归档 90 天前的驳回内容
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          code=$(curl -sS -o /tmp/archive.json -w "%{http_code}" -m 60 \
+            -X POST "$SB_URL/rest/v1/rpc/archive_stale_rejected" \
+            -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+            -H "Content-Type: application/json" -d '{}')
+          echo "archive HTTP $code"
+          cat /tmp/archive.json
+          [ "$code" = "200" ] || exit 1
+
+      - name: 清理 90 天前的已读通知
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          code=$(curl -sS -o /tmp/notifications.json -w "%{http_code}" -m 60 \
+            -X POST "$SB_URL/rest/v1/rpc/purge_old_notifications" \
+            -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+            -H "Content-Type: application/json" -d '{}')
+          echo "notifications HTTP $code"
+          cat /tmp/notifications.json
+          [ "$code" = "200" ] || exit 1
+
+      - name: 清理 180 天前的归档记录
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          cutoff=$(date -u -d '180 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          echo "cutoff=$cutoff"
+          code=$(curl -sS -D /tmp/purge-rejected.headers -o /tmp/purge-rejected.json \
+            -w "%{http_code}" -m 60 -X DELETE \
+            "$SB_URL/rest/v1/posts_rejected_archive?updated_at=lt.$cutoff" \
+            -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+            -H "Prefer: count=exact")
+          echo "purge archive HTTP $code"
+          grep -i '^content-range' /tmp/purge-rejected.headers || true
+          cat /tmp/purge-rejected.json
+          [ "$code" = "200" ] || [ "$code" = "204" ] || exit 1
+
+      - name: 清理 180 天前的行为事件
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          cutoff=$(date -u -d '180 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          echo "app_events cutoff=$cutoff"
+          code=$(curl -sS -o /tmp/purge-events.json -w "%{http_code}" -m 60 -X DELETE \
+            "$SB_URL/rest/v1/app_events?created_at=lt.$cutoff" \
+            -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" \
+            -H "Prefer: count=exact")
+          echo "purge app_events HTTP $code"
+          cat /tmp/purge-events.json || true
+          [ "$code" = "200" ] || [ "$code" = "204" ] || exit 1

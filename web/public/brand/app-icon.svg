@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="乡土青行">
+  <defs>
+    <linearGradient id="seal" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#D8203F"/>
+      <stop offset="0.52" stop-color="#C8102E"/>
+      <stop offset="1" stop-color="#8E0A20"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#F2B45A" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#F2B45A" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#F2B45A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 印底 -->
+  <rect width="512" height="512" fill="url(#seal)"/>
+  <rect x="26" y="26" width="460" height="460" rx="86" fill="none"
+        stroke="#E8A33D" stroke-opacity="0.34" stroke-width="3"/>
+
+  <!-- 金色萤火：全片唯一的高光 -->
+  <circle cx="378" cy="148" r="86" fill="url(#glow)"/>
+  <circle cx="378" cy="148" r="19" fill="#E8A33D"/>
+  <circle cx="378" cy="148" r="8" fill="#FFF6E6"/>
+
+  <!-- 三级梯田：越靠下越实，对应筹备 / 在地 / 复盘 -->
+  <rect x="106" y="256" width="300" height="24" rx="12" fill="#FAF7F2" fill-opacity="0.52"/>
+  <rect x="134" y="302" width="244" height="24" rx="12" fill="#FAF7F2" fill-opacity="0.76"/>
+  <rect x="162" y="348" width="188" height="26" rx="13" fill="#FAF7F2"/>
+
+  <!-- 幼苗：纸上一抹青，整枚图标唯一的绿 -->
+  <path d="M256 294V186" stroke="#FAF7F2" stroke-width="14" stroke-linecap="round"/>
+  <path d="M256 218c-30-4-46-24-46-46 26 0 44 16 46 46z" fill="#9ED3A8"/>
+  <path d="M256 204c28-2 44-20 44-42-24 0-42 14-44 42z" fill="#6FB57F"/>
+</svg>

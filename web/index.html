@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>乡土青行 · 全国大学生三下乡实践交流平台</title>
+    <meta name="description" content="乡土青行：全国大学生三下乡实践交流平台。把乡村的真实需求、队伍的招募缺口和往届的实践经验放在一处——找队友、找项目、找方法。公益免费。" />
+    <!-- 社交分享卡：og:image 必须是绝对地址，爬虫不认相对路径；换域名时同步改这里 -->
+    <meta property="og:url" content="https://sanxiaxiang-team.pages.dev/" />
+    <meta property="og:title" content="乡土青行 · 全国大学生三下乡实践交流平台" />
+    <meta property="og:description" content="找队友、找项目、找方法。乡村需求与大学生实践队伍在这里对接，公益免费。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="乡土青行" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:image" content="https://sanxiaxiang-team.pages.dev/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="乡土青行 · 全国大学生三下乡实践交流平台" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="乡土青行 · 全国大学生三下乡实践交流平台" />
+    <meta name="twitter:description" content="找队友、找项目、找方法。乡村需求与大学生实践队伍在这里对接。" />
+    <meta name="twitter:image" content="https://sanxiaxiang-team.pages.dev/og-cover.png" />
+    <meta name="theme-color" content="#C8102E" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- iOS 加到主屏幕时用的是这个标题，不写就会取 <title> 里的长句 -->
+    <meta name="apple-mobile-web-app-title" content="乡土青行" />
+    <meta name="application-name" content="乡土青行" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- 展示字体交给 theme.css 的 @font-face(swap) 去加载。
+         这里曾经 preload 一份 301KB 的 woff2：在跨境链路上它比首屏大图还重，
+         抢走的正是 Hero 图的带宽，而换来的只是字标「更早一点」变宋体。
+         2026-12-10 起不再 preload —— 首屏文字先用系统宋体渲染，字体到了再换。 -->
+    <!-- Hero 背景图优先加载（首屏大图，LCP 资源）。
+         四季图随月份换景，静态 preload 会下错季——按月注入的逻辑放在 /splash-guard.js。
+         不能写成内联脚本：CSP 是 script-src 'self'，内联会被浏览器拦截（等于永远不预加载）。
+         季节划分与 HomeView/DashboardView 一致：3-5春 6-8夏 9-11秋 12-2冬 -->
+    <style>
+      /* ==========================================================================
+         开屏启动动画「一方印」
+         --------------------------------------------------------------------------
+         为什么重做（2026-11-05）：上一版是「宣纸 + 淡墨远山 + 梯田细线 + 萤火」。
+         在 390px 的屏上，主图形只有 186px，四周全是空；线条 1.7px 太细，缩略看像草稿；
+         八个萤火点落在米白底上更像灰尘。整屏低对比、无焦点 —— 观感是「空、灰、脏」，
+         而不是「留白」。
+
+         这一版只做三件事，把注意力收到一个点上：
+           ① 一枚印章 —— 全屏唯一的高饱和色块，形状就是 App 图标本身，装过的人一眼认得
+           ② 四字字标 —— 宋体、字距舒展，逐字从下升起（像一句一句念出来）
+           ③ 一条细进度 —— 承认「要等」，但不制造焦虑
+
+         时序（约 1.7s；main.js 在 2.4s 收屏，留 0.7s 让人看清结果）：
+           0.12s  暖光晕开
+           0.24s  印章自上方落下，带一记轻回弹 —— 盖章的重量感
+           0.52s  落印激起的红晕向外散开
+           0.62s  字标逐字升起（每字 55ms）
+           1.00s  副标语浮起
+           1.18s  底部进度浮现
+
+         实现约定：
+           - 全程纯 CSS 时序，不依赖 JS；脚本挂了也能完整播完（splash-guard.js 2.8s 兜底退场）。
+           - 颜色写字面值，不引用 theme.css 变量：开屏出现在主样式表之前。
+           - 层级 500，低于一切业务弹层；pointer-events:none —— 绝不阻塞点击。
+           - 退场是「整屏向上抽出」，用户感知为「揭开」而不是「消失」。
+         ========================================================================== */
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 500;
+        overflow: hidden;
+        background: radial-gradient(100% 72% at 50% 40%, #FCF8F0 0%, #F6F0E3 46%, #ECE2CF 100%);
+        color: #2A2620;
+        pointer-events: none;
+        will-change: transform;
+        transition: transform 680ms cubic-bezier(0.62, 0, 0.86, 0.28),
+                    opacity 680ms cubic-bezier(0.62, 0, 0.86, 0.28);
+      }
+
+      /* 纸纹：一层几乎看不见的点阵。
+         大面积浅色渐变在手机上会显得「糊」，加一点颗粒才有纸张的实体感。
+         透明度压到 5.5%：退到半米外看不见粒子，只留下质感。 */
+      #boot-splash::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(rgba(122, 101, 68, 0.055) 0.5px, transparent 0.5px);
+        background-size: 3px 3px;
+        pointer-events: none;
+      }
+
+      #boot-splash.is-done {
+        transform: translate3d(0, -100%, 0) scale(1.03);
+        opacity: 0.85;
+      }
+
+      .sp-stage {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding-bottom: 2vh;
+      }
+
+      /* ---------- 印章 ---------- */
+      /* 尺寸给到 106px：印章里要放梯田和幼苗，太小就糊成一块红。
+         手机上占屏宽 27%，正好是一个「焦点」的分量，再大就压人了。 */
+      .sp-mark {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 150px;
+        height: 150px;
+      }
+
+      /* 暖光：给印章一个「被光托住」的底，避免红块直接贴在纸上显得突兀 */
+      .sp-aura {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 360px;
+        height: 360px;
+        margin: -180px 0 0 -180px;
+        border-radius: 50%;
+        background: radial-gradient(circle,
+          rgba(217, 164, 65, 0.22) 0%,
+          rgba(217, 164, 65, 0.11) 36%,
+          rgba(217, 164, 65, 0) 68%);
+        animation: sp-aura 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms both;
+      }
+
+      .sp-emblem {
+        position: relative;
+        z-index: 2;
+        width: 106px;
+        height: 106px;
+        filter: drop-shadow(0 14px 24px rgba(150, 15, 38, 0.22));
+        animation: sp-drop 440ms cubic-bezier(0.2, 1.16, 0.3, 1) 240ms both;
+      }
+
+      /* 落印激起的一圈红晕：只外扩、不残留，像盖章那一下的力 */
+      .sp-inkling {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 106px;
+        height: 106px;
+        margin: -53px 0 0 -53px;
+        border-radius: 19px;
+        border: 1.5px solid rgba(200, 16, 46, 0.5);
+        opacity: 0;
+        animation: sp-inkling 720ms cubic-bezier(0.2, 0, 0.4, 1) 520ms both;
+      }
+
+      /* ---------- 字标 ---------- */
+      /* 开屏字标用宋体，和应用内标题同一套字 —— 第一眼建立的就是这个记忆点。
+         但 @font-face 已经不在这里声明了：那份子集 300KB，比首屏大图大 4 倍，
+         写在 CSS 里就等于一开屏就和图抢带宽。现在由 /splash-guard.js 在首屏图
+         落地之后注入字体声明，这里只负责「用哪套字体栈」。
+         字标在字体到位前走系统宋体，到位后换过来 —— 一次跳变，换图独占带宽。 */
+
+      .sp-wordmark {
+        position: relative;
+        margin: 26px 0 0;
+        display: flex;
+        justify-content: center;
+        font-family: 'SX Serif', 'Songti SC', 'STSong', 'SimSun', serif;
+        font-size: clamp(31px, 9.2vw, 40px);
+        font-weight: 600;
+        line-height: 1.1;
+        color: #2A2620;
+      }
+
+      /* 字距挂在容器上、由每个字继承；末尾多出的那截间距用负 margin 收掉，
+         否则整行看着会偏左。overflow:hidden 让「升起」被裁在框内，
+         上下留一点 padding 再负 margin 抵消，避免宋体的字头字脚被切。 */
+      .sp-chars {
+        display: inline-flex;
+        overflow: hidden;
+        padding: 0.12em 0;
+        margin: -0.12em 0;
+        margin-right: -0.14em;
+        letter-spacing: 0.14em;
+      }
+
+      .sp-chars span {
+        display: inline-block;
+        opacity: 0;
+        transform: translate3d(0, 108%, 0);
+        animation: sp-char 500ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+      }
+      .sp-chars span:nth-child(1) { animation-delay: 620ms; }
+      .sp-chars span:nth-child(2) { animation-delay: 675ms; }
+      .sp-chars span:nth-child(3) { animation-delay: 730ms; }
+      .sp-chars span:nth-child(4) { animation-delay: 785ms; }
+
+      .sp-tagline {
+        margin: 13px 0 0;
+        font-size: 12.5px;
+        letter-spacing: 0.24em;
+        color: rgba(42, 38, 32, 0.58);
+        opacity: 0;
+        animation: sp-rise 520ms cubic-bezier(0.05, 0.7, 0.1, 1) 1000ms both;
+      }
+
+      /* ---------- 底部 ---------- */
+      .sp-foot {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: calc(11% + env(safe-area-inset-bottom));
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 11px;
+        opacity: 0;
+        animation: sp-rise 520ms cubic-bezier(0.05, 0.7, 0.1, 1) 1180ms both;
+      }
+      .sp-track {
+        width: 92px;
+        height: 2px;
+        border-radius: 2px;
+        overflow: hidden;
+        background: rgba(42, 38, 32, 0.12);
+      }
+      .sp-track i {
+        display: block;
+        width: 42%;
+        height: 100%;
+        border-radius: 2px;
+        background: linear-gradient(90deg, rgba(200, 16, 46, 0) 0%, #C8102E 50%, rgba(200, 16, 46, 0) 100%);
+        animation: sp-sweep 1150ms cubic-bezier(0.2, 0, 0, 1) infinite;
+      }
+      .sp-hint {
+        margin: 0;
+        font-size: 10.5px;
+        letter-spacing: 0.22em;
+        color: rgba(42, 38, 32, 0.44);
+      }
+
+      /* ---------- 大屏：整体放大一档 ----------
+         手机上是「一枚握在手里的印」，桌面上若还按 106px 摆，会缩成页面中央的一个小点，
+         四周全是空 —— 所以桌面按 1.6 倍放大，让印章真正成为画面主体。 */
+      @media (min-width: 768px) {
+        .sp-mark { width: 244px; height: 244px; }
+        .sp-emblem { width: 168px; height: 168px; }
+        .sp-inkling {
+          width: 168px;
+          height: 168px;
+          margin: -84px 0 0 -84px;
+          border-radius: 30px;
+        }
+        .sp-aura { width: 640px; height: 640px; margin: -320px 0 0 -320px; }
+        .sp-wordmark { margin-top: 46px; font-size: 54px; }
+        .sp-tagline { margin-top: 16px; font-size: 14px; }
+        .sp-foot { bottom: calc(12% + env(safe-area-inset-bottom)); gap: 13px; }
+        .sp-track { width: 112px; }
+      }
+
+      /* ---------- keyframes ---------- */
+      @keyframes sp-aura {
+        from { opacity: 0; transform: scale(0.68); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      /* 盖章：从略高处压下来，落定后一记轻回弹 */
+      @keyframes sp-drop {
+        0% { opacity: 0; transform: translate3d(0, -26px, 0) scale(1.18) rotate(-9deg); }
+        62% { opacity: 1; transform: translate3d(0, 0, 0) scale(0.97) rotate(0.6deg); }
+        100% { opacity: 1; transform: none; }
+      }
+      @keyframes sp-inkling {
+        0% { opacity: 0; transform: scale(0.9); }
+        12% { opacity: 0.55; }
+        100% { opacity: 0; transform: scale(1.85); }
+      }
+      @keyframes sp-char {
+        from { opacity: 0; transform: translate3d(0, 108%, 0); }
+        to { opacity: 1; transform: none; }
+      }
+      @keyframes sp-rise {
+        from { opacity: 0; transform: translate3d(0, 8px, 0); }
+        to { opacity: 1; transform: none; }
+      }
+      @keyframes sp-sweep {
+        0% { transform: translateX(-110%) scaleX(0.5); }
+        50% { transform: translateX(40%) scaleX(0.9); }
+        100% { transform: translateX(260%) scaleX(0.4); }
+      }
+
+      /* ---------- 二次进入：本会话内已看过，压成一次快速亮相 ---------- */
+      .splash-fast #boot-splash { transition-duration: 380ms; }
+      .splash-fast .sp-aura,
+      .splash-fast .sp-inkling,
+      .splash-fast .sp-foot { display: none; }
+      .splash-fast .sp-emblem { animation-duration: 260ms; animation-delay: 0ms; }
+      .splash-fast .sp-chars span { animation-duration: 240ms; }
+      .splash-fast .sp-chars span:nth-child(1) { animation-delay: 60ms; }
+      .splash-fast .sp-chars span:nth-child(2) { animation-delay: 90ms; }
+      .splash-fast .sp-chars span:nth-child(3) { animation-delay: 120ms; }
+      .splash-fast .sp-chars span:nth-child(4) { animation-delay: 150ms; }
+      .splash-fast .sp-tagline { animation-duration: 240ms; animation-delay: 180ms; }
+
+      /* ---------- 减弱动效：保留品牌，去掉运动 ---------- */
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash .sp-aura,
+        #boot-splash .sp-emblem,
+        #boot-splash .sp-chars span,
+        #boot-splash .sp-tagline,
+        #boot-splash .sp-foot {
+          animation: none !important;
+          opacity: 1;
+          transform: none;
+        }
+        #boot-splash .sp-inkling { animation: none !important; opacity: 0; }
+        #boot-splash .sp-track i { animation: none; width: 100%; opacity: 0.5; }
+      }
+
+      /* 内容入场：和 #boot-splash 退场同时开始、同时结束。
+         用 transition 而不是 animation，和 splash 退场严格同 duration / easing，
+         两个 transition 同时触发 → 视觉上就是「纸揭开的瞬间看到下面」。 */
+      #app {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0);
+        transition: opacity 680ms cubic-bezier(0.05, 0.7, 0.1, 1),
+                    transform 680ms cubic-bezier(0.05, 0.7, 0.1, 1);
+      }
+      #app.is-live {
+        opacity: 1;
+        /* 必须是 none 而不是 translate3d(0,0,0)：恒等矩阵也是 transform，
+           会让 #app 成为所有 fixed 后代的包含块——底部 TabBar、弹层、灯箱
+           会全部挂到文档流里而不是视口上（实测 tabbar 滚到文档中部）。 */
+        transform: none;
+      }
+    </style>
+    <!-- 站内图片 2026-12-10 起走 jsDelivr（公开 sx-images 仓库，国内实测 78-104KB/s，
+         pages.dev 只有 8KB/s）。splash-guard.js 会在 head 里同步注入首屏 preload，
+         这里先建好 DNS+TCP+TLS 连接，preload 发出时直接发请求，省一趟握手。 -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://sanxiaxiang-team.pages.dev/#website",
+            "url": "https://sanxiaxiang-team.pages.dev/",
+            "name": "乡土青行",
+            "description": "全国大学生三下乡实践交流平台：找队友、找项目、找方法。",
+            "inLanguage": "zh-CN",
+            "publisher": { "@id": "https://sanxiaxiang-team.pages.dev/#organization" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://sanxiaxiang-team.pages.dev/#organization",
+            "name": "乡土青行",
+            "url": "https://sanxiaxiang-team.pages.dev/",
+            "logo": "https://sanxiaxiang-team.pages.dev/pwa-512x512.png",
+            "description": "面向大学生与县域的公益实践对接平台。"
+          }
+        ]
+      }
+    </script>
+    <script src="/splash-guard.js"></script>
+  </head>
+    <!-- 开屏：main.js 挂载后触发退场；splash-guard.js 2.8s 兜底，防 JS 崩溃导致永久挡屏 -->
+    <div id="boot-splash" role="status" aria-live="polite" aria-label="乡土青行正在启动">
+      <div class="sp-stage">
+        <div class="sp-mark">
+          <span class="sp-aura" aria-hidden="true"></span>
+          <!-- 印章就是 App 图标：红印底 + 金色内框 + 落日 + 三级梯田 + 一株幼苗。
+               开屏与图标同形，装过 App 的人一眼认得；也是整屏唯一的高饱和色块。
+               注意「幼苗」不能省：只有三条横线加一个圆点时，视觉上就是骨架屏占位图
+               （头像 + 三行文字），廉价感极强；加上这抹青绿才读得出是田野。
+               viewBox 64 见方，比例照 512 的图标等分缩小，缩小到 84px 仍有层次。 -->
+          <svg class="sp-emblem" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="sp-seal-g" x1="0" y1="0" x2="0.35" y2="1">
+                <stop offset="0" stop-color="#D8203F" />
+                <stop offset="0.52" stop-color="#C8102E" />
+                <stop offset="1" stop-color="#8E0A20" />
+              </linearGradient>
+              <radialGradient id="sp-glow-g" cx="0.5" cy="0.5" r="0.5">
+                <stop offset="0" stop-color="#F2B45A" stop-opacity="0.55" />
+                <stop offset="0.55" stop-color="#F2B45A" stop-opacity="0.18" />
+                <stop offset="1" stop-color="#F2B45A" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <rect width="64" height="64" rx="14" fill="url(#sp-seal-g)" />
+            <rect x="3.4" y="3.4" width="57.2" height="57.2" rx="11" fill="none"
+                  stroke="#E8A33D" stroke-opacity="0.3" stroke-width="0.9" />
+            <!-- 落日：全片唯一的高光，压小一点，别跟幼苗的顶端抢位置 -->
+            <circle cx="46.5" cy="17" r="8" fill="url(#sp-glow-g)" />
+            <circle cx="46.5" cy="17" r="3" fill="#E8A33D" />
+            <circle cx="46.5" cy="17" r="1.2" fill="#FFF6E6" />
+            <!-- 三级梯田：越靠下越实，对应筹备 / 在地 / 复盘 -->
+            <rect x="12.5" y="35" width="39" height="3.4" rx="1.7" fill="#FAF7F2" fill-opacity="0.5" />
+            <rect x="16.5" y="41.5" width="31" height="3.4" rx="1.7" fill="#FAF7F2" fill-opacity="0.74" />
+            <rect x="20.5" y="48" width="23" height="3.4" rx="1.7" fill="#FAF7F2" />
+            <!-- 幼苗：纸上一抹青，整枚印章唯一的绿。
+                 茎必须是绿的 —— 之前和梯田同用白色，视觉上就是一根白杆穿过三道白线，
+                 读作「天线」或「烤架」；改成绿色后，「杆 + 两片叶」才连成一株苗。
+                 茎也只从最上层田里露一小截，不再一路穿到第二层。 -->
+            <path d="M32 36.6V30.4" stroke="#8FCB9C" stroke-width="1.7" stroke-linecap="round" />
+            <path d="M32 33.4c-3.2-.4-4.9-2.4-4.9-4.9 2.8 0 4.7 1.7 4.9 4.9z" fill="#9ED3A8" />
+            <path d="M32 32.3c2.9-.2 4.6-2.1 4.6-4.5-2.5 0-4.4 1.5-4.6 4.5z" fill="#6FB57F" />
+          </svg>
+          <span class="sp-inkling" aria-hidden="true"></span>
+        </div>
+
+        <h1 class="sp-wordmark">
+          <span class="sp-chars"><span>乡</span><span>土</span><span>青</span><span>行</span></span>
+        </h1>
+        <p class="sp-tagline">让每一次下乡，都被看见</p>
+      </div>
+
+      <div class="sp-foot" aria-hidden="true">
+        <div class="sp-track"><i></i></div>
+        <p class="sp-hint">正在点亮乡土</p>
+      </div>
+    </div>
+
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

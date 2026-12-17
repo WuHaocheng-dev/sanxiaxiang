@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /profile
+Disallow: /review
+Disallow: /api/
+
+Sitemap: https://sanxiaxiang-team.pages.dev/sitemap.xml

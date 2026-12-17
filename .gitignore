@@ -1,0 +1,100 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+web/dist/
+web/android/app/build/
+web/android/build/
+web/android/.gradle/
+
+# 桌面端打包产物（每份 90MB+，一律不入库，发布走 release 附件）
+desktop/release*/
+desktop/out/
+desktop/win-unpacked/
+
+# 三端安装包（体积大，仓库只留校验信息）
+deliverables/*.exe
+deliverables/*.apk
+deliverables/_old/
+deliverables/*.dmg
+deliverables/*.AppImage
+
+# 临时排查脚本与截图（zz- 前缀一律不入库）
+zz-*
+check*.txt
+desktop/asar-list*.txt
+desktop/sizes.txt
+desktop/final-report.txt
+desktop/extracted-index.html
+
+# env / secrets（严禁入库）
+.env
+.env.local
+.env.cf
+*.local
+
+# logs
+*.log
+dev-server.log
+
+# Cloudflare 发布暂存目录（装配产物，可再生）
+.cf-dist/
+
+# playwright 产物（报告可留可弃，测试结果不入库）
+test-results/
+playwright-report/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+desktop/dist-win-*/
+deliverables/*.zip
+desktop/dist-*/
+desktop/out*/
+release-channel/**/*.exe
+release-channel/**/*.apk
+release-channel/**/*.blockmap
+
+# 测试跑出来的整页截图（每次回归都会重写，不入库）
+web/screenshots/
+web/shots/
+
+# 发布内容暂存目录（网页 + 安装包下载页，体积 200MB+，不入库）
+# 例外：下载页是手写源文件、不随构建生成，必须入库，否则换台机器就没了
+site/*
+!site/download.html
+
+# 构建清理残留与 vite 临时文件
+.dist-stale-*/
+.tmp-*/
+vite.config.js.timestamp-*.mjs
+
+# 原始图片素材（约 536MB / 49 个文件，单张最大 25MB）
+# 仅本地保留用于生成 webp 分档图，不入版本库。项目外备份：../_sanxiaxiang-原图备份/
+materials/10-图片素材/
+
+# wrangler 本地缓存
+.wrangler/
+
+# 数据库备份（backup-db.mjs 产出，体积会随数据增长）
+backups/
+.release-assets/
+# 运维存档（如批量删账号前的清单，含用户 email/id，不进仓库）
+.backup/
+
+# 本地整改/审查存档（不是产品交付物）
+deliverables/_archive/
+deliverables/2026*/
+deliverables/review-ui/
+.workbuddy/
+
+
+# 本地编辑器/环境变量（仅保留 .example）
+.env.trae
+.env.*
+!.env.example
+!.env.cf.example
