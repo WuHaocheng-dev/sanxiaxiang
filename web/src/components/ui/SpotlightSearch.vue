@@ -15,7 +15,7 @@ import api from '../../services/api.js'
 import { useAuthStore } from '../../stores/auth.js'
 import {
   Search, CornerDownLeft, Home, NotebookText, MessagesSquare, Images, User,
-  PenLine, MessageSquarePlus, ShieldCheck, Sprout, GraduationCap
+  PenLine, MessageSquarePlus, ShieldCheck, Sprout, GraduationCap, School
 } from 'lucide-vue-next'
 // 乡约 / 师者同行用自绘线稿，跟底部导航、首页入口同一套图标语言
 import { VillageBoard, MentorPath } from './fieldIcons.js'
@@ -42,6 +42,7 @@ const NAV = [
   { group: '导航', label: '交流社区', to: '/forum', icon: MessagesSquare },
   { group: '导航', label: '成果展厅', to: '/gallery', icon: Images },
   { group: '导航', label: '考证导航', to: '/cert', icon: GraduationCap },
+  { group: '导航', label: '校园查询（办事与经验）', to: '/campus', icon: School },
   { group: '导航', label: '我的', to: '/profile', icon: User },
   { group: '动作', label: '发布实践档案', to: '/practices/new', icon: PenLine },
   { group: '动作', label: '发布交流帖', to: '/forum/new', icon: MessageSquarePlus }

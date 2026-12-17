@@ -36,6 +36,18 @@
       </router-link>
     </section>
 
+    <!-- 1.6 校园办事与经验查询 -->
+    <section class="hp-block">
+      <router-link to="/campus" class="hp-cert">
+        <span class="hp-cert-ico"><School :size="20" /></span>
+        <span class="hp-cert-main">
+          <strong>校园办事与经验查询（内科大）</strong>
+          <em>学生证补办、奖助学金、选课退课、入党、考研推免等官方流程与避坑提醒，可搜索、可看原文出处。</em>
+        </span>
+        <span class="hp-cert-go">去查询 <ArrowRight :size="15" /></span>
+      </router-link>
+    </section>
+
     <!-- 2. 遇到问题怎么办 -->
     <section class="hp-block">
       <h2 class="hp-h2"><LifeBuoy :size="18" /> 遇到问题？先看这里</h2>
@@ -97,7 +109,7 @@
 </template>
 
 <script setup>
-import { Compass, LifeBuoy, ExternalLink, ArrowRight, Info, Mail, GraduationCap } from 'lucide-vue-next'
+import { Compass, LifeBuoy, ExternalLink, ArrowRight, Info, Mail, GraduationCap, School } from 'lucide-vue-next'
 import { CONTACT_EMAIL, contactMailto } from '../../config/site.js'
 
 const steps = [

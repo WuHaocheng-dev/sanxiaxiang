@@ -22,7 +22,7 @@ import {
   FolderOpen, Images,
   ArrowUp, LayoutDashboard, Bot, Wrench,
   Plus, Search, Bell, PenLine, NotebookText, Newspaper, X, ClipboardList,
-  MessageCircle, Menu, Sprout, HelpCircle, GraduationCap
+  MessageCircle, Menu, Sprout, HelpCircle, GraduationCap, School
 } from 'lucide-vue-next'
 
 // 主导航：5 个。判据不是"哪个模块开发得早"，而是"学生进来最常要去哪"。
@@ -46,6 +46,7 @@ const TAB_DEFS = [
 const MORE_DEFS = [
   { id: 'newcomer', label: '新人专区', icon: Sprout, path: '/newcomer' },
   { id: 'guide', label: '立项指南', icon: FieldCompass, path: '/guide' },
+  { id: 'campus', label: '校园查询', icon: School, path: '/campus' },
   { id: 'articles', label: '实践动态', icon: Newspaper, path: '/articles' },
   { id: 'gallery', label: '成果展厅', icon: Images, path: '/gallery' },
   { id: 'dashboard', label: '数据大屏', icon: LayoutDashboard, path: '/dashboard' },
